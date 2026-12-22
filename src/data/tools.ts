@@ -52,7 +52,7 @@ export const STOPS: Stop[] = [
     ] },
   { id: 'triads', line: 'L1',
     name: { en: 'Triads', he: 'טריאדות' },
-    meta: { en: 'all inversions', he: 'כל ההיפוכים' },
+    meta: { en: 'small shapes on 3 strings', he: 'צורות קטנות על 3 מיתרים' },
     ask: ['triad', 'inversion', 'string set', 'טריאדה', 'היפוך'], help: 'scales:triads' },
   { id: 'voice-leading', line: 'L1',
     name: { en: 'Voice Leading', he: 'הולכת קולות' },

@@ -124,11 +124,11 @@ export const HELP: Record<string, HelpEntry> = {
   'scales:triads': {
     en: {
       title: 'Triads',
-      body: 'Generate the three-note triad shapes (root, 3rd, 5th) for any chord across each string set, inversion and neck position. Filter by strings / inversion / position — you can pick several at once — to drill the whole neck.',
+      body: 'A triad is a chord\'s three notes. Pick a chord and three strings to see every way to play it there, on one neck. Tap a shape to hear it and see its frets and inversion. Tap a dot in the chosen shape to switch between numbers and notes.',
     },
     he: {
       title: 'טריאדות',
-      body: 'מייצרים את צורות הטריאדה (שורש, שלישה, חמישה) לכל אקורד — בכל קבוצת מיתרים, היפוך ומיקום בצוואר. אפשר לסנן לפי מיתרים / היפוך / מיקום (וגם לבחור כמה יחד) כדי לתרגל את כל הצוואר.',
+      body: 'טריאדה היא שלושת התווים של האקורד. בוחרים אקורד ושלושה מיתרים, ורואים על צוואר אחד את כל הדרכים לנגן אותו שם. לחיצה על צורה משמיעה אותה ופותחת חלון עם השריגים וההיפוך. לחיצה על נקודה בצורה שנבחרה מחליפה בין מספרים לתווים.',
     },
   },
   'scales:wheel': {

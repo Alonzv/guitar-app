@@ -32,6 +32,17 @@ export interface NeckDot {
   id?: string;
   /** Ringed: a note to aim for. */
   target?: boolean;
+  /** Part of a shape that is not the chosen one: dimmed, and a tap chooses it. */
+  onChoose?: () => void;
+}
+
+/** A group of dots wrapped in one outline, so it reads as a single shape. */
+export interface NeckShape {
+  id: string;
+  cells: { string: number; fret: number }[];
+  chosen: boolean;
+  label: string;
+  onChoose: () => void;
 }
 
 interface Props {
@@ -53,13 +64,34 @@ interface Props {
   /** Accessible name for the whole neck. */
   label?: string;
   maxHeight?: number;
+  /** Shapes drawn behind the dots (horizontal necks). */
+  shapes?: NeckShape[];
+  /** Names the strings at the nut; the ones listed here stand out. */
+  inUse?: readonly number[];
 }
 
 const FRET_MARKS = [3, 5, 7, 9, 12, 15, 17, 19, 21];
 
+/** A rounded outline `r` away from three points (or from a line, when they sit on one). */
+function outline(points: { x: number; y: number }[], r: number): string {
+  const a = points[0];
+  let [, b, c] = points;
+  const turn = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  if (turn < 0) [b, c] = [c, b];
+  const around = Math.abs(turn) < 1 ? [a, c] : [a, b, c];
+  const sides = around.map((p, i) => {
+    const q = around[(i + 1) % around.length];
+    const len = Math.hypot(q.x - p.x, q.y - p.y);
+    const dx = ((q.y - p.y) / len) * r, dy = (-(q.x - p.x) / len) * r;
+    return { from: `${p.x + dx} ${p.y + dy}`, to: `${q.x + dx} ${q.y + dy}` };
+  });
+  const arc = `A${r} ${r} 0 0 1`;
+  return `M${sides[0].from}` + sides.map((side, i) => ` L${side.to} ${arc} ${sides[(i + 1) % sides.length].from}`).join('') + ' Z';
+}
+
 export function Neck({
   dots, from = 0, to = 15, vertical, openMidi = STANDARD_OPEN_MIDI, capo = 0,
-  onDot, silent, bracket, label, maxHeight,
+  onDot, silent, bracket, label, maxHeight, shapes, inUse,
 }: Props) {
   const sounding = useSounding();
   const { lang } = useLang();
@@ -108,7 +140,12 @@ export function Neck({
       ))}
       {/* Strings */}
       {Array.from({ length: strings }, (_, s) => (
-        <line key={`s${s}`} {...line(open ? OPEN - 4 : 0, strC(s), along, strC(s))} stroke="var(--gc-fretboard-str)" strokeWidth={strW(s)} />
+        <line key={`s${s}`} {...line(open ? OPEN - 4 : 0, strC(s), along, strC(s))} stroke="var(--gc-fretboard-str)" strokeWidth={strW(s)}
+          opacity={inUse && !inUse.includes(s) ? 0.35 : 1} />
+      ))}
+      {inUse && !vertical && openMidi.map((m, s) => (
+        <text key={`o${s}`} x={x0 - 14} y={y0 + strC(s) + 3.5} textAnchor="middle" fontSize={10} fontWeight={700} fontFamily="var(--gc-mono)"
+          fill={inUse.includes(s) ? T.text : T.textDim}>{CHROMATIC[m % 12]}</text>
       ))}
       {/* Nut */}
       {open && (() => {
@@ -137,6 +174,15 @@ export function Neck({
         );
       })()}
 
+      {/* Shapes: the dots' hull, padded and rounded; the chosen one is outlined */}
+      {shapes?.map(sh => (
+        <g key={sh.id} role="button" tabIndex={0} aria-pressed={sh.chosen} aria-label={sh.label} className="su-neck-shape" style={{ cursor: 'pointer' }}
+          onClick={sh.onChoose} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sh.onChoose(); } }}>
+          <path d={outline(sh.cells.map(c => xy(fretMid(c.fret), strC(c.string))), R + 11)}
+            fill={T.text} fillOpacity={sh.chosen ? 0.18 : 0.1} stroke={sh.chosen ? T.text : 'none'} strokeWidth={2} />
+        </g>
+      ))}
+
       {/* Dots */}
       {dots.filter(d => d.fret >= from && d.fret <= to && d.string < strings).map(d => {
         const p = xy(fretMid(d.fret), strC(d.string));
@@ -147,12 +193,12 @@ export function Neck({
         const text = names ? (d.note ?? noteName(d)) : (d.label ?? d.note ?? noteName(d));
         const name = `${noteName(d)} · ${lang === 'he' ? `מיתר ${6 - d.string} שריג ${d.fret}` : `string ${6 - d.string} fret ${d.fret}`}`;
         return (
-          <g key={d.id ?? `${d.string}-${d.fret}`} role="button" tabIndex={kind === 'faded' ? -1 : 0} aria-label={name}
+          <g key={d.id ?? `${d.string}-${d.fret}`} role="button" tabIndex={kind === 'faded' || d.onChoose ? -1 : 0} aria-label={name}
             data-f={d.fret} className="su-neck-dot"
-            style={{ cursor: 'pointer', opacity: kind === 'faded' ? 0.18 : 1, scale: kind === 'faded' ? '0.8' : '1' }}
-            onClick={() => press(d)}
+            style={{ cursor: 'pointer', opacity: kind === 'faded' ? 0.18 : d.onChoose ? 0.6 : 1, scale: kind === 'faded' ? '0.8' : '1' }}
+            onClick={() => (d.onChoose ?? (() => press(d)))()}
             onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(d); } }}>
-            <Dot x={p.x} y={p.y} r={R} glow={sounding.midi(midiOf(d))} ringColor={T.primary}>
+            <Dot x={p.x} y={p.y} r={R} glow={!d.onChoose && sounding.midi(midiOf(d))} ringColor={T.primary}>
               {d.target && <circle r={R + 4.5} fill="none" stroke={T.text} strokeWidth={2} />}
               <circle r={R} fill={fill} stroke={kind === 'ghost' ? T.textMuted : T.text} strokeWidth={isOpen || kind === 'ghost' ? 2 : 0} />
               <text y={3.6} textAnchor="middle" fontSize={text.length > 2 ? 8.5 : 10} fill={ink} fontWeight={700}
