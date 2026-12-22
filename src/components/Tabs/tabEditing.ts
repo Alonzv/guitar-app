@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 
 // ── Tab editing model ────────────────────────────────────────────────────────
 // Tab Builder and the melody harmoniser both edit a six-row fret grid, and both
@@ -8,9 +8,8 @@ import { useCallback } from 'react';
 // be made twice, and drift between them would be invisible.
 //
 // The rules live here. What each tool still owns is its own layout and its own
-// history, because those genuinely differ: the builder has zoom, staff lines,
-// titles and PDF export; the harmoniser has anchors and columns tied to
-// harmonisation slots.
+// history, because those genuinely differ: the builder has zoom, titles
+// and backups; the harmoniser has the chords and decorations on each note.
 
 export type Tech = 'h' | 'p' | '/' | '\\' | 'b' | '~';
 
@@ -57,7 +56,7 @@ export interface TabEditingOptions {
   toggleBar: (c: number) => void;
   undo: () => void;
   onEscape?: () => void;
-  /** Tool-specific single-key bindings, e.g. the harmoniser's 'a' for anchor. */
+  /** Tool-specific single-key bindings, e.g. the harmoniser's Enter. */
   extraKeys?: Record<string, () => void>;
 }
 
@@ -118,4 +117,62 @@ export function useTabEditing(o: TabEditingOptions) {
       extraKeys[e.key.toLowerCase()]();
     }
   }, [sel, setSel, numCols, applyDigit, clearCell, applyTech, toggleBar, undo, onEscape, extraKeys]);
+}
+
+/**
+ * What the on-screen keypad does. A fret goes into the cursor cell and the
+ * cursor moves on; a held 1 or 2 arms a tens digit ("1_") so the next digit
+ * completes a two-digit fret.
+ */
+export function useKeypad(o: {
+  sel: [number, number] | null;
+  setSel: (s: [number, number] | null) => void;
+  grid: TabCell[][];
+  setCell: (s: number, c: number, patch: Partial<TabCell>) => void;
+  onLand?: (s: number, c: number) => void;
+}) {
+  const { sel, setSel, grid, setCell, onLand } = o;
+  const numCols = grid[0]?.length ?? 0;
+  const [prefix, setPrefix] = useState<string | null>(null);
+  // A technique belongs to the note it leaves from: after a fret is entered
+  // the cursor has moved on, so an empty cursor cell marks the note before it.
+  const target = ((): [number, number] | null => {
+    if (!sel) return null;
+    const [s, c] = sel;
+    if (grid[s][c].fret !== '' || c === 0 || grid[s][c - 1].fret === '') return [s, c];
+    return [s, c - 1];
+  })();
+  const empty = { fret: '', tech: undefined };
+  return {
+    where: sel ? `${STR_ROWS[sel[0]]} · ${sel[1] + 1}` : null,
+    prefix,
+    tech: target ? grid[target[0]][target[1]].tech : undefined,
+    onPrefix: setPrefix,
+    onDigit: (d: string) => {
+      if (!sel) return;
+      const [s, c] = sel;
+      const two = prefix ? prefix + d : null;
+      setPrefix(null);
+      setCell(s, c, { fret: two && parseInt(two, 10) <= 24 ? two : d });
+      onLand?.(s, c);
+      if (c + 1 < numCols) setSel([s, c + 1]);
+    },
+    onTech: (tech: Tech) => {
+      if (!target) return;
+      const [s, c] = target;
+      setCell(s, c, { tech: grid[s][c].tech === tech ? undefined : tech });
+    },
+    onBackspace: () => {
+      if (!sel) return;
+      const [s, c] = sel;
+      setPrefix(null);
+      if (grid[s][c].fret === '' && !grid[s][c].tech && c > 0) { setCell(s, c - 1, empty); setSel([s, c - 1]); }
+      else setCell(s, c, empty);
+    },
+    onString: (dir: -1 | 1) => {
+      if (!sel) return;
+      const n = sel[0] + dir;
+      if (n >= 0 && n < STR_ROWS.length) setSel([n, sel[1]]);
+    },
+  };
 }

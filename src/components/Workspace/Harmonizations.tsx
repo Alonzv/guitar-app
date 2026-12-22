@@ -1,16 +1,19 @@
 import React, { useEffect, useState } from 'react';
+import { Note } from '@tonaljs/tonal';
 import { useLang } from '../../contexts/LanguageContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { savedHarmonizations } from '../../services/workspace';
 import type { SavedHarmonization, HarmonizationResult } from '../../services/types';
-import { requestOpenHarmonization } from '../../services/handoff';
+import { requestOpenHarmonization, requestOpenTabInBuilder } from '../../services/handoff';
+import { TUNINGS } from '../../utils/musicTheory';
+import { arrange, toTab } from '../../utils/melodyChords';
+import { formatChordName } from '../../utils/chordIdentifier';
 import { ItemMenu } from './ItemMenu';
 import { EmptyState, Loading, RenameDialog, Tile, Tag } from './shared';
 import { matches, formatDate, libWords, TILE_GRID, TILE_GRID_DESKTOP } from './library';
 
-// Compact a saved arrangement's sparse slot columns into a printable
-// 6-row grid + bar positions — same collapse the Harmonizer's result view
-// does (SLOT_MULT spacing exists only for the AI's benefit).
+// Arrangements the old AI tool saved keep their notes in sparse slot columns,
+// four to a tab column; this collapses them into a 6-row grid + bar positions.
 const STRS = ['e', 'B', 'G', 'D', 'A', 'E'];
 const ROW_OF: Record<string, number> = { e: 0, B: 1, G: 2, D: 3, A: 4, E: 5 };
 const SLOT_MULT = 4;
@@ -76,10 +79,9 @@ export const Harmonizations: React.FC<{ desktop?: boolean; query?: string; onCou
   );
 
   const open = (it: SavedHarmonization) => {
-    requestOpenHarmonization({
-      melody: it.melody, result: it.result,
-      scale: it.scale, styles: it.styles ?? [], bpm: it.bpm,
-    });
+    if (it.melody.extras) { requestOpenHarmonization({ melody: it.melody, scale: it.scale }); return; }
+    // From the old AI tool: its notes are a finished tab, so it opens as one.
+    requestOpenTabInBuilder({ title: it.name, subtitle: '', ...resultToTab(it) });
   };
 
   const remove = async (it: SavedHarmonization) => {
@@ -102,12 +104,21 @@ export const Harmonizations: React.FC<{ desktop?: boolean; query?: string; onCou
   };
 
   const exportPdf = async (it: SavedHarmonization) => {
-    const { grid, bars } = resultToTab(it);
     const { exportTabPDF } = await import('../../utils/pdfExport');
+    const { extras, grid: melody, bars: melodyBars } = it.melody;
+    if (extras) {
+      const [, root, type] = it.scale?.match(/^(\S+) (major|minor)$/) ?? [];
+      const openMidi = TUNINGS[0].notes.map(n => Note.midi(n) ?? 0);
+      const { rows, names } = toTab(melody, arrange(melody, extras, root ? { root, minor: type === 'minor' } : null, openMidi));
+      const said = Object.fromEntries(Object.entries(names).map(([c, n]) => [c, formatChordName(n)]));
+      await exportTabPDF(it.name, it.scale ?? '', rows, melodyBars, STRS, 16, undefined, said);
+      return;
+    }
+    const { grid, bars } = resultToTab(it);
     await exportTabPDF(it.name, it.result?.analysis ?? '', grid, bars, STRS, 20);
   };
 
-  const openL = he ? 'פתיחה בהרמוניה למלודיה' : 'Open in Harmonize';
+  const openL = he ? 'פתיחה' : 'Open';
   const shown = items.filter(it => matches(`${it.name} ${it.scale ?? ''} ${(it.styles ?? []).join(' ')}`, query));
   if (!shown.length) return <EmptyState title={w.noMatchTitle} hint={w.noMatchHint} />;
 

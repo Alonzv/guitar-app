@@ -11,8 +11,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "electron:dev": "concurrently \"npm run dev\" \"wait-on http://localhost:5173 && NODE_ENV=development electron .\"",
-    "electron:build": "npm run build && electron-builder --mac",
-    "eval:harmonizer": "npx -y tsx scripts/evalHarmonizer.ts"
+    "electron:build": "npm run build && electron-builder --mac"
   },
   "build": {
     "appId": "com.scaleup.app",

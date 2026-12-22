@@ -39,10 +39,12 @@ export interface SavedTab {
   updated_at: string;
 }
 
-/** Mirrors the Melody Harmonizer's saved working state (loose jsonb shapes). */
+/** A melody and what was hung on its notes (loose jsonb shapes). Arrangements
+ *  saved by the old AI tool have no `extras`; theirs is all in the result. */
 export interface HarmonizationMelody {
-  grid: { fret: string; tech?: string; anchor?: boolean }[][];
+  grid: { fret: string; tech?: string }[][];
   bars: number[];
+  extras?: Record<number, { chord?: string; pair?: 'third' | 'sixth'; lead?: 'below' | 'above' }>;
 }
 export interface HarmonizationResult {
   columns: { col: number; notes: { str: string; fret: number; added: boolean; tech?: string }[] }[];

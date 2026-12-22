@@ -4,7 +4,7 @@ import type { VoicingMode, StringGroup } from '../../utils/voicingPaths';
 import { TUNINGS } from '../../utils/musicTheory';
 import { reharmonizeChords, useChordList } from '../../utils/chordLists';
 import { ReharmonizeTab } from './ReharmonizeTab';
-import { MelodyHarmonizerTab } from './MelodyHarmonizerTab';
+import { MelodyChords } from './MelodyChords';
 import { consumePendingVoicings, subscribeVoicingsHandoff, type VoicingsHandoff } from '../../services/handoff';
 
 // ── VOICINGS container ───────────────────────────────────────────────────────
@@ -58,7 +58,7 @@ export function VoicingsTab({ tuning = TUNINGS[0], activeSub, desktop }: Props) 
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
 
       {subTab === 'harmonizer' && (
-        <MelodyHarmonizerTab tuning={tuning} desktop={desktop} />
+        <MelodyChords tuning={tuning} desktop={desktop} />
       )}
 
       {subTab === 'reharmonize' && (

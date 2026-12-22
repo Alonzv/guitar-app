@@ -155,12 +155,12 @@ export const HELP: Record<string, HelpEntry> = {
   },
   'voicings:harmonizer': {
     en: {
-      title: 'Melody Harmonizer',
-      body: 'Enter a melody and the AI harmonises it into a playable arrangement — melody on top with supporting harmony beneath, in the style you choose. Save the result or export it.',
+      title: 'Harmonize',
+      body: 'Write a melody as tab, then tap one of its notes. You get the chords that hold it, and single notes that suit it: one just before, or one together with it. A tap adds and plays it, another tap takes it off. The key is found for you, and you can change it. PDF prints it all.',
     },
     he: {
-      title: 'הרמוניית מלודיה',
-      body: 'מזינים מלודיה וה-AI מלביש עליה הרמוניה נגישה — המלודיה למעלה עם הרמוניה תומכת מתחת, בסגנון שתבחרו. אפשר לשמור את התוצאה או לייצא אותה.',
+      title: 'הרמוניה למלודיה',
+      body: 'כותבים מנגינה בטאב ולוחצים על אחד התווים שלה. מקבלים את האקורדים שמתאימים לו, ותווי קישוט: תו קצר לפניו או תו יחד איתו. לחיצה מוסיפה ומשמיעה, ולחיצה נוספת מורידה. הסולם מזוהה לבד ואפשר לשנות אותו. PDF מדפיס את הכול.',
     },
   },
   'voicings:reharmonize': {

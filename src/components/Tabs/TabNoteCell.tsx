@@ -25,14 +25,12 @@ interface Props {
   editable?: boolean;
   onClick?: () => void;
   onMouseEnter?: () => void;
-  /** Bold the fret number (harmonizer: the user's original melody in results). */
-  emphasized?: boolean;
-  /** Highlighter square drawn behind the note (harmonizer melody mark). */
+  /** Highlighter square drawn behind the note (the playhead). */
   markColor?: string;
-  /** Fret number color override (harmonizer: blue for AI-added harmony). */
+  /** Fret number colour (harmoniser: grey for what was added to the melody). */
   fretColor?: string;
-  /** Render the harmonizer's › anchor marker at the cell's top-left. */
-  anchorMark?: boolean;
+  /** A quick note leading into this one, drawn small on its left. */
+  lead?: number;
   /** "string-col" — lets the Tab Writer find the cell to animate. */
   cellId?: string;
 }
@@ -41,13 +39,12 @@ export function TabNoteCell({
   cell, cw, ch, fs, circleD,
   isSel = false, isHov = false, editable = false,
   onClick, onMouseEnter,
-  emphasized = false, markColor, fretColor, anchorMark = false, cellId,
+  markColor, fretColor, lead, cellId,
 }: Props) {
   return (
     <div
       data-tabcell={cellId}
-      // onClick isn't gated on `editable` — result views pass a click handler
-      // for revoicable columns while staying non-editable.
+      // onClick isn't gated on `editable`: a read-only view may still take taps.
       onClick={onClick}
       onMouseEnter={editable ? onMouseEnter : undefined}
       style={{
@@ -82,7 +79,7 @@ export function TabNoteCell({
         }} />
       )}
 
-      {/* Highlighter behind the note (e.g. harmonizer melody mark) */}
+      {/* Highlighter behind the note */}
       {markColor && cell.fret !== '' && (
         <div style={{
           position: 'absolute', width: circleD, height: circleD, background: markColor,
@@ -90,11 +87,13 @@ export function TabNoteCell({
         }} />
       )}
 
-      {/* Anchor marker */}
-      {anchorMark && (
-        <span style={{ position: 'absolute', top: -2, left: 2, fontSize: 12, fontWeight: 700, color: T.secondary, lineHeight: 1, zIndex: 2, pointerEvents: 'none' }}>
-          ›
-        </span>
+      {/* The quick note before it */}
+      {lead != null && (
+        <span style={{
+          position: 'absolute', top: '50%', left: 0, transform: 'translate(-50%, -50%)',
+          fontSize: Math.max(9, fs - 3), fontFamily: 'var(--gc-mono)', fontWeight: 600, color: T.textMuted,
+          background: T.bgDeep, padding: '0 1px', lineHeight: 1, zIndex: 1, pointerEvents: 'none',
+        }}>{lead}</span>
       )}
 
       {/* Fret number */}
@@ -103,7 +102,7 @@ export function TabNoteCell({
           position: 'absolute', top: '50%', left: '50%',
           transform: 'translate(-50%, -50%)',
           fontSize: fs, fontFamily: 'var(--gc-mono)',
-          fontWeight: emphasized ? 700 : 600,
+          fontWeight: 600,
           color: isSel ? T.onPrimary : fretColor ?? T.text,
           // The number breaks the string line, as on a printed tab.
           background: isSel || isHov || markColor ? 'transparent' : T.bgDeep, padding: '0 1px',

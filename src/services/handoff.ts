@@ -1,4 +1,4 @@
-import type { TabContent, HarmonizationMelody, HarmonizationResult, ReharmData } from './types';
+import type { TabContent, HarmonizationMelody, ReharmData } from './types';
 
 // ── Tab Builder handoff ─────────────────────────────────────────────────────
 // Lets the Workspace "Open in Builder" action push a saved tab into the live
@@ -31,16 +31,12 @@ export function subscribeHandoff(cb: Cb): () => void {
 }
 
 // ── Melody Harmonizer handoff ────────────────────────────────────────────────
-// Same pattern, separate channel: the Library's "Open in Harmonizer" pushes a
-// saved harmonization here; App's subscription navigates to VOICINGS →
-// Harmonize, and MelodyHarmonizerTab consumes the payload on mount (or live).
+// Same pattern, separate channel: the Library pushes a saved melody here; App's
+// subscription goes to Harmonize, and MelodyChords takes it on mount (or live).
 
 export interface HarmonizationHandoff {
   melody: HarmonizationMelody;
-  result: HarmonizationResult;
   scale: string | null;
-  styles: string[];
-  bpm: number | null;
 }
 
 let pendingHarmonization: HarmonizationHandoff | null = null;

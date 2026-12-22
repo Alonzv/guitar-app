@@ -1,0 +1,437 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Note } from '@tonaljs/tonal';
+import { T } from '../../theme';
+import type { Tuning } from '../../types/music';
+import type { HarmonizationMelody } from '../../services/types';
+import { consumePendingHarmonization, subscribeHarmonizationHandoff, type HarmonizationHandoff } from '../../services/handoff';
+import { useLang } from '../../contexts/LanguageContext';
+import { playChord, unlockAudio } from '../../utils/audioPlayback';
+import { soundEnabled } from '../../utils/previewSound';
+import { prettyNote } from '../../utils/dotLabels';
+import { formatChordName } from '../../utils/chordIdentifier';
+import { useSetup } from '../../utils/setup';
+import {
+  arrange, chordsFor, findKey, keyRoot, leadNote, notesAt, pairNote, spell, toTab,
+  KEY_ROOTS, type Extra, type Extras, type Key,
+} from '../../utils/melodyChords';
+import { Chips, SoftButton, TextBtn, icon } from '../ChordBuilder/Stage';
+import { buildChromaColorMap } from '../ChordBuilder/chordColors';
+import { MiniFretboard } from '../Fretboard/MiniFretboard';
+import { SaveToLibraryButton } from '../Workspace/SaveToLibraryButton';
+import { Sheet } from '../Workspace/Sheet';
+import { StopActions } from '../Transit/StopActions';
+import { TabKeypad } from '../Tabs/TabKeypad';
+import { TabNoteCell } from '../Tabs/TabNoteCell';
+import {
+  circleDiameter, emptyGrid, nextFret, useKeypad, useTabEditing,
+  BASE_CH, BASE_CW, STR_ROWS, type Tech, type TabCell,
+} from '../Tabs/tabEditing';
+
+// ── Chords for a melody ──────────────────────────────────────────────────────
+// Write a melody as tab, tap one of its notes, and choose what goes with it: a
+// chord of the key that holds the note, a second note, or a quick note leading
+// in. Everything is worked out here, at once.
+//
+// Left out on purpose: styles, takes, photo import, MIDI, explanations.
+
+interface Melody { grid: TabCell[][]; bars: number[]; extras: Extras; key: Key | null }
+
+const LS = 'scaleup_harmonizer_melody';
+const FS = 14;
+const blank = (cols: number) => emptyGrid<TabCell>(cols, () => ({ fret: '' }));
+const written = (m: Melody) => m.grid.some(row => row.some(c => c.fret !== ''));
+
+function parseKey(scale: string | null | undefined): Key | null {
+  const m = scale?.match(/^([A-G][b#]?) (major|minor)$/);
+  return m ? { root: m[1], minor: m[2] === 'minor' } : null;
+}
+function read(m: Partial<HarmonizationMelody> & { key?: Key | null } | null, scale?: string | null): Melody | null {
+  if (!Array.isArray(m?.grid) || m.grid.length !== 6 || !Array.isArray(m.grid[0])) return null;
+  return {
+    grid: m.grid.map(row => row.map(c => ({ fret: c.fret ?? '', tech: c.tech as Tech | undefined }))),
+    bars: Array.isArray(m.bars) ? m.bars : [], extras: m.extras ?? {}, key: m.key ?? parseKey(scale),
+  };
+}
+function load(): Melody {
+  try {
+    const saved = read(JSON.parse(localStorage.getItem(LS) ?? 'null'));
+    if (saved) return saved;
+  } catch { /* a broken draft: start fresh */ }
+  return { grid: blank(16), bars: [], extras: {}, key: null };
+}
+
+export function MelodyChords({ tuning, desktop }: { tuning: Tuning; desktop?: boolean }) {
+  const { lang } = useLang();
+  const he = lang === 'he';
+  const { bpm, capo } = useSetup();
+  const [melody, setMelody] = useState<Melody>(load);
+  const [sel, setSel] = useState<[number, number] | null>(null);
+  const [hov, setHov] = useState<[number, number] | null>(null);
+  const [open, setOpen] = useState<number | null>(null);   // the note whose window is open, by column
+  const [keyOpen, setKeyOpen] = useState(false);
+  const { grid, bars, extras } = melody;
+  const numCols = grid[0].length;
+  const hasNotes = written(melody);
+
+  const openMidi = useMemo(() => tuning.notes.map(n => Note.midi(n) ?? 0), [tuning]);
+  const foundKey = useMemo(() => findKey(grid, openMidi), [grid, openMidi]);
+  const key = melody.key ?? foundKey;
+  const beats = useMemo(() => arrange(grid, extras, key, openMidi), [grid, extras, key, openMidi]);
+  const beatAt = useMemo(() => new Map(beats.map(b => [b.col, b])), [beats]);
+
+  useEffect(() => { try { localStorage.setItem(LS, JSON.stringify(melody)); } catch { /* full or private */ } }, [melody]);
+
+  // ── History ────────────────────────────────────────────────────────────
+  const now = useRef(melody);
+  useEffect(() => { now.current = melody; }, [melody]);
+  const past = useRef<Melody[]>([]);
+  const [canUndo, setCanUndo] = useState(false);
+  const change = useCallback((fn: (m: Melody) => Melody) => {
+    past.current = [...past.current.slice(-30), now.current];
+    setCanUndo(true);
+    setMelody(fn);
+  }, []);
+  const undo = useCallback(() => {
+    const prev = past.current.pop();
+    if (prev) setMelody(prev);
+    setCanUndo(past.current.length > 0);
+  }, []);
+
+  // A melody opened from the Library.
+  useEffect(() => {
+    const take = () => {
+      const h: HarmonizationHandoff | null = consumePendingHarmonization();
+      const m = h && read(h.melody, h.scale);
+      if (m) { change(() => m); setSel(null); }
+    };
+    take();
+    return subscribeHarmonizationHandoff(take);
+  }, [change]);
+
+  // ── Writing ────────────────────────────────────────────────────────────
+  // Changing a note takes off what was hung on it.
+  const setCell = useCallback((s: number, c: number, patch: Partial<TabCell>) => change(m => {
+    const next = m.grid.map(row => [...row]);
+    next[s][c] = { ...next[s][c], ...patch };
+    const kept = { ...m.extras };
+    if (patch.fret !== undefined) delete kept[c];
+    return { ...m, grid: next, extras: kept };
+  }), [change]);
+  const pad = useKeypad({ sel, setSel, grid, setCell });
+  const toggleBar = () => {
+    if (!sel) return;
+    const c = sel[1];
+    change(m => ({ ...m, bars: m.bars.includes(c) ? m.bars.filter(b => b !== c) : [...m.bars, c] }));
+  };
+  const onKey = useTabEditing({
+    sel, setSel, numCols, undo, toggleBar, applyTech: pad.onTech,
+    applyDigit: d => { if (sel) setCell(sel[0], sel[1], { fret: nextFret(grid[sel[0]][sel[1]].fret, d) }); },
+    clearCell: (s, c) => setCell(s, c, { fret: '', tech: undefined }),
+    extraKeys: { enter: () => { if (sel && beatAt.has(sel[1])) setOpen(sel[1]); } },
+  });
+  useEffect(() => {
+    if (open != null || keyOpen) return;
+    const listen = (e: KeyboardEvent) => {
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement).tagName)) return;
+      onKey(e);
+    };
+    window.addEventListener('keydown', listen);
+    return () => window.removeEventListener('keydown', listen);
+  }, [onKey, open, keyOpen]);
+
+  // Lines break with the width, always on a multiple of four.
+  const wrap = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(desktop ? 560 : 330);
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const perLine = Math.max(8, Math.floor((width - 24) / BASE_CW / 4) * 4);
+  const cw = Math.min(44, (width - 24) / perLine);
+  const lines = Math.max(2, Math.ceil(numCols / perLine));
+  const cols = lines * perLine;
+  useEffect(() => {
+    if (cols > numCols) setMelody(m => ({ ...m, grid: m.grid.map(r => [...r, ...Array.from({ length: Math.max(0, cols - r.length) }, () => ({ fret: '' }))]) }));
+  }, [cols, numCols]);
+
+  const addLine = () => change(m => ({ ...m, grid: m.grid.map(r => [...r, ...Array.from({ length: perLine }, () => ({ fret: '' }))]) }));
+  const clear = () => { stop(); change(() => ({ grid: blank(perLine * 2), bars: [], extras: {}, key: null })); setSel(null); };
+  // The opening of "Ode to Joy", with the first chords already on it.
+  const loadExample = () => {
+    const tune: [col: number, row: number, fret: number][] = [
+      [0, 0, 0], [2, 0, 0], [4, 0, 1], [6, 0, 3], [8, 0, 3], [10, 0, 1], [12, 0, 0], [14, 1, 3],
+      [16, 1, 1], [18, 1, 1], [20, 1, 3], [22, 0, 0], [24, 0, 0], [27, 1, 3], [28, 1, 3],
+    ];
+    change(() => {
+      const g = blank(32);
+      tune.forEach(([c, row, fret]) => { g[row][c] = { fret: String(fret) }; });
+      return { grid: g, bars: [7, 15, 23, 31], extras: { 0: { chord: 'C' }, 8: { chord: 'G' } }, key: null };
+    });
+    setSel(null);
+  };
+
+  // ── Playing ────────────────────────────────────────────────────────────
+  // One column is an eighth note. A chord is rolled so that its top note, the
+  // melody, lands on the beat; a lead comes half a column early.
+  const [playCol, setPlayCol] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const stop = () => { timers.current.forEach(clearTimeout); timers.current = []; setPlayCol(null); setPlaying(false); };
+  const play = (list: typeof beats) => {
+    stop();
+    if (!list.length) return;
+    const step = 30_000 / bpm, roll = 65, start = list[0].col;
+    unlockAudio().then(() => {
+      setPlaying(true);
+      const at = (ms: number, fn: () => void) => timers.current.push(setTimeout(fn, 330 + ms));
+      for (const b of list) {
+        const t = (b.col - start) * step;
+        const mine = b.notes.findIndex(n => !n.added);
+        if (b.lead) { const lead = b.lead; at(t - step / 2, () => playChord([lead], tuning.openFreqs, capo)); }
+        at(t - mine * roll, () => playChord(b.notes, tuning.openFreqs, capo));
+        at(t + 250, () => setPlayCol(b.col));
+      }
+      at((list[list.length - 1].col - start) * step + 900, stop);
+    });
+  };
+
+  // ── What can go with the open note ───────────────────────────────────────
+  const mine = open == null ? [] : notesAt(grid, open);
+  const here = open == null ? {} : extras[open] ?? {};
+  const before = open == null ? null : beats.filter(b => b.col < open && b.chord).pop()?.chord ?? null;
+  const chords = key && open != null ? chordsFor(mine, key, openMidi, before, open === beats[beats.length - 1]?.col) : [];
+  const nameOf = (p: { string: number; fret: number }) => (key ? prettyNote(spell(openMidi[p.string] + p.fret, key)) : '');
+  const near: { id: string; patch: Extra; on: boolean; note: string; how: string }[] = [];
+  if (key && open != null) {
+    for (const lead of ['below', 'above'] as const) {
+      const p = leadNote(lead, mine, key, openMidi);
+      if (p) near.push({ id: lead, patch: { lead }, on: here.lead === lead, note: nameOf(p), how: he ? 'רגע לפני' : 'just before' });
+    }
+    for (const pair of ['third', 'sixth'] as const) {
+      const p = pairNote(pair, mine, key, openMidi);
+      if (p) near.push({ id: pair, patch: { pair }, on: here.pair === pair, note: nameOf(p), how: he ? 'יחד איתו' : 'together' });
+    }
+  }
+  /** Put it on the note, or take it off, and hear it where it sits. */
+  const toggle = (patch: Extra) => {
+    if (open == null) return;
+    const next: Extra = { ...here };
+    for (const k of Object.keys(patch) as (keyof Extra)[]) {
+      if (next[k] === patch[k]) delete next[k];
+      else {
+        Object.assign(next, { [k]: patch[k] });
+        if (k === 'chord') delete next.pair;    // both sound with the note: one or the other
+        if (k === 'pair') delete next.chord;
+      }
+    }
+    const all = { ...extras, [open]: next };
+    if (!Object.keys(next).length) delete all[open];
+    change(m => ({ ...m, extras: all }));
+    if (!soundEnabled()) return;
+    const heard = arrange(grid, all, key, openMidi);
+    const i = heard.findIndex(b => b.col === open);
+    play(heard.slice(Math.max(0, i - 2), i + 2));
+  };
+  const closeNote = useCallback(() => setOpen(null), []);
+  const closeKey = useCallback(() => setKeyOpen(false), []);
+
+  // ── Taking it away ───────────────────────────────────────────────────────
+  const keyName = key ? `${key.root} ${key.minor ? 'minor' : 'major'}` : null;
+  const keyLabel = key ? <><bdi dir="ltr" className="gc-notation">{prettyNote(key.root)}</bdi> {he ? (key.minor ? 'מינור' : 'מז׳ור') : key.minor ? 'minor' : 'major'}</> : null;
+  const [busy, setBusy] = useState(false);
+  const exportPdf = async () => {
+    setBusy(true);
+    try {
+      const { exportTabPDF } = await import('../../utils/pdfExport');
+      const { rows, names } = toTab(grid, beats);
+      const last = Math.ceil((beats[beats.length - 1].col + 1) / perLine) * perLine;
+      await exportTabPDF(he ? 'מנגינה עם אקורדים' : 'Melody with chords', keyName ?? '', rows.map(r => r.slice(0, last)), bars, STR_ROWS, Math.min(16, perLine * 2),
+        undefined, Object.fromEntries(Object.entries(names).map(([c, n]) => [c, formatChordName(n)])));
+    } finally { setBusy(false); }
+  };
+  const savePayload = () => (hasNotes ? {
+    kind: 'harmonization' as const, name: he ? 'מנגינה עם אקורדים' : 'Melody with chords', scale: keyName, bpm,
+    melody: { grid, bars, extras },
+    result: {
+      analysis: '',
+      columns: beats.map(b => ({ col: b.col, notes: b.notes.map(n => ({ str: STR_ROWS[5 - n.string], fret: n.fret, added: n.added })) })),
+    },
+  } : null);
+
+  // ── The tab ──────────────────────────────────────────────────────────────
+  const barSet = new Set(bars);
+  const tapCell = (row: number, col: number) => { if (beatAt.has(col) && (grid[row][col].fret !== '' || extras[col])) setOpen(col); else setSel([row, col]); };
+  const tab = (
+    <div style={{ padding: '18px 14px 14px', minWidth: 0, borderRadius: 26, background: T.bgCard }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', minHeight: 36, marginBottom: 8 }}>
+        <span style={{ fontSize: 14, color: T.textMuted }}>
+          {hasNotes ? (he ? 'הקישו על תו כדי להוסיף לו אקורד או קישוט' : 'Tap a note to give it a chord or a decoration') : (he ? 'הקישו על מיתר וכתבו מנגינה' : 'Tap a string and write a melody')}
+        </span>
+        {!hasNotes && <SoftButton onClick={loadExample}>{he ? 'מנגינה לדוגמה' : 'Try an example'}</SoftButton>}
+      </div>
+      <div ref={wrap} dir="ltr" onMouseLeave={() => setHov(null)}>
+        {Array.from({ length: Math.ceil(numCols / perLine) }, (_, line) => {
+          const from = line * perLine, to = Math.min(from + perLine, numCols);
+          const range = Array.from({ length: to - from }, (_, i) => from + i);
+          return (
+            <div key={line} style={{ marginBottom: 18, userSelect: 'none' }}>
+              {/* Chord names, over their notes; close neighbours step up out of each other's way. */}
+              <div style={{ position: 'relative', height: 34 }}>
+                {range.map(c => {
+                  const chord = beatAt.get(c)?.chord;
+                  if (!chord) return null;
+                  const crowded = c > from && (beatAt.get(c - 1)?.chord?.length ?? 0) > 1 && (c - from) % 2 === 1;
+                  return (
+                    <button key={c} onClick={() => setOpen(c)} className="gc-no-bar gc-notation"
+                      style={{ position: 'absolute', left: 20 + (c - from + 0.5) * cw, bottom: crowded ? 17 : 0, transform: 'translateX(-50%)', padding: '2px 4px', fontSize: 15, lineHeight: '18px', fontWeight: 700, color: T.text, whiteSpace: 'nowrap' }}>
+                      {formatChordName(chord)}
+                    </button>
+                  );
+                })}
+              </div>
+              {STR_ROWS.map((label, row) => (
+                <div key={row} style={{ display: 'flex', alignItems: 'center' }}>
+                  <span style={{ width: 18, fontSize: 12, fontFamily: 'var(--gc-mono)', fontWeight: 700, color: T.textMuted, textAlign: 'right', paddingRight: 5, flexShrink: 0, boxSizing: 'border-box' }}>{label}</span>
+                  <div style={{ width: 2, height: BASE_CH, background: T.text, flexShrink: 0 }} />
+                  {range.map(c => {
+                    const beat = beatAt.get(c);
+                    const added = beat?.notes.find(n => n.added && n.string === 5 - row);
+                    const lead = beat?.lead?.string === 5 - row ? beat.lead.fret : undefined;
+                    return (
+                      <div key={c} style={{ position: 'relative', flexShrink: 0 }}>
+                        <TabNoteCell
+                          cell={added ? { fret: String(added.fret) } : grid[row][c]}
+                          fretColor={added ? T.textMuted : undefined} lead={lead}
+                          cw={cw} ch={BASE_CH} fs={FS} circleD={circleDiameter(BASE_CH)}
+                          isSel={sel?.[0] === row && sel[1] === c}
+                          isHov={hov?.[0] === row && hov[1] === c || c === playCol} markColor={c === playCol ? T.hairline : undefined}
+                          editable cellId={`${row}-${c}`}
+                          onClick={() => tapCell(row, c)} onMouseEnter={() => setHov([row, c])}
+                        />
+                        {barSet.has(c) && <div style={{ position: 'absolute', right: -1, top: 0, width: 2, height: BASE_CH, background: T.text }} />}
+                      </div>
+                    );
+                  })}
+                  {!barSet.has(to - 1) && <div style={{ width: 2, height: BASE_CH, background: T.text, flexShrink: 0 }} />}
+                </div>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+        <TextBtn onClick={addLine}>{he ? '+ שורה' : '+ Line'}</TextBtn>
+        <TextBtn onClick={clear} disabled={!hasNotes}>{he ? 'ניקוי' : 'Clear'}</TextBtn>
+      </div>
+    </div>
+  );
+  const keypad = (onDone?: () => void) => (
+    <TabKeypad {...pad} barOn={!!sel && barSet.has(sel[1])} onBar={toggleBar} onDone={onDone} he={he} />
+  );
+
+  const section = (text: string) => <span style={{ fontSize: 13, fontWeight: 600, color: T.textMuted }}>{text}</span>;
+  const card = (on: boolean): React.CSSProperties => ({
+    borderRadius: 18, padding: '10px 6px', minWidth: 0, color: T.text, background: on ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
+    boxShadow: on ? `inset 0 0 0 2px ${T.text}` : undefined, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
+  });
+
+  return (
+    // No entrance animation here: a transform would unpin the phone's keypad.
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18, minWidth: 0 }}>
+      <StopActions>
+        <button onClick={undo} disabled={!canUndo} aria-label={he ? 'ביטול' : 'Undo'} className="lg lg-circle gc-no-bar" style={{ color: canUndo ? T.text : T.textDim }}>
+          {icon(<><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></>)}
+        </button>
+        <SaveToLibraryButton size="sm" label={he ? 'שמירה' : 'Save'} getPayload={savePayload}
+          style={{ height: 44, borderRadius: 22, padding: '0 18px', fontSize: 14, fontWeight: 600 }} />
+      </StopActions>
+
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <button onClick={() => (playing ? stop() : play(beats))} disabled={!hasNotes} className="gc-no-bar"
+          style={{ height: 50, padding: '0 24px 0 20px', borderRadius: 25, background: T.text, color: '#000', display: 'flex', alignItems: 'center', gap: 8, fontSize: 17, fontWeight: 600, opacity: hasNotes ? 1 : 0.35 }}>
+          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden>{playing ? <rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" /> : <path d="M7 4.5v15l13-7.5z" fill="currentColor" />}</svg>
+          {playing ? (he ? 'עצירה' : 'Stop') : (he ? 'נגנו' : 'Play')}
+        </button>
+        {key && <SoftButton onClick={() => setKeyOpen(true)}><span>{he ? 'סולם' : 'Key'} {keyLabel}</span></SoftButton>}
+        {hasNotes && <SoftButton onClick={exportPdf} disabled={busy}>{busy ? '…' : 'PDF'}</SoftButton>}
+      </div>
+
+      {desktop ? (
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 300px', gap: 32, alignItems: 'start' }}>
+          {tab}
+          <div style={{ position: 'sticky', top: 0 }}>{keypad()}</div>
+        </div>
+      ) : (
+        <>
+          {tab}
+          {sel && (
+            <>
+              <div aria-hidden style={{ height: 250 }} />
+              <div style={{ position: 'fixed', insetInline: 0, bottom: 0, zIndex: 60, padding: '0 8px calc(8px + env(safe-area-inset-bottom))' }}>
+                {keypad(() => { setSel(null); pad.onPrefix(null); })}
+              </div>
+            </>
+          )}
+        </>
+      )}
+
+      {open != null && (
+        <Sheet onClose={closeNote} maxWidth={440}
+          title={<>{he ? 'מה מתאים ל־' : 'What fits '}<bdi dir="ltr" className="gc-notation">{mine.map(nameOf).join(' · ')}</bdi></>}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {section(he ? 'אקורד' : 'Chord')}
+            {chords.length ? (
+              <div dir="ltr" style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.max(3, chords.length)}, minmax(0, 1fr))`, gap: 8 }}>
+                {chords.map(({ name, shape }) => {
+                  const colors = buildChromaColorMap(name);
+                  return (
+                    <button key={name} aria-pressed={here.chord === name} onClick={() => toggle({ chord: name })} className="gc-no-bar" style={card(here.chord === name)}>
+                      <span className="gc-notation" style={{ fontSize: 19, fontWeight: 700 }}>{formatChordName(name)}</span>
+                      <MiniFretboard voicing={shape} tuning={tuning.notes} dotColors={shape.map(p => colors.get((openMidi[p.string] + p.fret) % 12) ?? T.secondary)} plain />
+                    </button>
+                  );
+                })}
+              </div>
+            ) : <span style={{ fontSize: 15, color: T.textMuted }}>{he ? 'אין אקורד פשוט בסולם הזה שמחזיק את התו.' : 'No simple chord in this key holds this note.'}</span>}
+          </div>
+          {near.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {section(he ? 'קישוט: תו נוסף' : 'Decoration: one more note')}
+              <div dir="ltr" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
+                {near.map(n => (
+                  <button key={n.id} aria-pressed={n.on} onClick={() => toggle(n.patch)} className="gc-no-bar" style={{ ...card(n.on), gap: 2 }}>
+                    <span className="gc-notation" style={{ fontSize: 19, fontWeight: 700 }}>{n.note}</span>
+                    <span style={{ fontSize: 13, color: T.textMuted }}>{n.how}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: -10 }}>
+            <TextBtn onClick={() => { const top = mine[mine.length - 1]; if (top && open != null) setSel([5 - top.string, open]); setOpen(null); }}>{he ? 'שינוי התו עצמו' : 'Change the note itself'}</TextBtn>
+          </div>
+        </Sheet>
+      )}
+
+      {keyOpen && key && (
+        <Sheet onClose={closeKey} maxWidth={440} title={he ? 'הסולם של המנגינה' : 'The melody’s key'}>
+          <Chips label={he ? 'צליל בסיס' : 'Root'} cols={6} value={String(KEY_ROOTS.findIndex(r => Note.chroma(r) === Note.chroma(key.root)))}
+            onChange={i => change(m => ({ ...m, key: { root: keyRoot(Number(i), key.minor), minor: key.minor } }))}
+            items={KEY_ROOTS.map((_, i) => ({ id: String(i), label: prettyNote(keyRoot(i, key.minor)) }))} />
+          <Chips label={he ? 'סוג' : 'Type'} cols={2} value={key.minor ? 'minor' : 'major'}
+            onChange={t => change(m => ({ ...m, key: { root: keyRoot(Note.chroma(key.root) ?? 0, t === 'minor'), minor: t === 'minor' } }))}
+            items={[{ id: 'major', label: he ? 'מז׳ור' : 'Major' }, { id: 'minor', label: he ? 'מינור' : 'Minor' }]} />
+          {melody.key && (
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: -10 }}>
+              <TextBtn onClick={() => change(m => ({ ...m, key: null }))}>{he ? 'חזרה לזיהוי אוטומטי' : 'Back to automatic'}</TextBtn>
+            </div>
+          )}
+        </Sheet>
+      )}
+    </div>
+  );
+}

@@ -60,7 +60,7 @@ export const STOPS: Stop[] = [
     ask: ['progression', 'my chords', 'מהלך', 'פרוגרסיה', 'smooth', 'transitions', 'voice leading', '1 3 5', 'thirds', 'מעברים', 'שלישיות', 'הולכת קולות'], help: 'voicings:voiceleading' },
   { id: 'harmonize', line: 'L1',
     name: { en: 'Harmonize', he: 'הרמוניה למלודיה' },
-    meta: { en: 'chords under a melody', he: 'אקורדים למנגינה' },
+    meta: { en: 'chords and notes for a melody', he: 'אקורדים וקישוטים למנגינה' },
     ask: ['melody', 'harmony', 'chords for melody', 'chord melody', 'מלודיה', 'אקורדים למנגינה'], help: 'voicings:harmonizer' },
   { id: 'reharmonize', line: 'L1',
     name: { en: 'Reharmonize', he: 'רה-הרמוניזציה' },

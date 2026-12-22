@@ -168,11 +168,13 @@ async function renderHTMLToPDF(html: string, filename: string): Promise<void> {
 
 // ── Tab PDF ───────────────────────────────────────────────
 
-type TabCell = { fret: string; tech?: string };
+/** `lead`: a quick note written before the fret, with its technique ("2h"). */
+type TabCell = { fret: string; tech?: string; lead?: string };
 
 function tabCellText(cell: TabCell): string {
   if (!cell.fret) return '---';
   const t = cell.tech ?? '';
+  if (cell.lead) return `${cell.lead}${cell.fret}${t}`.padEnd(3, '-');
   return cell.fret.length === 1 ? `-${cell.fret}${t || '-'}` : `${cell.fret}${t || '-'}`;
 }
 
@@ -231,6 +233,8 @@ export async function exportTabPDF(
   strings: string[],
   colsPerLine: number,
   analysis?: TabPDFAnalysis,
+  /** Chord names to write above the tab, by column. */
+  names?: Record<number, string>,
 ): Promise<void> {
   const colCount = grid[0]?.length ?? 0;
   // Match the on-screen line breaks when they fit; otherwise reflow so a line
@@ -251,14 +255,27 @@ export async function exportTabPDF(
     );
     if (isEmpty) continue;
 
+    // A column is as wide as the widest thing written in it.
+    const texts = strings.map((_, s) => Array.from({ length: end - start }, (_, i) => tabCellText(grid[s][start + i])));
+    const widths = texts[0].map((_, i) => Math.max(...texts.map(row => row[i].length)));
+
     const lines: string[] = [];
+    if (names) {
+      let above = '', at = 2;
+      for (let c = start; c < end; c++) {
+        // Over its note, or right after a name that runs long.
+        if (names[c]) above = (above.length > at ? `${above} ` : above.padEnd(at + 1)) + names[c];
+        at += widths[c - start] + (barsSet.has(c) ? 1 : 0);
+      }
+      lines.push(above || ' ');
+    }
     for (let s = 0; s < strings.length; s++) {
       let line = `${strings[s]}|`;
       for (let c = start; c < end; c++) {
-        line += tabCellText(grid[s][c]);
+        line += texts[s][c - start].padEnd(widths[c - start], '-');
         if (barsSet.has(c)) line += '|';
       }
-      line += '|';
+      if (!barsSet.has(end - 1)) line += '|';
       maxLineChars = Math.max(maxLineChars, line.length);
       lines.push(line);
     }
@@ -274,8 +291,8 @@ export async function exportTabPDF(
   let systemsHTML = '';
   for (const lines of systems) {
     systemsHTML += '<div style="margin-bottom:22px;">';
-    for (const line of lines) {
-      systemsHTML += `<div style="font-family:'Courier New',monospace;font-size:${fontSize}px;line-height:1.85;white-space:pre;">${escapeHtml(line)}</div>`;
+    for (const [i, line] of lines.entries()) {
+      systemsHTML += `<div style="font-family:'Courier New',monospace;font-size:${fontSize}px;line-height:1.85;white-space:pre;${names && i === 0 ? 'font-weight:700;' : ''}">${escapeHtml(line)}</div>`;
     }
     systemsHTML += '</div>';
   }
@@ -297,7 +314,7 @@ export async function exportTabPDF(
       <div style="margin-top:36px;font-size:10px;color:#D0D0D0;text-align:right;">Created with ScaleUp</div>
     </div>`;
 
-  const filename = `${(title || 'tab').replace(/[^a-zA-Z0-9 ]/g, '_')}.pdf`;
+  const filename = `${(title || 'tab').replace(/[^a-zA-Z0-9\u0590-\u05FF ]/g, '_')}.pdf`;
   await renderHTMLToPDF(html, filename);
 }
 

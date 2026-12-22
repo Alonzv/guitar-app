@@ -15,7 +15,7 @@ import { SaveToLibraryButton } from '../Workspace/SaveToLibraryButton';
 import { TabNoteCell } from '../Tabs/TabNoteCell';
 import { appear, land, useOnChange } from '../../utils/motion';
 import {
-  useTabEditing, emptyGrid as baseEmptyGrid, nextFret, circleDiameter,
+  useTabEditing, useKeypad, emptyGrid as baseEmptyGrid, nextFret, circleDiameter,
   STR_ROWS, BASE_CW, BASE_CH, BASE_FS,
   type Tech, type TabCell,
 } from '../Tabs/tabEditing';
@@ -462,68 +462,9 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
   const playing = playCol != null;
 
   // ── Keypad ──────────────────────────────────────────────────────────────
-  // A fret goes into the cursor cell and the cursor moves on. A held 1 or 2
-  // arms a tens digit ("1_") so the next digit completes a two-digit fret.
-  const [prefix, setPrefix] = useState<string | null>(null);
-  const advance = (s: number, c: number) => { if (c + 1 < numCols) setSel([s, c + 1]); };
-  const keypadDigit = (d: string) => {
-    if (!sel) return;
-    const [s, c] = sel;
-    const two = prefix ? prefix + d : null;
-    const fret = two && parseInt(two, 10) <= 24 ? two : d;
-    setPrefix(null);
-    setCell(s, c, { fret });
-    landAt(s, c);
-    advance(s, c);
-  };
-  // A technique belongs to the note it leaves from: after a fret is entered
-  // the cursor has moved on, so an empty cursor cell marks the note before it.
-  const techTarget = (): [number, number] | null => {
-    if (!sel) return null;
-    const [s, c] = sel;
-    if (grid[s][c].fret !== '' || c === 0 || grid[s][c - 1].fret === '') return [s, c];
-    return [s, c - 1];
-  };
-  const keypadTech = (tech: Tech) => {
-    const t0 = techTarget();
-    if (!t0) return;
-    const [s, c] = t0;
-    const toggled = grid[s][c].tech === tech ? undefined : tech;
-    withHistory(p => {
-      const g = p.grid.map(r => [...r]);
-      g[s][c] = { ...g[s][c], tech: toggled };
-      return { ...p, grid: g };
-    });
-  };
-  const keypadBack = () => {
-    if (!sel) return;
-    const [s, c] = sel;
-    setPrefix(null);
-    if (grid[s][c].fret === '' && !grid[s][c].tech && c > 0) { clearCell(s, c - 1); setSel([s, c - 1]); }
-    else clearCell(s, c);
-  };
-  const keypadString = (dir: -1 | 1) => {
-    if (!sel) return;
-    const [s, c] = sel;
-    const n = s + dir;
-    if (n >= 0 && n < STRS.length) setSel([n, c]);
-  };
-  const tt = techTarget();
+  const pad = useKeypad({ sel, setSel, grid, setCell, onLand: landAt });
   const keypad = (onDone?: () => void) => (
-    <TabKeypad
-      where={sel ? `${STRS[sel[0]]} · ${sel[1] + 1}` : null}
-      prefix={prefix}
-      tech={tt ? grid[tt[0]][tt[1]].tech : undefined}
-      barOn={!!(sel && barsSet.has(sel[1]))}
-      onDigit={keypadDigit}
-      onPrefix={setPrefix}
-      onTech={keypadTech}
-      onBackspace={keypadBack}
-      onString={keypadString}
-      onBar={toggleBar}
-      onDone={onDone}
-      he={he}
-    />
+    <TabKeypad {...pad} barOn={!!(sel && barsSet.has(sel[1]))} onBar={toggleBar} onDone={onDone} he={he} />
   );
 
   const savePayload = () => tabHasContent(tab) ? ({ kind: 'tab' as const, name: tab.title?.trim() || 'Untitled Tab', content: { title: tab.title, subtitle: tab.subtitle, grid: tab.grid, bars: tab.bars } }) : null;
@@ -677,7 +618,7 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
             <>
               <div aria-hidden style={{ height: 250 }} />
               <div style={{ position: 'fixed', insetInline: 0, bottom: 0, zIndex: 60, padding: '0 8px calc(8px + env(safe-area-inset-bottom))' }}>
-                {keypad(() => { setSel(null); setPrefix(null); })}
+                {keypad(() => { setSel(null); pad.onPrefix(null); })}
               </div>
             </>
           )}
