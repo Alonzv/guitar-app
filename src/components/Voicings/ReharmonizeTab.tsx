@@ -533,7 +533,7 @@ export function ReharmonizeTab({
           )}
           <button onClick={() => onChordsChange([...chords, aName])} disabled={full} className="su-primary gc-no-bar"
             style={{ height: 48, opacity: full ? 0.35 : 1 }}>
-            {full ? (he ? 'עד 8 אקורדים' : 'Up to 8 chords') : <>{he ? 'הוספת ' : 'Add '}<span dir="ltr" className="gc-notation">{formatChordName(aName)}</span></>}
+            {full ? (he ? 'עד 8 אקורדים' : 'Up to 8 chords') : <span>{he ? 'הוספת ' : 'Add '}<span dir="ltr" className="gc-notation">{formatChordName(aName)}</span></span>}
           </button>
         </div>
       </Fold>

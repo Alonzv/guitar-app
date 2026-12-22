@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { T } from '../../theme';
 import { useLang } from '../../contexts/LanguageContext';
-import { stopById, searchStops, type Stop } from '../../data/tools';
+import { DEFAULT_STOP, stopById, searchStops, type Stop } from '../../data/tools';
 import { StopList } from './StopList';
 import { GlassDefs } from './GlassDefs';
 import { HomeHero } from './HomeHero';
@@ -212,7 +212,7 @@ function DesktopTransit({ stop: stopId, sub, onGo, onSub, userMenu, sharedBanner
         padding: `${isElectron ? 46 : 18}px 12px 12px`,
       }}>
         <div style={{ position: 'absolute', insetInline: 0, top: 0, height: 40, WebkitAppRegion: 'drag' } as React.CSSProperties} />
-        <button onClick={() => onGo('learn-scale')} className="gc-no-bar" aria-label="ScaleUp"
+        <button onClick={() => onGo(DEFAULT_STOP)} className="gc-no-bar" aria-label="ScaleUp"
           style={{ padding: '4px 12px 14px', textAlign: 'start', color: T.text, alignSelf: 'stretch' }}>
           <Wordmark size={26} />
         </button>

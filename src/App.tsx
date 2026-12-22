@@ -24,7 +24,6 @@ import { DiatonicExtensions } from './components/Chords/DiatonicExtensions';
 
 import { ScaleExplorer }     from './components/ScalePanel/ScaleExplorer';
 import { ProgressionView } from './components/Song/ProgressionView';
-import { LearnScale }        from './components/Play/LearnScale';
 import { TriadsGenerator }   from './components/Triads/TriadsGenerator';
 import { IntervalsTab }      from './components/Intervals/IntervalsTab';
 import { ChordWheel }        from './components/ScalePanel/ChordWheel';
@@ -93,7 +92,7 @@ const LAST_STOP_KEY = 'scaleup_last_stop';
 const INTERVAL_VIEWS = ['explore', 'measure', 'inchord'];
 // Stops whose tool draws its own poster title (the chord name, the scale, the
 // tuner's note, the tempo, the song title) — the shell skips the stop name.
-const OWN_POSTER = new Set(['scales', 'tuner', 'metronome', 'tab-writer', 'learn-scale']);
+const OWN_POSTER = new Set(['scales', 'tuner', 'metronome', 'tab-writer']);
 
 // ════════════════════════════════════════════════════════════════════════════
 export default function App() {
@@ -138,7 +137,8 @@ export default function App() {
   // Mobile opens on the map ('home'); desktop always shows a stop, the last
   // one used. The last stop is remembered for the Next-stop pill.
   const [lastStop, setLastStop] = useState(() => {
-    const v = readLS(LAST_STOP_KEY, DEFAULT_STOP);
+    const saved = readLS(LAST_STOP_KEY, DEFAULT_STOP);
+    const v = saved === 'learn-scale' ? 'scales' : saved;   // that tool became part of Scales
     return stopById(v) ? v : DEFAULT_STOP;
   });
   const [stop, setStop] = useState<string>('home');
@@ -153,11 +153,8 @@ export default function App() {
     if (v === 'identify') return 'measure';
     return INTERVAL_VIEWS.includes(v) ? v : 'explore';
   });
-  // Learn a Scale opens at the start, or ('resume') where the player left off.
-  const [learnView, setLearnView] = useState('start');
   const subOf = (id: string) => id === 'chord-builder' ? chordView : id === 'intervals' ? intervalView : undefined;
   const setSub = (id: string, s: string) => {
-    if (id === 'learn-scale') setLearnView(s);
     if (id === 'chord-builder') setChordView(s);
     if (id === 'intervals' && INTERVAL_VIEWS.includes(s)) { setIntervalView(s); writeLS('scaleup_seg_intervals', s); }
   };
@@ -179,7 +176,7 @@ export default function App() {
   };
   useEffect(() => {
     // Only the phone keeps stops in history; on the Mac a pop is a step
-    // inside a stop (Learn a scale), never a trip Home.
+    // inside a stop, never a trip Home.
     const onPop = () => { if (!isDesktop && history.state?.suStop == null) setStop('home'); };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -274,7 +271,6 @@ export default function App() {
       case 'reharmonize':   return <VoicingsTab desktop={d} globalProgression={progression} onChordsChange={handleChordNamesChange} tuning={tuning}
                                      activeSub={id === 'harmonize' ? 'harmonizer' : 'reharmonize'} />;
       case 'progression':   return <ProgressionView onGo={id => go(id)} />;
-      case 'learn-scale':   return <LearnScale key={learnView} resume={learnView === 'resume'} />;
       case 'scales':        return <ScaleExplorer desktop={d} />;
       case 'intervals':     return <IntervalsTab desktop={d} sub={intervalView} />;
       case 'chord-wheel':   return <ChordWheel desktop={d} onAddToProgression={handleAddToProgression} />;

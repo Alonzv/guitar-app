@@ -166,11 +166,11 @@ export const HELP: Record<string, HelpEntry> = {
   'voicings:voiceleading': {
     en: {
       title: 'Voice Leading',
-      body: 'Your chords side by side, each with its 1, 3 and 5. Tap a number to hide or show it in every chord: leave only the 3 and you can follow the thirds straight across. Play sounds only what you see. Tap a note to find it in the other chords, so you know which finger can stay.',
+      body: 'Your chords side by side, each with its 1, 3 and 5. Tap a number to hide or show it in every chord: leave only the 3 and you can follow the thirds straight across. Play sounds only what you see. Tap a note to find it in the other chords, so you know which finger can stay. Drag a chord to move it, or press ✕ to remove it.',
     },
     he: {
       title: 'הולכת קולות',
-      body: 'האקורדים שלכם אחד ליד השני, וכל אחד עם ה־1, ה־3 וה־5 שלו. לחיצה על מספר מסתירה או מציגה אותו בכל האקורדים: אם משאירים רק את 3, רואים את כל השלישיות ברצף. הנגינה משמיעה רק את מה שרואים. לחיצה על תו מראה איפה עוד הוא מופיע, וככה יודעים איזו אצבע יכולה להישאר.',
+      body: 'האקורדים שלכם אחד ליד השני, וכל אחד עם ה־1, ה־3 וה־5 שלו. לחיצה על מספר מסתירה או מציגה אותו בכל האקורדים: אם משאירים רק את 3, רואים את כל השלישיות ברצף. הנגינה משמיעה רק את מה שרואים. לחיצה על תו מראה איפה עוד הוא מופיע, וככה יודעים איזו אצבע יכולה להישאר. גוררים אקורד כדי להזיז אותו, ולוחצים על ✕ כדי להסיר.',
     },
   },
   'voicings:harmonizer': {

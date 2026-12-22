@@ -9,6 +9,7 @@ import { fretToNote } from '../../utils/musicTheory';
 import { familiarShape, withoutBass } from '../../utils/familiarShapes';
 import { playChord, playMidi, unlockAudio } from '../../utils/audioPlayback';
 import { previewChordName } from '../../utils/previewSound';
+import { useDragOrder } from '../../motion/useDragOrder';
 import { ExampleChips } from '../ExampleChips';
 import { ChordBox, type BoxDot } from '../Fretboard/ChordBox';
 import { Chips, PlayButton, TextBtn, icon } from '../ChordBuilder/Stage';
@@ -52,7 +53,7 @@ export function VoiceLeading() {
 
   const [off, setOff] = useState<number[]>([]);
   const [lit, setLit] = useState<number | null>(null);   // a tapped note, by pitch class
-  const [editing, setEditing] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [root, setRoot] = useState('C');
   const [kind, setKind] = useState('M');
   const nameFor = (r: string, k: string) => r + (k === 'M' ? '' : k);
@@ -124,6 +125,12 @@ export function VoiceLeading() {
   const names = chords.map(c => c.name);
   const add = () => { stop(); song.setChordNames([...names, nameFor(root, kind)]); };
   const remove = (id: string) => { stop(); setLit(null); song.setProgression(progression.filter(c => c.id !== id)); };
+  const { card, dragging } = useDragOrder(row, chords.length, (from, to) => {
+    stop();
+    const next = [...progression];
+    next.splice(to, 0, ...next.splice(from, 1));
+    song.setProgression(next);
+  });
 
   const picker = (
     <div className="su-in" style={{ borderRadius: 26, background: T.bgCard, padding: 18, display: 'flex', flexDirection: 'column', gap: 16, width: '100%', boxSizing: 'border-box' }}>
@@ -132,7 +139,8 @@ export function VoiceLeading() {
       <Chips label={he ? 'סוג' : 'Type'} value={kind} onChange={k => { setKind(k); previewChordName(nameFor(root, k)); }}
         items={KINDS.map(k => ({ id: k.id, label: k[lang] }))} />
       <button onClick={add} className="su-primary gc-no-bar" style={{ height: 48 }}>
-        {he ? 'הוספת ' : 'Add '}<bdi dir="ltr" className="gc-notation">{pretty(root) + (kind === 'M' ? '' : kind)}</bdi>
+        {/* one span: a flex button drops the space between separate pieces */}
+        <span>{he ? 'הוספת ' : 'Add '}<bdi dir="ltr" className="gc-notation">{pretty(root) + (kind === 'M' ? '' : kind)}</bdi></span>
       </button>
     </div>
   );
@@ -172,22 +180,21 @@ export function VoiceLeading() {
             const hidden = !!t && !shown.includes(t.num);
             return { ...p, label: t?.degree ?? '', color: colorOf(t?.num ?? 0), faded: hidden || (lit != null && t?.pc !== lit) };
           });
+          const { style: moved, ...handlers } = card(i);
           return (
-            <section key={c.id} aria-label={toDisplayChord(c.name)} style={{
+            <section key={c.id} aria-label={toDisplayChord(c.name)} {...handlers} style={{
               flex: '1 0 76px', minWidth: 76, boxSizing: 'border-box', borderRadius: 22, padding: 6, display: 'flex', flexDirection: 'column', gap: 6,
-              background: playing === i ? 'rgba(255,255,255,0.16)' : T.bgCard, transition: 'background 200ms ease',
+              background: dragging === i ? T.bgInput : playing === i ? 'rgba(255,255,255,0.16)' : T.bgCard, transition: 'background 200ms ease', ...moved,
             }}>
-              <div style={{ position: 'relative', paddingTop: editing ? 18 : 0 }}>
+              <div style={{ position: 'relative', paddingTop: 18 }}>
                 <button onClick={() => { stop(); sound(i); }} className="gc-no-bar gc-notation" aria-label={he ? `השמעת ${toDisplayChord(c.name)}` : `Play ${toDisplayChord(c.name)}`}
                   style={{ width: '100%', height: 46, fontSize: c.name.length > 4 ? 16 : 21, fontWeight: 700, letterSpacing: '-0.02em', color: T.text }}>
                   {toDisplayChord(c.name)}
                 </button>
-                {editing && (
-                  <button onClick={() => remove(c.id)} aria-label={he ? `הסרת ${toDisplayChord(c.name)}` : `Remove ${toDisplayChord(c.name)}`} className="gc-no-bar"
-                    style={{ position: 'absolute', top: 0, right: 0, width: 26, height: 26, borderRadius: 13, background: 'rgba(255,255,255,0.18)', color: T.text, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    {icon(<path d="M6 6l12 12M18 6 6 18" />, 12)}
-                  </button>
-                )}
+                <button onClick={() => remove(c.id)} onPointerDown={e => e.stopPropagation()} aria-label={he ? `הסרת ${toDisplayChord(c.name)}` : `Remove ${toDisplayChord(c.name)}`} className="gc-no-bar"
+                  style={{ position: 'absolute', top: 0, right: 0, width: 28, height: 28, borderRadius: 14, background: 'rgba(255,255,255,0.1)', color: T.textMuted, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  {icon(<path d="M6 6l12 12M18 6 6 18" />, 12)}
+                </button>
               </div>
               {[...shown].reverse().map(n => {
                 const t = c.tones.find(x => x.num === n);
@@ -215,9 +222,9 @@ export function VoiceLeading() {
 
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <PlayButton onPlay={play} label={playing != null ? (he ? 'עצירה' : 'Stop') : (he ? 'נגנו' : 'Play')} />
-        <TextBtn onClick={() => setEditing(e => !e)} pressed={editing}>{editing ? (he ? 'סיום' : 'Done') : (he ? 'שינוי האקורדים' : 'Change the chords')}</TextBtn>
+        <TextBtn onClick={() => setAdding(a => !a)} pressed={adding}>{adding ? (he ? 'סיום' : 'Done') : (he ? 'הוספת אקורד' : 'Add a chord')}</TextBtn>
       </div>
-      {editing && picker}
+      {adding && picker}
     </div>
   );
 }
