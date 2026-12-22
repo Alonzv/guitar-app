@@ -30,7 +30,7 @@ import { IntervalsTab }      from './components/Intervals/IntervalsTab';
 import { ChordWheel }        from './components/ScalePanel/ChordWheel';
 
 import { VoicingsTab }       from './components/Voicings/VoicingsTab';
-import { VoiceLeadingStudio } from './components/Voicings/VoiceLeadingStudio';
+import { VoiceLeading } from './components/Voicings/VoiceLeading';
 
 import { Tuner }             from './components/Tools/Tuner';
 import { Metronome }         from './components/Tools/Metronome';
@@ -269,7 +269,7 @@ export default function App() {
         : <ChordPickerTab desktop={d} {...progressionProps} onGo={sid => go(sid)} />;
       case 'triads':        return <TriadsGenerator desktop={d} globalProgression={progression} />;
       case 'target-note':   return <TargetNoteTab desktop={d} tuning={tuning} capo={capo} onAddToProgression={handleAddToProgression} />;
-      case 'voice-leading': return <VoiceLeadingStudio desktop={d} globalProgression={progression} tuning={tuning} onChordsChange={handleChordNamesChange} />;
+      case 'voice-leading': return <VoiceLeading />;
       case 'harmonize':
       case 'reharmonize':   return <VoicingsTab desktop={d} globalProgression={progression} onChordsChange={handleChordNamesChange} tuning={tuning}
                                      activeSub={id === 'harmonize' ? 'harmonizer' : 'reharmonize'} />;

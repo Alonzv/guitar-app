@@ -1,6 +1,6 @@
 import { Chord as TonalChord } from '@tonaljs/tonal';
 import type { ChordInProgression } from '../types/music';
-import { findChordVoicings } from './chordVoicings';
+import { familiarShape } from './familiarShapes';
 import { TUNINGS } from './musicTheory';
 
 // ── Progression bridge ───────────────────────────────────────────────────────
@@ -38,7 +38,7 @@ export function namesToProgression(
     return {
       id: `chord-sync-${Date.now()}-${seq++}`,
       chord: { name, notes: info.notes, aliases: info.aliases ?? [] },
-      fretPositions: findChordVoicings(name, 1, tuning)[0] ?? [],
+      fretPositions: familiarShape(name, tuning),
     };
   });
 }

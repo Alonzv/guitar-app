@@ -1,0 +1,49 @@
+import type { FretPosition } from '../../types/music';
+import { STRING_COUNT } from '../../utils/musicTheory';
+import { T, onFill } from '../../theme';
+
+// ── Chord box ────────────────────────────────────────────────────────────────
+// A shape the way chord books draw it: strings standing up, low E on the left,
+// the nut on top. Narrow, so a whole progression fits side by side on a phone.
+
+export interface BoxDot extends FretPosition {
+  label: string;
+  color: string;
+  /** Still there, but out of the way (filtered out). */
+  faded?: boolean;
+}
+
+export function ChordBox({ dots, label }: { dots: BoxDot[]; label: string }) {
+  const SP = 17, FRET = 23, TOP = 22, R = 8.6;
+  const fretted = dots.map(d => d.fret).filter(f => f > 0);
+  const highest = Math.max(0, ...fretted);
+  const first = highest <= 4 ? 1 : Math.min(...fretted);
+  const LEFT = first > 1 ? 21 : 10;   // room for the fret number
+  const rows = Math.max(4, highest - first + 1);
+  const across = SP * (STRING_COUNT - 1), down = FRET * rows;
+  const x = (s: number) => LEFT + s * SP;
+  const y = (f: number) => (f === 0 ? TOP - 10 : TOP + (f - first + 0.5) * FRET);
+
+  return (
+    <svg viewBox={`0 0 ${LEFT + across + 10} ${TOP + down + 4}`} role="img" aria-label={label} style={{ width: '100%', display: 'block' }}>
+      {Array.from({ length: rows + 1 }, (_, i) => (
+        <line key={`f${i}`} x1={LEFT} x2={LEFT + across} y1={TOP + i * FRET} y2={TOP + i * FRET}
+          stroke={i === 0 && first === 1 ? 'var(--gc-fretboard-nut)' : 'var(--gc-fretboard-fret)'} strokeWidth={i === 0 && first === 1 ? 3 : 1} />
+      ))}
+      {Array.from({ length: STRING_COUNT }, (_, s) => (
+        <line key={`s${s}`} x1={x(s)} x2={x(s)} y1={TOP} y2={TOP + down} stroke="var(--gc-fretboard-str)" strokeWidth={1.6 - s * 0.14} />
+      ))}
+      {first > 1 && (
+        <text x={LEFT - 14} y={y(first) + 3.5} textAnchor="middle" fontSize={10} fontWeight={600} fill={T.textMuted}>{first}</text>
+      )}
+      {dots.map(d => (
+        <g key={`${d.string}-${d.fret}`} style={{ opacity: d.faded ? 0.14 : 1, transition: 'opacity 200ms ease' }}>
+          <circle cx={x(d.string)} cy={y(d.fret)} r={R} fill={d.color} />
+          {!d.faded && (
+            <text x={x(d.string)} y={y(d.fret) + 3.4} textAnchor="middle" fontSize={d.label.length > 2 ? 7.5 : 9.5} fontWeight={700} fill={onFill(d.color)}>{d.label}</text>
+          )}
+        </g>
+      ))}
+    </svg>
+  );
+}

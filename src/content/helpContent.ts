@@ -165,12 +165,12 @@ export const HELP: Record<string, HelpEntry> = {
   // ── VOICINGS ────────────────────────────────────────────────────────────────
   'voicings:voiceleading': {
     en: {
-      title: 'Voice Leading Studio',
-      body: 'Build a progression on the horizontal timeline (＋ adds a chord), then press Calculate to arrange it into four smooth voices — shown as a grid of note names (no staff to read). Each row is a voice, each column a chord; read a row left-to-right to follow that voice. The bass takes the root, common tones are held (marked =), and the upper voices step to the nearest note (▲ up / ▼ down). Below the grid a ⚠ list flags what works against smooth voice leading — parallel 5ths or octaves (two voices moving the same way while a fifth or octave apart) and any large leap in an upper voice. Click a row to highlight (cobalt) and follow one voice, or use the Highlight-degree chips (Root/3/5/7…) to light up a single degree across every chord at once. The key is auto-detected and each chord shows its Roman numeral (I, ii, V7…), with a ⚠ when it sits outside the key; use the Key selector to override it. Play walks the voiced chords.',
+      title: 'Voice Leading',
+      body: 'Your chords side by side, each with its 1, 3 and 5. Tap a number to hide or show it in every chord: leave only the 3 and you can follow the thirds straight across. Play sounds only what you see. Tap a note to find it in the other chords, so you know which finger can stay.',
     },
     he: {
-      title: 'סטודיו הולכת קולות',
-      body: 'בונים מהלך על ציר הזמן האופקי (＋ מוסיף אקורד) ולוחצים "חשב" — והמהלך מסודר לארבעה קולות חלקים, כרשת של שמות תווים (בלי חמשה לקרוא). כל שורה היא קול, כל עמודה אקורד; קוראים שורה משמאל לימין כדי לעקוב אחרי הקול. הבס לוקח את השורש, צלילים משותפים מוחזקים (מסומן =), והקולות העליונים זזים לתו הקרוב ביותר (▲ למעלה / ▼ למטה). מתחת לרשת רשימת ⚠ מסמנת מה שנוגד הולכת קולות חלקה — קוינטות או אוקטבות מקבילות (שני קולות שזזים באותו כיוון במרחק קוינטה/אוקטבה) וכל קפיצה גדולה בקול עליון. לחיצה על שורה מדגישה (בקובלט) ומאפשרת לעקוב אחרי קול אחד, או השתמשו בשבבי "הדגש דרגה" (שורש/3/5/7…) כדי להאיר דרגה אחת בכל האקורדים בבת אחת. הסולם מזוהה אוטומטית וכל אקורד מציג את הדרגה הרומית שלו (I, ii, V7…), עם ⚠ כשהוא מחוץ לסולם; אפשר לבחור סולם ידנית. "נגן" מנגן את האקורדים המסודרים.',
+      title: 'הולכת קולות',
+      body: 'האקורדים שלכם אחד ליד השני, וכל אחד עם ה־1, ה־3 וה־5 שלו. לחיצה על מספר מסתירה או מציגה אותו בכל האקורדים: אם משאירים רק את 3, רואים את כל השלישיות ברצף. הנגינה משמיעה רק את מה שרואים. לחיצה על תו מראה איפה עוד הוא מופיע, וככה יודעים איזו אצבע יכולה להישאר.',
     },
   },
   'voicings:harmonizer': {
