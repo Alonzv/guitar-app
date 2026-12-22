@@ -135,7 +135,7 @@ function ReharmModal({
         {/* Chord names keep their case (Cmaj9, not CMAJ9). */}
         <PosterTitle head={<span style={{ textTransform: 'none' }}>{chordNames[idx]}</span>} max={84} min={36} />
         <div>
-          <MiniFretboard voicing={voicings[idx]} dotColor={T.secondary} tuning={tuning} showStringLabels showFretNumbers hideFretLabel />
+          <MiniFretboard voicing={voicings[idx]} chord={chordNames[idx]} dotColor={T.secondary} tuning={tuning} showStringLabels showFretNumbers hideFretLabel />
         </div>
         <FretBadge voicing={voicings[idx]} />
         {total > 1 && (
@@ -659,7 +659,7 @@ export function ReharmonizeTab({
                 aria-label={he ? `הגדלת ${result.chords[ci]}` : `Enlarge ${result.chords[ci]}`}
                 style={{ flex: '0 0 116px', borderRadius: 18, padding: '10px 6px 8px', background: 'rgba(255,255,255,0.06)', color: T.text, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
                 <span className="gc-notation" style={{ fontSize: 16, fontWeight: 700 }}>{formatChordName(result.chords[ci])}</span>
-                <div style={{ width: '100%' }}><MiniFretboard voicing={voicing} dotColor={T.secondary} tuning={tuning.notes} /></div>
+                <div style={{ width: '100%' }}><MiniFretboard voicing={voicing} dotColor={T.secondary} tuning={tuning.notes} plain /></div>
                 <FretBadge voicing={voicing} />
               </button>
             ))}

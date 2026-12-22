@@ -2,6 +2,7 @@ import React from 'react';
 import { T, onFill } from '../../theme';
 import { OPEN_MIDI, N_STRINGS, WINDOW, midiAt, noteName } from './engine';
 import type { Pos } from './engine';
+import { degreeOfSemis, flipDotLabels, useDotNames } from '../../utils/dotLabels';
 
 export interface Feedback { picked: Pos; correct: boolean }
 
@@ -36,6 +37,7 @@ const strW = (s: number) => 2.0 + s * 0.4; // low E thick → high e thin
 export const WindowedFretboard: React.FC<Props> = ({
   winStart, root, targetPositions, feedback, showAnswer, disabled, onPick,
 }) => {
+  const names = useDotNames();
   const winEnd = winStart + WINDOW - 1;
   const displayMin = Math.max(0, winStart - 1); // fret index at the left edge
   const showNut = displayMin === 0;             // nut = boundary before fret 1
@@ -52,7 +54,8 @@ export const WindowedFretboard: React.FC<Props> = ({
   const fretX = (f: number) =>
     f === 0 ? LEFT - OPEN_OFF : LEFT + (f - displayMin - 0.5) * FRET_SP;
 
-  const rootLabel = noteName(midiAt(root.string, root.fret));
+  const rootMidi = midiAt(root.string, root.fret);
+  const text = (s: number, f: number) => names ? noteName(midiAt(s, f)) : degreeOfSemis(midiAt(s, f) - rootMidi);
   const isRoot   = (s: number, f: number) => root.string === s && root.fret === f;
   const isTarget = (s: number, f: number) => targetPositions.some(t => t.string === s && t.fret === f);
   const isPicked = (s: number, f: number) => !!feedback && feedback.picked.string === s && feedback.picked.fret === f;
@@ -134,15 +137,15 @@ export const WindowedFretboard: React.FC<Props> = ({
           let fill: string | null = null;
           let label = '';
           // One cobalt dot: the root until the answer shows, then the answer.
-          if (rootHere) { fill = showAnswer ? T.secondary : T.primary; label = rootLabel; }
-          else if (pickedHere) { fill = feedback!.correct ? T.primary : T.secondary; label = noteName(midiAt(s, f)); }
-          else if (revealHere) { fill = T.primary; label = noteName(midiAt(s, f)); }
+          if (rootHere) { fill = showAnswer ? T.secondary : T.primary; label = text(s, f); }
+          else if (pickedHere) { fill = feedback!.correct ? T.primary : T.secondary; label = text(s, f); }
+          else if (revealHere) { fill = T.primary; label = text(s, f); }
 
           return (
             <g key={`${s}-${f}`}
-              onClick={() => { if (disabled || rootHere) return; navigator.vibrate?.(20); onPick({ string: s, fret: f }); }}
+              onClick={() => { if (fill) { flipDotLabels(); return; } if (disabled || rootHere) return; navigator.vibrate?.(20); onPick({ string: s, fret: f }); }}
               style={{
-                cursor: disabled || rootHere ? 'default' : 'pointer',
+                cursor: fill ? 'pointer' : disabled ? 'default' : 'pointer',
                 ...(revealHere ? { animation: 'gc-reveal 400ms ease-out', transformBox: 'fill-box', transformOrigin: 'center' } : {}),
               }}>
               <rect x={cx - FRET_SP / 2} y={cy - STR_GAP / 2} width={FRET_SP} height={STR_GAP} fill="transparent" />

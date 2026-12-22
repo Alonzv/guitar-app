@@ -238,7 +238,7 @@ export function DiatonicExtensions({ desktop, onAddToProgression }: {
                 setSheet(null);
               }}
               style={{ borderRadius: 20, background: 'rgba(255,255,255,0.06)', padding: '10px 8px 6px', color: T.text, cursor: onAddToProgression ? 'pointer' : 'default' }}>
-              <MiniFretboard voicing={v} showStringLabels showFretNumbers />
+              <MiniFretboard voicing={v} chord={sheet.name} nested showStringLabels showFretNumbers />
             </button>
           ))}
         </div>

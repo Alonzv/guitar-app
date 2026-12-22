@@ -2,6 +2,7 @@ import { useState, useMemo, useRef, useEffect } from 'react';
 import { Scale, Note as TonalNote, Chord as TonalChord, Key, Mode } from '@tonaljs/tonal';
 import type { Note } from '../../types/music';
 import { Neck, type NeckDot } from '../Fretboard/Neck';
+import { prettyNote } from '../../utils/dotLabels';
 import { getScalePositions } from '../../utils/scaleUtils';
 import { fretToNote, STRING_COUNT } from '../../utils/musicTheory';
 import { playChord, unlockAudio } from '../../utils/audioPlayback';
@@ -175,10 +176,6 @@ export function ScaleExplorer({ desktop }: { desktop?: boolean } = {}) {
     return ids;
   }, [allPos, scale]);
 
-  // Tapping a dot on the neck flips every label between the scale degree
-  // (1, ♭3, 5…) and the note's name, spelled as the scale spells it.
-  const [names, setNames] = useState(false);
-
   const degreeOf = (i: number) => INTERVAL_DEGREE[scale.intervals[i] ?? ''] ?? { num: String(i + 1), name: '' };
   const neckDots: NeckDot[] = useMemo(() =>
     displayPos.map(p => {
@@ -189,17 +186,15 @@ export function ScaleExplorer({ desktop }: { desktop?: boolean } = {}) {
       const kind: NeckDot['kind'] = iso !== null && deg !== iso ? 'faded' : isRoot ? 'root' : 'tone';
       return {
         string: p.string, fret: p.fret, id: dotIds.get(`${p.string}-${p.fret}`) ?? `${p.string}-${p.fret}`,
-        // Each dot names its degree (1, ♭3, 5…), or its note when flipped.
-        label: names
-          ? (deg >= 0 ? scale.notes[deg] : note)
-          : INTERVAL_DEGREE[scale.intervals[deg] ?? '']?.num ?? (deg >= 0 ? String(deg + 1) : note),
+        // Its degree (1, ♭3, 5…) and its name, spelled as the scale spells it.
+        note: prettyNote(deg >= 0 ? scale.notes[deg] : note),
+        label: INTERVAL_DEGREE[scale.intervals[deg] ?? '']?.num ?? (deg >= 0 ? String(deg + 1) : note),
         kind,
         target: !!jamTones?.has(TonalNote.chroma(note)),
       };
     }),
-    [displayPos, root, dotIds, scale, jamTones, isolate, names]
+    [displayPos, root, dotIds, scale, jamTones, isolate]
   );
-  const flipNames = () => setNames(n => !n);
 
   const scaleMidis = (r: Note, type: string) => {
     const sc = Scale.get(`${r} ${type}`);
@@ -396,7 +391,7 @@ export function ScaleExplorer({ desktop }: { desktop?: boolean } = {}) {
         {degreesBlock}
         {jamRow}
         <div ref={neckRef} style={{ borderRadius: 26, background: T.bgCard, padding: '20px 18px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {viewMode === 'tab' ? tabView : neckDots.length ? <Neck dots={neckDots} from={0} to={15} label={neckLabel} onDot={flipNames} /> : empty}
+          {viewMode === 'tab' ? tabView : neckDots.length ? <Neck dots={neckDots} from={0} to={15} label={neckLabel} /> : empty}
           {viewMode !== 'tab' && neckHint}
         </div>
         {positionRow}
@@ -416,7 +411,7 @@ export function ScaleExplorer({ desktop }: { desktop?: boolean } = {}) {
       {viewMode === 'tab' ? tabView : (
         <div ref={neckRef} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, borderRadius: 26, background: T.bgCard, padding: '18px 12px 14px' }}>
           <div dir="ltr" style={{ width: '100%', maxWidth: 230 }}>
-            {neckDots.length ? <Neck dots={neckDots} from={0} to={12} vertical label={neckLabel} onDot={flipNames} /> : empty}
+            {neckDots.length ? <Neck dots={neckDots} from={0} to={12} vertical label={neckLabel} /> : empty}
           </div>
           {neckHint}
         </div>

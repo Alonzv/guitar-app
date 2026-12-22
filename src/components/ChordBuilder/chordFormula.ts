@@ -2,6 +2,8 @@ import { Chord, Note } from '@tonaljs/tonal';
 import type { FretPosition } from '../../types/music';
 import { fretToNote } from '../../utils/musicTheory';
 import { formatChordName } from '../../utils/chordIdentifier';
+import { withoutBass } from '../../utils/chordVoicings';
+import { prettyNote } from '../../utils/dotLabels';
 
 // ── What the Chord Builder shows about a chord ───────────────────────────────
 // The poster splits the name into its root and its suffix; the formula lists
@@ -70,13 +72,20 @@ export function degreeByChroma(name: string): Map<number, string> {
   return map;
 }
 
-/** Degree label for each placed note of a shape (falls back to the note name). */
-export function degreeLabels(voicing: FretPosition[], name: string | null | undefined, tuning?: string[], capo = 0): string[] {
-  const map = name ? degreeByChroma(name) : new Map<number, string>();
+export interface DotText { degree: string; note: string }
+
+/** What each placed note of a shape is: its degree in the chord and its name,
+ *  spelled the way the chord spells it (Bb in F7, not A#). A note outside the
+ *  chord, or a shape with no known chord, has only its name. */
+export function dotTexts(voicing: FretPosition[], name: string | null | undefined, tuning?: string[], capo = 0): DotText[] {
+  const plain = name ? withoutBass(name) : '';
+  const degrees = degreeByChroma(plain);
+  const spelled = new Map((plain ? Chord.get(plain).notes : []).map(n => [Note.chroma(n), n]));
   return voicing.map(p => {
-    const note = fretToNote(p.string, p.fret, tuning, capo);
-    const c = Note.chroma(note);
-    return (c != null && map.get(c)) || note;
+    const raw = fretToNote(p.string, p.fret, tuning, capo);
+    const c = Note.chroma(raw);
+    const note = prettyNote(spelled.get(c) ?? raw);
+    return { degree: (c != null && degrees.get(c)) || note, note };
   });
 }
 

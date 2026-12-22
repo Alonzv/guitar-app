@@ -6,14 +6,14 @@ import { useSong } from '../../song/SongContext';
 import type { FretPosition } from '../../types/music';
 import { toDisplayChord } from '../../utils/chordName';
 import { fretToNote } from '../../utils/musicTheory';
-import { familiarShape, withoutBass } from '../../utils/familiarShapes';
+import { familiarShape, withoutBass } from '../../utils/chordVoicings';
 import { playChord, playMidi, unlockAudio } from '../../utils/audioPlayback';
 import { previewChordName } from '../../utils/previewSound';
 import { useDragOrder } from '../../motion/useDragOrder';
 import { ExampleChips } from '../ExampleChips';
 import { ChordBox, type BoxDot } from '../Fretboard/ChordBox';
 import { Chips, PlayButton, TextBtn, icon } from '../ChordBuilder/Stage';
-import { chordFormula } from '../ChordBuilder/chordFormula';
+import { chordFormula, dotTexts } from '../ChordBuilder/chordFormula';
 
 // ── Voice leading ────────────────────────────────────────────────────────────
 // The song's chords side by side, each with its 1, 3 and 5 (and 7, when a
@@ -175,10 +175,11 @@ export function VoiceLeading() {
       {/* The chords, side by side */}
       <div ref={row} dir="ltr" className="gc-no-scrollbar" style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
         {chords.map((c, i) => {
-          const dots: BoxDot[] = c.shape.map(p => {
+          const texts = dotTexts(c.shape, c.name, tuning.notes);
+          const dots: BoxDot[] = c.shape.map((p, j) => {
             const t = toneAt(c.tones, p);
             const hidden = !!t && !shown.includes(t.num);
-            return { ...p, label: t?.degree ?? '', color: colorOf(t?.num ?? 0), faded: hidden || (lit != null && t?.pc !== lit) };
+            return { ...p, ...texts[j], color: colorOf(t?.num ?? 0), faded: hidden || (lit != null && t?.pc !== lit) };
           });
           const { style: moved, ...handlers } = card(i);
           return (

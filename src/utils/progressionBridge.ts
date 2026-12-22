@@ -1,6 +1,6 @@
 import { Chord as TonalChord } from '@tonaljs/tonal';
 import type { ChordInProgression } from '../types/music';
-import { familiarShape } from './familiarShapes';
+import { familiarShape } from './chordVoicings';
 import { TUNINGS } from './musicTheory';
 
 // ── Progression bridge ───────────────────────────────────────────────────────

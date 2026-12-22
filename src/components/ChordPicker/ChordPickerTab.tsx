@@ -7,7 +7,6 @@ import { StopActions } from '../Transit/StopActions';
 import { useLang } from '../../contexts/LanguageContext';
 import { playChord, unlockAudio } from '../../utils/audioPlayback';
 import { findChordVoicings } from '../../utils/chordVoicings';
-import { identifyChord } from '../../utils/chordIdentifier';
 import { T } from '../../theme';
 import { TUNINGS } from '../../utils/musicTheory';
 import { useFlash } from '../../motion/useFlash';
@@ -163,8 +162,10 @@ export function ChordPickerTab({
   // Adds the shape drawn large to the song.
   const [added, flashAdded] = useFlash();
   const addVoicing = (voicing: FretPosition[]) => {
-    const found = identifyChord(voicing, tuning);
-    const chord = found.length > 0 ? found[0] : { name: chordName ?? 'Unknown', notes: [], aliases: [] };
+    // It keeps the name that was picked: C7 stays C7 even in a shape without its 5th.
+    if (!chordName) return;
+    const name = chordName.replace(/^([A-G]#?)M$/, '$1');
+    const chord = { name, notes: Chord.get(name).notes, aliases: [] };
     onAddToProgression({ id: `chord-${Date.now()}`, chord, fretPositions: [...voicing] });
     flashAdded();
   };

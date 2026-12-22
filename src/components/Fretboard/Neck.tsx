@@ -2,6 +2,7 @@ import { STANDARD_OPEN_MIDI, CHROMATIC } from '../../utils/musicTheory';
 import { playMidi, unlockAudio } from '../../utils/audioPlayback';
 import { useSounding } from '../../motion/useSounding';
 import { useLang } from '../../contexts/LanguageContext';
+import { flipDotLabels, useDotNames } from '../../utils/dotLabels';
 import { Dot } from './Dot';
 import { T } from '../../theme';
 
@@ -10,7 +11,8 @@ import { T } from '../../theme';
 // toward the low E, ink frets and a 7px nut. Each dot carries its degree
 // (1, ♭3, 5…): the root is the one cobalt thing on the neck, other tones are
 // ink, open strings are outlined, and 'faded' tones drop to 12% (the degree
-// legend's isolate filter). Every dot is a button that plays its note.
+// legend's isolate filter). Every dot is a button that plays its note and
+// switches the labels between numbers and note names.
 //
 // Horizontal: high e on top, frets left to right (desktop, and any tool
 // that wants a wide neck). Vertical: low E on the left, frets running down
@@ -21,7 +23,10 @@ export type NeckKind = 'root' | 'tone' | 'faded' | 'ghost';
 export interface NeckDot {
   string: number;   // 0 = low E
   fret: number;
+  /** Its degree (1, ♭3, 5…). */
   label?: string;
+  /** Its name as the scale or chord spells it (the plain sharp name otherwise). */
+  note?: string;
   kind?: NeckKind;
   /** Follows the note across changes so the dot slides instead of blinking. */
   id?: string;
@@ -58,6 +63,7 @@ export function Neck({
 }: Props) {
   const sounding = useSounding();
   const { lang } = useLang();
+  const names = useDotNames();
   const strings = openMidi.length;
   const frets = to - from;                 // fret spaces drawn
   const open = from === 0;                 // a nut and an open-string column
@@ -89,6 +95,7 @@ export function Neck({
 
   const press = (d: NeckDot) => {
     if (!silent) unlockAudio().then(() => playMidi(midiOf(d)));
+    flipDotLabels();
     onDot?.(d);
   };
 
@@ -137,7 +144,7 @@ export function Neck({
         const isOpen = d.fret === 0 && kind !== 'root';
         const fill = kind === 'root' ? T.primary : kind === 'ghost' || isOpen ? T.bgDeep : T.secondary;
         const ink = kind === 'root' ? T.onPrimary : kind === 'ghost' || isOpen ? T.text : T.white;
-        const text = d.label ?? noteName(d);
+        const text = names ? (d.note ?? noteName(d)) : (d.label ?? d.note ?? noteName(d));
         const name = `${noteName(d)} · ${lang === 'he' ? `מיתר ${6 - d.string} שריג ${d.fret}` : `string ${6 - d.string} fret ${d.fret}`}`;
         return (
           <g key={d.id ?? `${d.string}-${d.fret}`} role="button" tabIndex={kind === 'faded' ? -1 : 0} aria-label={name}

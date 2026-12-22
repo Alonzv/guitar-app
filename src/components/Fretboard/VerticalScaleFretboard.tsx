@@ -2,6 +2,7 @@ import React from 'react';
 import { Note as TonalNote, Scale } from '@tonaljs/tonal';
 import { fretToNote, STRING_COUNT, FRET_COUNT } from '../../utils/musicTheory';
 import { T } from '../../theme';
+import { degreeOfSemis, flipDotLabels, prettyNote, useDotNames } from '../../utils/dotLabels';
 
 interface Props {
   root: string;          // scale root, e.g. "G"
@@ -14,11 +15,13 @@ interface Props {
 const COL_STR = ['E', 'A', 'D', 'G', 'B', 'e'];
 
 export const VerticalScaleFretboard: React.FC<Props> = ({ root, type, tuning }) => {
+  const names = useDotNames();
   const scale = Scale.get(`${root} ${type}`);
   const scaleChromas = new Set(
     scale.notes.map(n => TonalNote.chroma(n)).filter((c): c is number => c !== undefined)
   );
   const rootChroma = TonalNote.chroma(root);
+  const spelled = new Map(scale.notes.map(n => [TonalNote.chroma(n), prettyNote(n)]));
 
   const COL_W = 38;
   const ROW_H = 26;
@@ -86,12 +89,12 @@ export const VerticalScaleFretboard: React.FC<Props> = ({ root, type, tuning }) 
 
       {/* Scale dots */}
       {dots.map((d, i) => (
-        <g key={i}>
+        <g key={i} onClick={flipDotLabels} style={{ cursor: 'pointer' }}>
           <circle cx={colX(d.s)} cy={rowY(d.f - 0.5)} r={9}
             fill={d.isRoot ? T.primary : T.secondary}
             stroke="none" strokeWidth={0} />
           <text x={colX(d.s)} y={rowY(d.f - 0.5) + 3} textAnchor="middle" fontSize={7.5} fill={d.isRoot ? T.onPrimary : T.white} fontWeight="700" fontFamily="var(--gc-mono)">
-            {d.note}
+            {names ? spelled.get(TonalNote.chroma(d.note)) ?? d.note : degreeOfSemis((TonalNote.chroma(d.note) ?? 0) - (rootChroma ?? 0))}
           </text>
         </g>
       ))}

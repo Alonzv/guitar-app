@@ -7,6 +7,7 @@ import { Fold, Chips, PlayButton, icon } from '../ChordBuilder/Stage';
 import { StopActions } from '../Transit/StopActions';
 import { useLang } from '../../contexts/LanguageContext';
 import { previewInterval } from '../../utils/previewSound';
+import { degreeOfSemis, flipDotLabels, useDotNames } from '../../utils/dotLabels';
 import { pickOne } from '../../utils/random';
 import { INTERVAL_NAMES, CONS_LABEL, semisLabel, fretsLabel, Segment, IntervalStage, legendDot } from './names';
 
@@ -53,6 +54,7 @@ function getPositions(note: string, fretRange: [number, number]) {
 export function IntervalExplore({ desktop }: { desktop?: boolean }) {
   const { lang } = useLang();
   const he = lang === 'he';
+  const names = useDotNames();
   const [root,     setRoot]     = useState('E');
   // Opens on a major third so the neck shows something from the first look.
   const [interval, setInterval] = useState(4);
@@ -153,15 +155,15 @@ export function IntervalExplore({ desktop }: { desktop?: boolean }) {
               stroke={T.text} strokeWidth={1.5} strokeDasharray="5 3" opacity={0.5} />
           ))}
           {intervalDots.map((p, i) => (
-            <g key={`iv-${i}`}>
+            <g key={`iv-${i}`} onClick={flipDotLabels} style={{ cursor: 'pointer' }}>
               <circle cx={noteX(p.fret)} cy={strY(p.string)} r={DOT_R} fill={IV.fill} />
-              <text x={noteX(p.fret)} y={strY(p.string)} dominantBaseline="central" textAnchor="middle" fontSize={10} fill={IV.ink} fontWeight="700">{intervalNote}</text>
+              <text x={noteX(p.fret)} y={strY(p.string)} dominantBaseline="central" textAnchor="middle" fontSize={10} fill={IV.ink} fontWeight="700">{names ? intervalNote : degreeOfSemis(interval)}</text>
             </g>
           ))}
           {rootDots.map((p, i) => (
-            <g key={`r-${i}`}>
+            <g key={`r-${i}`} onClick={flipDotLabels} style={{ cursor: 'pointer' }}>
               <circle cx={noteX(p.fret)} cy={strY(p.string)} r={DOT_R} fill={ROOT.fill} />
-              <text x={noteX(p.fret)} y={strY(p.string)} dominantBaseline="central" textAnchor="middle" fontSize={10} fill={ROOT.ink} fontWeight="700">{root}</text>
+              <text x={noteX(p.fret)} y={strY(p.string)} dominantBaseline="central" textAnchor="middle" fontSize={10} fill={ROOT.ink} fontWeight="700">{names ? root : '1'}</text>
             </g>
           ))}
           {/* The distance on one string: a bracket under the neck */}

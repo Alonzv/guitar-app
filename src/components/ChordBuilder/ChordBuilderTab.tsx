@@ -12,7 +12,7 @@ import { Chord, Note } from '@tonaljs/tonal';
 import { fretToNote, TUNINGS } from '../../utils/musicTheory';
 import { useLang } from '../../contexts/LanguageContext';
 import { playChord, unlockAudio } from '../../utils/audioPlayback';
-import { degreeLabels } from './chordFormula';
+import { dotTexts } from './chordFormula';
 import { useFlash } from '../../motion/useFlash';
 import { previewFret, previewVoicing } from '../../utils/previewSound';
 
@@ -77,10 +77,10 @@ export function ChordBuilderTab({
   const he = lang === 'he';
   const name = chords[0]?.name ?? null;
   const rootPc = name ? Note.chroma(Chord.get(name).tonic ?? '') : null;
-  const labels = name ? degreeLabels(activeDots, name, tuning.notes, capo) : null;
-  const labelFor = (p: FretPosition) => {
+  const texts = dotTexts(activeDots, name, tuning.notes, capo);
+  const textFor = (p: FretPosition) => {
     const i = activeDots.findIndex(d => d.string === p.string && d.fret === p.fret);
-    return labels && i >= 0 ? labels[i] : undefined;
+    return texts[i];
   };
   const isRoot = (p: FretPosition) => rootPc != null && Note.chroma(fretToNote(p.string, p.fret, tuning.notes, capo)) === rootPc;
   // Play: the placed notes, low to high.
@@ -88,7 +88,7 @@ export function ChordBuilderTab({
 
   const alts = chords.slice(1, 4).map(c => formatChordName(c.name));
   const line = activeDots.length < 2
-    ? (he ? 'הקישו על הצוואר כדי להניח תווים, שוב כדי להסיר' : 'Tap the neck to place notes, again to remove')
+    ? (he ? 'הקישו על הצוואר כדי להניח תווים' : 'Tap the neck to place notes')
     : !name
       ? (he ? 'עוד לא אקורד. נסו להוסיף תו' : 'Not a chord yet. Try another note')
       : <>
@@ -116,8 +116,13 @@ export function ChordBuilderTab({
       <ChordStage desktop={desktop} name={name} empty={he ? 'איזה אקורד זה?' : 'Which chord is this?'} line={line} />
       <BigShape voicing={activeDots} name={name} tuning={tuning.notes} wide>
         <InteractiveFretboard activeDots={activeDots} onToggle={handleToggle} tuning={tuning.notes} capo={capo}
-          labelFor={labelFor} isRoot={isRoot} />
+          textFor={textFor} isRoot={isRoot} />
       </BigShape>
+      {activeDots.length > 0 && (
+        <span style={{ fontSize: 13, color: T.textMuted, textAlign: 'center', marginTop: -10 }}>
+          {he ? 'נקודה: החלפה בין מספר לתו · שם המיתר בצד: הסרה' : 'A dot: number or note · The string’s name: remove'}
+        </span>
+      )}
       <div style={{ display: 'flex', justifyContent: 'center', gap: 12, flexWrap: 'wrap' }}>
         <PlayButton onPlay={strum} disabled={activeDots.length === 0} label={he ? 'נגנו' : 'Play'} />
         <SoftButton onClick={handleAdd} disabled={chords.length === 0}>

@@ -9,6 +9,8 @@ import { previewChordName } from '../../utils/previewSound';
 import { Fold, Chips, ChordStage, PlayButton, icon } from '../ChordBuilder/Stage';
 import { Sheet } from '../Workspace/Sheet';
 import { useLang } from '../../contexts/LanguageContext';
+import { degreeByChroma } from '../ChordBuilder/chordFormula';
+import { flipDotLabels, useDotNames } from '../../utils/dotLabels';
 import { heName, semisLabel, fretsLabel, Segment, legendDot } from './names';
 import { useOptionalSong } from '../../song/SongContext';
 
@@ -124,6 +126,9 @@ export function IntervalInChord({ desktop }: { desktop?: boolean } = {}) {
   }, [chordName]);
   const chordPcs = chord.pcs;
   const spell = (m: number) => chord.spelling.get(((m % 12) + 12) % 12) ?? pcName(m);
+  const names = useDotNames();
+  const degrees = useMemo(() => degreeByChroma(chordName), [chordName]);
+  const dotText = (m: number) => (names ? null : degrees.get(m % 12)) ?? spell(m);
 
   // The answer: one row per interval that occurs between two chord tones, with
   // every chord-tone pair that forms it. Unison and octave are left out — they
@@ -282,10 +287,12 @@ export function IntervalInChord({ desktop }: { desktop?: boolean } = {}) {
               ))}
               <line x1={noteX(current.lo.fret)} y1={strY(current.lo.string)} x2={noteX(current.hi.fret)} y2={strY(current.hi.string)}
                 stroke={T.text} strokeWidth={2} strokeLinecap="round" />
+              <g onClick={flipDotLabels} style={{ cursor: 'pointer' }}>
               <circle cx={noteX(current.lo.fret)} cy={strY(current.lo.string)} r={11} fill={T.primary} />
-              <text x={noteX(current.lo.fret)} y={strY(current.lo.string) + 3.5} textAnchor="middle" fontSize={10} fontWeight="700" fill={T.onPrimary}>{spell(current.loMidi)}</text>
+              <text x={noteX(current.lo.fret)} y={strY(current.lo.string) + 3.5} textAnchor="middle" fontSize={10} fontWeight="700" fill={T.onPrimary}>{dotText(current.loMidi)}</text>
               <circle cx={noteX(current.hi.fret)} cy={strY(current.hi.string)} r={11} fill={T.secondary} />
-              <text x={noteX(current.hi.fret)} y={strY(current.hi.string) + 3.5} textAnchor="middle" fontSize={10} fontWeight="700" fill={T.white}>{spell(current.hiMidi)}</text>
+              <text x={noteX(current.hi.fret)} y={strY(current.hi.string) + 3.5} textAnchor="middle" fontSize={10} fontWeight="700" fill={T.white}>{dotText(current.hiMidi)}</text>
+              </g>
               {bracket && (() => {
                 const bY = FB_TOP + 5 * STR_SP + 18;
                 return (

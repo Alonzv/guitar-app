@@ -1,7 +1,7 @@
 import { Chord as TonalChord, Note as TonalNote } from '@tonaljs/tonal';
 import type { FretPosition } from '../types/music';
 import { fretToNote, TUNINGS } from './musicTheory';
-import { isPlayable, type PlayabilityRules } from './chordVoicings';
+import { findChordVoicings, isPlayable, withoutBass, type PlayabilityRules } from './chordVoicings';
 
 // This file also builds three-note triad shapes, which the four-string default
 // would reject outright. Everything else about the standard applies unchanged.
@@ -158,9 +158,15 @@ function generateFullCandidates(
   allowedStrings: number[],
   tuning: string[],
 ): FretPosition[][] {
-  const info = TonalChord.get(chordName);
+  const info = TonalChord.get(withoutBass(chordName));
   const chordNotes = info.notes;
   if (chordNotes.length < 2) return [];
+
+  // On all six strings: the real shapes, the same ones every tool shows.
+  if (allowedStrings.length === STRING_GROUPS.all.length) {
+    const shapes = findChordVoicings(chordName, 12, tuning);
+    if (shapes.length) return shapes;
+  }
 
   const minStrings = Math.min(allowedStrings.length, 4);
   const required = chordNotes.length <= 3
@@ -207,7 +213,7 @@ function generateTriadCandidates(
   allowedStrings: number[],
   tuning: string[],
 ): FretPosition[][] {
-  const info = TonalChord.get(chordName);
+  const info = TonalChord.get(withoutBass(chordName));
   const chordNotes = info.notes;
   if (chordNotes.length < 3) return [];
 

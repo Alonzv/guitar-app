@@ -808,7 +808,7 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
           <Sheet onClose={() => setChordModal(null)} title={chordModal} maxWidth={320} zIndex={9100}>
             <div style={{ padding: '0 12px' }}>
               {voicing.length > 0
-                ? <MiniFretboard voicing={voicing} showStringLabels showFretNumbers />
+                ? <MiniFretboard voicing={voicing} chord={chordModal} showStringLabels showFretNumbers />
                 : <div style={{ textAlign: 'center', color: T.textMuted, fontSize: 13, padding: '12px 0' }}>—</div>}
             </div>
             {voicing.length > 0 && (

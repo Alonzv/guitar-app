@@ -6,6 +6,7 @@ import { playMidi, playInterval } from '../../utils/audioPlayback';
 import { T } from '../../theme';
 import { PlayButton, TextBtn } from '../ChordBuilder/Stage';
 import { useLang } from '../../contexts/LanguageContext';
+import { degreeOfSemis, flipDotLabels, useDotNames } from '../../utils/dotLabels';
 import { heName, CONS_LABEL, semisLabel, fretsLabel, Segment, IntervalStage, legendDot, type Cons } from './names';
 
 // ── Free-play interval area ──────────────────────────────────────────────────
@@ -86,16 +87,17 @@ function describeInterval(dRaw: number): IntervalDesc {
 export function IntervalPlayground({ desktop }: { desktop?: boolean }) {
   const { lang } = useLang();
   const he = lang === 'he';
+  const names = useDotNames();
   // Selected positions in tap order; length 0–2 (rolling pair).
   const [selected, setSelected] = useState<FretPosition[]>([]);
   const [mode, setMode] = useState<'melodic' | 'harmonic'>('melodic');
 
   const toggle = (pos: FretPosition) => {
+    // A note already on the neck: switch between its number and its name.
+    if (selected.some(p => p.string === pos.string && p.fret === pos.fret)) { flipDotLabels(); return; }
     navigator.vibrate?.(30);
     playMidi(midiAt(pos));
     setSelected(prev => {
-      const idx = prev.findIndex(p => p.string === pos.string && p.fret === pos.fret);
-      if (idx >= 0) return prev.filter((_, i) => i !== idx); // tap again to clear
       const next = [...prev, pos];
       if (next.length > 2) next.shift();                     // roll the pair
       return next;
@@ -136,7 +138,7 @@ export function IntervalPlayground({ desktop }: { desktop?: boolean }) {
               <circle cx={noteX(p.fret)} cy={strY(p.string)} r={DOT_R} fill={i === 0 ? A_COLOR : B_COLOR} />
               <text x={noteX(p.fret)} y={strY(p.string)} dominantBaseline="central"
                 textAnchor="middle" fontSize={10} fill={i === 0 ? T.onPrimary : T.white} fontWeight="700">
-                {fretToNote(p.string, p.fret)}
+                {names ? fretToNote(p.string, p.fret) : degreeOfSemis(midiAt(p) - Math.min(...selected.map(midiAt)))}
               </text>
             </g>
           ))}

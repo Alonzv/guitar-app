@@ -1,9 +1,11 @@
 import React from 'react';
 import type { FretPosition } from '../../types/music';
-import { fretToNote, STRING_COUNT } from '../../utils/musicTheory';
+import { STRING_COUNT } from '../../utils/musicTheory';
 import { T, onFill } from '../../theme';
 import { useSounding } from '../../motion/useSounding';
 import { shapeKey } from '../../utils/audioPlayback';
+import { dotTexts } from '../ChordBuilder/chordFormula';
+import { flipDotLabels, useDotNames } from '../../utils/dotLabels';
 import { Dot } from './Dot';
 
 const STRING_NAMES = ['E', 'A', 'D', 'G', 'B', 'e'] as const;
@@ -16,7 +18,12 @@ interface Props {
   dotColor?: string;
   dotColors?: string[];
   tuning?: string[];
-  dotLabels?: string[];
+  /** The chord this shape plays: its dots carry 1, ♭3, 5…, or notes when flipped. */
+  chord?: string | null;
+  /** A small preview: no text on it at all, just the shape. */
+  plain?: boolean;
+  /** Drawn inside a button (a card): a dot still flips the labels, the rest is the card's. */
+  nested?: boolean;
   hideFretLabel?: boolean;
   showStringLabels?: boolean;
   showFretNumbers?: boolean;
@@ -24,8 +31,11 @@ interface Props {
 
 export const MiniFretboard: React.FC<Props> = ({
   voicing, dotColor = T.secondary, dotColors, tuning,
-  dotLabels, hideFretLabel, showStringLabels, showFretNumbers,
+  chord, plain, nested, hideFretLabel, showStringLabels, showFretNumbers,
 }) => {
+  const names = useDotNames();
+  const texts = plain ? null : dotTexts(voicing, chord, tuning);
+  const flip = (e: React.SyntheticEvent) => { e.stopPropagation(); e.preventDefault(); flipDotLabels(); };
   const sounding = useSounding();
   const shape = shapeKey(voicing);
   const hasOpen = voicing.some(p => p.fret === 0);
@@ -111,7 +121,7 @@ export const MiniFretboard: React.FC<Props> = ({
       )}
 
       {/* Fret position label (top-left, when not hidden) */}
-      {displayMin > 0 && !hideFretLabel && !showFretNumbers && (
+      {displayMin > 0 && !plain && !hideFretLabel && !showFretNumbers && (
         <text x={LEFT - strLabelW - 4} y={topY + (STRING_COUNT - 1) * strSp / 2 + 4}
           textAnchor="end" fontSize={7} fill={T.textMuted} fontFamily="var(--gc-mono)">{displayMin + 1}fr</text>
       )}
@@ -141,14 +151,19 @@ export const MiniFretboard: React.FC<Props> = ({
       {/* Dots — keyed by string so stepping to another voicing slides them;
           each lights up while this shape is the one being played. */}
       {voicing.map((p, i) => {
-        const label = dotLabels?.[i] ?? fretToNote(p.string, p.fret, tuning);
+        const label = texts ? (names ? texts[i].note : texts[i].degree) : '';
         const nth = voicing.slice(0, i).filter(o => o.string === p.string).length;
         return (
-          <Dot key={`${p.string}-${nth}`} x={fretX(p.fret)} y={strY(p.string)} r={7}
+          <g key={`${p.string}-${nth}`} style={plain ? undefined : { cursor: 'pointer' }} onClick={plain ? undefined : flip}
+            {...(plain || nested ? {} : { role: 'button', tabIndex: 0, 'aria-label': `${texts![i].note} · ${texts![i].degree}`,
+              onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') flip(e); } })}>
+          <Dot x={fretX(p.fret)} y={strY(p.string)} r={7}
             glow={sounding.pos(p.string, p.fret, shape)}>
+            {!plain && <rect x={-11} y={-7} width={22} height={14} fill="transparent" />}
             <circle r={7} fill={dotColors?.[i] ?? dotColor} stroke={T.bgDeep} strokeWidth={1.25} />
-            <text y={2.4} textAnchor="middle" fontSize={label.length > 2 ? 5 : 6} fill={onFill(dotColors?.[i] ?? dotColor)} fontWeight="700" fontFamily="var(--gc-mono)">{label}</text>
+            {label && <text y={2.4} textAnchor="middle" fontSize={label.length > 2 ? 5 : 6} fill={onFill(dotColors?.[i] ?? dotColor)} fontWeight="700" fontFamily="var(--gc-mono)">{label}</text>}
           </Dot>
+          </g>
         );
       })}
     </svg>

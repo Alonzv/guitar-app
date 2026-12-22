@@ -22,21 +22,21 @@ export const HELP: Record<string, HelpEntry> = {
   'chords:finder': {
     en: {
       title: 'By Name',
-      body: 'Pick a chord by its root and quality (major, minor, 7th…). The app shows playable voicings on the fretboard across the neck — tap one to hear it. Add chords to your progression, then save it to your Library or send it to Voicings.',
+      body: 'Pick a chord by its root and quality (major, minor, 7th…). The app shows playable voicings on the fretboard across the neck — tap one to hear it. Add chords to your progression, then save it to your Library or send it to Voicings. Tap a dot to switch between numbers and notes.',
     },
     he: {
       title: 'לפי שם',
-      body: 'בוחרים אקורד לפי שורש וסוג (מז׳ור, מינור, ספתה…). האפליקציה מציגה על הגריפ אצבועים נגישים לאורך הצוואר — הקש על אחד כדי לשמוע. אפשר להוסיף אקורדים לפרוגרסיה, לשמור אותה באזור האישי או לשלוח ל-Voicings.',
+      body: 'בוחרים אקורד לפי שורש וסוג (מז׳ור, מינור, ספתה…). האפליקציה מציגה על הגריפ אצבועים נגישים לאורך הצוואר — הקש על אחד כדי לשמוע. אפשר להוסיף אקורדים לפרוגרסיה, לשמור אותה באזור האישי או לשלוח ל-Voicings. לחיצה על נקודה מחליפה בין מספרים לתווים.',
     },
   },
   'chords:builder': {
     en: {
       title: 'By Ear',
-      body: 'Place notes anywhere on the fretboard and the app identifies the chord you built in real time — with its inversions and alternate names. Great for figuring out a shape you found by ear.',
+      body: 'Place notes anywhere on the fretboard and the app identifies the chord you built in real time — with its inversions and alternate names. Great for figuring out a shape you found by ear. Tap a dot to switch between numbers and notes. Tap a string\'s name to take its note off.',
     },
     he: {
       title: 'לפי אוזן',
-      body: 'מניחים תווים על הגריפ והאפליקציה מזהה בזמן אמת איזה אקורד בניתם — כולל היפוכים ושמות חלופיים. מצוין כדי להבין צורה שמצאתם באוזן.',
+      body: 'מניחים תווים על הגריפ והאפליקציה מזהה בזמן אמת איזה אקורד בניתם — כולל היפוכים ושמות חלופיים. מצוין כדי להבין צורה שמצאתם באוזן. לחיצה על נקודה מחליפה בין מספרים לתווים. לחיצה על שם המיתר מסירה ממנו את התו.',
     },
   },
   'chords:extensions': {

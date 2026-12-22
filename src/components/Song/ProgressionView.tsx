@@ -8,7 +8,6 @@ import { formatChordName } from '../../utils/chordIdentifier';
 import { playChord, unlockAudio } from '../../utils/audioPlayback';
 import { MiniFretboard } from '../Fretboard/MiniFretboard';
 import { rootColors } from '../ChordBuilder/chordColors';
-import { degreeLabels } from '../ChordBuilder/chordFormula';
 import { StopActions } from '../Transit/StopActions';
 import { SaveToLibraryButton } from '../Workspace/SaveToLibraryButton';
 
@@ -212,7 +211,7 @@ export function ProgressionView({ onGo }: { onGo: (stopId: string) => void }) {
       <div dir="ltr" style={{ width: '100%', maxWidth: 360, alignSelf: 'center' }}>
         <MiniFretboard voicing={sel.fretPositions} tuning={tuning.notes}
           dotColors={rootColors(sel.fretPositions, sel.chord.name, tuning.notes)}
-          dotLabels={degreeLabels(sel.fretPositions, sel.chord.name, tuning.notes)}
+          chord={sel.chord.name}
           showStringLabels showFretNumbers hideFretLabel />
       </div>
 

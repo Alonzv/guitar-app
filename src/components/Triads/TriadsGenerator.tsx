@@ -9,6 +9,7 @@ import { Sheet } from '../Workspace/Sheet';
 import { formatChordName } from '../../utils/chordIdentifier';
 import { StopActions } from '../Transit/StopActions';
 import { Neck, type NeckDot } from '../Fretboard/Neck';
+import { dotTexts } from '../ChordBuilder/chordFormula';
 import { useLang } from '../../contexts/LanguageContext';
 import type { Note, ChordInProgression } from '../../types/music';
 import { previewVoicing, previewRun, pcToMidi } from '../../utils/previewSound';
@@ -19,7 +20,6 @@ const OPEN_MIDI = STANDARD_OPEN_MIDI;
 
 type TriadType = 'major' | 'minor' | 'diminished' | 'augmented';
 type Degree    = 'root' | 'third' | 'fifth';
-type DisplayMode = 'notes' | 'intervals';
 type FretArea  = 'all' | '1-4' | '5-8' | '9-12';
 type SortMode  = 'strings' | 'position';
 
@@ -81,7 +81,6 @@ interface ExpandedCard {
   minFret:      number;
   fretPositions: { string: number; fret: number }[];
   colors:       string[];
-  labels:       string[];
   shape:        PosDot[];
 }
 
@@ -147,6 +146,9 @@ function findShape(
   return best;
 }
 
+/** "C°" → "Cdim", "C+" → "Caug": the name the chord library knows. */
+const tonalName = (n: string) => n.replace('°', 'dim').replace('+', 'aug');
+
 // A shape is "in area" when its lowest fret falls within the range.
 function shapeInArea(shape: PosDot[], area: FretArea): boolean {
   if (area === 'all') return true;
@@ -198,7 +200,6 @@ export function TriadsGenerator({ desktop, globalProgression }: { desktop?: bool
 
   // Multi-select filters — an empty Set means "All" (no restriction).
   const [selectedSets,       setSelectedSets]       = useState<Set<number>>(new Set());
-  const [displayMode,        setDisplayMode]        = useState<DisplayMode>('notes');
   const [selectedInversions, setSelectedInversions] = useState<Set<0 | 1 | 2>>(new Set());
   const [selectedAreas,      setSelectedAreas]      = useState<Set<Exclude<FretArea, 'all'>>>(new Set());
   const [expandedIdx,        setExpandedIdx]        = useState<number | null>(null);
@@ -235,11 +236,6 @@ export function TriadsGenerator({ desktop, globalProgression }: { desktop?: bool
 
         const fretPositions = shape.map(p => ({ string: p.string, fret: p.fret }));
         const colors        = shape.map(p => DEGREE_COLORS[p.degree]);
-        const labels        = shape.map(p =>
-          displayMode === 'notes'
-            ? fretToNote(p.string, p.fret)
-            : (def?.intervalLabels[DEGREES.indexOf(p.degree)] ?? '')
-        );
         const frets     = shape.map(p => p.fret);
         const minFret   = Math.min(...frets);
         const maxFret   = Math.max(...frets);
@@ -251,12 +247,12 @@ export function TriadsGenerator({ desktop, globalProgression }: { desktop?: bool
           chordName: `${root}${def!.suffix}`,
           setLabel:  ss.label,
           invLabel:  INVERSION_LABELS[inv],
-          fretBadge, minFret, fretPositions, colors, labels, shape,
+          fretBadge, minFret, fretPositions, colors, shape,
         });
       });
     });
     return cards;
-  }, [allShapes, selectedSets, selectedInversions, selectedAreas, displayMode, root, def]);
+  }, [allShapes, selectedSets, selectedInversions, selectedAreas, root, def]);
 
   // Keep expandedIdx in bounds when filters change.
   const safeIdx      = expandedIdx !== null
@@ -352,7 +348,7 @@ export function TriadsGenerator({ desktop, globalProgression }: { desktop?: bool
         {desktop && <span style={{ fontSize: 12, fontWeight: 600, color: T.textMuted }}>{c.fretBadge}</span>}
       </span>
       <span dir="ltr" style={{ display: 'block' }}>
-        <MiniFretboard voicing={c.fretPositions} dotColors={c.colors} dotLabels={c.labels} hideFretLabel showStringLabels showFretNumbers />
+        <MiniFretboard voicing={c.fretPositions} dotColors={c.colors} chord={tonalName(c.chordName)} nested hideFretLabel showStringLabels showFretNumbers />
       </span>
       <span dir="ltr" style={{ display: 'flex', gap: 8, justifyContent: 'center', width: '100%', fontSize: 12, fontWeight: 700 }}>
         {[...c.shape].sort((a, b) => a.string - b.string).map((p, j) => (
@@ -456,8 +452,6 @@ export function TriadsGenerator({ desktop, globalProgression }: { desktop?: bool
           items={FRET_AREAS.map(a => ({ id: a.id, label: a.id === 'all' ? allLabel : a.label }))} />
         <Chips label={he ? 'סידור' : 'Arrange by'} value={sortMode} onChange={setSortMode}
           items={[{ id: 'strings' as const, label: he ? 'לפי מיתרים' : 'By strings' }, { id: 'position' as const, label: he ? 'מהאף כלפי מעלה' : 'Up the neck' }]} />
-        <Chips label={he ? 'על הנקודות' : 'On the dots'} value={displayMode} onChange={setDisplayMode}
-          items={[{ id: 'notes' as const, label: he ? 'שמות תווים' : 'Note names' }, { id: 'intervals' as const, label: '1 · 3 · 5' }]} />
       </div>
     </Fold>
   );
@@ -494,9 +488,10 @@ export function TriadsGenerator({ desktop, globalProgression }: { desktop?: bool
     const frets = expandedCard.shape.map(p => p.fret);
     const from = Math.max(0, Math.min(...frets) - 1);
     const to = Math.max(from + 4, Math.max(...frets) + 1);
+    const texts = dotTexts(expandedCard.fretPositions, tonalName(expandedCard.chordName));
     const neckDots: NeckDot[] = expandedCard.shape.map((p, j) => ({
       string: p.string, fret: p.fret, id: `${p.string}`,
-      kind: p.degree === 'root' ? 'root' : 'tone', label: expandedCard.labels[j],
+      kind: p.degree === 'root' ? 'root' : 'tone', label: texts[j].degree, note: texts[j].note,
     }));
     const atStart = safeIdx === 0, atEnd = safeIdx === allVisibleCards.length - 1;
     const step = (d: number) => setExpandedIdx(i => {

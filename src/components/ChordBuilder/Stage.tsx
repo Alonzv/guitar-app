@@ -8,7 +8,7 @@ import { fretToNote } from '../../utils/musicTheory';
 import { blurIn, strumWave, useOnChange } from '../../utils/motion';
 import { MiniFretboard } from '../Fretboard/MiniFretboard';
 import { buildChromaColorMap } from './chordColors';
-import { degreeLabels, shapeMeta, splitName } from './chordFormula';
+import { shapeMeta, splitName } from './chordFormula';
 
 // ── The Chord Builder's stage ────────────────────────────────────────────────
 // Same language as Progression and Tuner: the chord centred and large, one
@@ -47,7 +47,7 @@ export function BigShape({ voicing, name, tuning, wide, children }: { voicing: F
     <div data-strum-board dir="ltr" style={{ width: '100%', maxWidth: wide ? 1100 : 380, alignSelf: 'center' }}>
       {children ?? (
         <MiniFretboard voicing={voicing} tuning={tuning} dotColors={colors}
-          dotLabels={name ? degreeLabels(voicing, name, tuning) : undefined} showStringLabels showFretNumbers hideFretLabel />
+          chord={name} showStringLabels showFretNumbers hideFretLabel />
       )}
     </div>
   );
@@ -120,7 +120,8 @@ export function Chips<V extends string>({ label, items, value, onChange, cols }:
   );
 }
 
-/** A row of small shapes; tapping one draws it large. */
+/** A row of small shapes with nothing written on them; tapping one draws it
+ *  large, with its frets and notes. */
 export function ShapeStrip({ voicings, selected, onSelect, chordName, tuning }: {
   voicings: FretPosition[][]; selected: number; onSelect: (v: FretPosition[], i: number) => void; chordName: string; tuning?: string[];
 }) {
@@ -140,13 +141,10 @@ export function ShapeStrip({ voicings, selected, onSelect, chordName, tuning }: 
           <button key={i} role="radio" aria-checked={on} onClick={() => onSelect(v, i)} className="gc-no-bar"
             aria-label={`${he ? 'צורה' : 'Shape'} ${i + 1}: ${shapeMeta(v, tuning).shape}`}
             style={{
-              flex: '0 0 104px', borderRadius: 18, padding: '8px 6px 6px', background: 'rgba(255,255,255,0.06)',
-              boxShadow: on ? `inset 0 0 0 2px ${T.text}` : undefined, display: 'flex', flexDirection: 'column', gap: 2, color: T.text,
+              flex: '0 0 104px', borderRadius: 18, padding: '12px 6px 8px', background: 'rgba(255,255,255,0.06)',
+              boxShadow: on ? `inset 0 0 0 2px ${T.text}` : undefined, color: T.text,
             }}>
-            <MiniFretboard voicing={v} tuning={tuning} dotColors={colors} />
-            <span className="gc-notation" style={{ fontSize: 11, fontWeight: 600, color: on ? T.text : T.textMuted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {shapeMeta(v, tuning).shape}
-            </span>
+            <MiniFretboard voicing={v} tuning={tuning} dotColors={colors} plain />
           </button>
         );
       })}
