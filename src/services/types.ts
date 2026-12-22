@@ -44,7 +44,9 @@ export interface SavedTab {
 export interface HarmonizationMelody {
   grid: { fret: string; tech?: string }[][];
   bars: number[];
-  extras?: Record<number, { chord?: string; pair?: 'third' | 'sixth'; lead?: 'below' | 'above' }>;
+  extras?: Record<number, { chord?: string; pair?: 'third' | 'sixth'; lead?: 'below' | 'above' | 'half'; fill?: boolean }>;
+  /** Columns with a stressed note. */
+  accents?: number[];
 }
 export interface HarmonizationResult {
   columns: { col: number; notes: { str: string; fret: number; added: boolean; tech?: string }[] }[];

@@ -146,6 +146,8 @@ export function useKeypad(o: {
   return {
     where: sel ? `${STR_ROWS[sel[0]]} · ${sel[1] + 1}` : null,
     prefix,
+    /** The column the marks go to. */
+    markCol: target ? target[1] : null,
     tech: target ? grid[target[0]][target[1]].tech : undefined,
     onPrefix: setPrefix,
     onDigit: (d: string) => {

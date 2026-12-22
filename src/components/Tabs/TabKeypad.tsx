@@ -22,6 +22,9 @@ interface Props {
   onBackspace: () => void;
   onString: (dir: -1 | 1) => void;
   onBar: () => void;
+  /** Stress the note; only the tools that use it show the key. */
+  accentOn?: boolean;
+  onAccent?: () => void;
   /** Mobile: close the keypad (deselect). */
   onDone?: () => void;
   he: boolean;
@@ -38,7 +41,7 @@ function flash(el: HTMLElement) {
   window.setTimeout(() => { el.style.backgroundColor = prev; el.style.color = prevInk; }, 160);
 }
 
-export function TabKeypad({ where, prefix, tech, barOn, onDigit, onPrefix, onTech, onBackspace, onString, onBar, onDone, he }: Props) {
+export function TabKeypad({ where, prefix, tech, barOn, onDigit, onPrefix, onTech, onBackspace, onString, onBar, accentOn, onAccent, onDone, he }: Props) {
   // Glass keys like the iOS keypad: light glass, the chosen key white.
   const fg = T.text, bg = '#000';
   const off = where == null;
@@ -82,7 +85,7 @@ export function TabKeypad({ where, prefix, tech, barOn, onDigit, onPrefix, onTec
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: 40 }}>
         <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, color: T.textMuted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {where == null ? (he ? 'בחרו תא בטאב' : 'Tap a cell') : prefix ? `${where} · ${prefix}_` : where}
+          {where == null ? (onAccent ? '' : he ? 'בחרו תא בטאב' : 'Tap a cell') : prefix ? `${where} · ${prefix}_` : where}
         </span>
         <button type="button" onClick={() => onString(-1)} disabled={off} aria-label={he ? 'מיתר למעלה' : 'String up'} className="gc-no-bar" style={{ ...small, padding: 0, opacity: off ? 0.45 : 1 }}>▲</button>
         <button type="button" onClick={() => onString(1)} disabled={off} aria-label={he ? 'מיתר למטה' : 'String down'} className="gc-no-bar" style={{ ...small, padding: 0, opacity: off ? 0.45 : 1 }}>▼</button>
@@ -90,6 +93,10 @@ export function TabKeypad({ where, prefix, tech, barOn, onDigit, onPrefix, onTec
           style={{ ...small, padding: 0, background: tech === 'b' ? fg : 'transparent', color: tech === 'b' ? bg : fg, opacity: off ? 0.45 : 1 }}>b</button>
         <button type="button" onClick={onBar} disabled={off} aria-pressed={barOn} aria-label={he ? 'קו תיבה' : 'Bar line'} title="Bar [|]" className="gc-no-bar"
           style={{ ...small, padding: 0, background: barOn ? fg : 'transparent', color: barOn ? bg : fg, opacity: off ? 0.45 : 1 }}>|</button>
+        {onAccent && (
+          <button type="button" onClick={onAccent} disabled={off} aria-pressed={accentOn} aria-label={he ? 'תו מודגש' : 'Accent'} title="Accent [A]" className="gc-no-bar"
+            style={{ ...small, padding: 0, background: accentOn ? fg : 'transparent', color: accentOn ? bg : fg, opacity: off ? 0.45 : 1 }}>&gt;</button>
+        )}
         {onDone && (
           <button type="button" onClick={onDone} className="gc-no-bar" style={{ ...small, background: fg, color: bg, border: 'none' }}>{he ? 'סיום' : 'Done'}</button>
         )}

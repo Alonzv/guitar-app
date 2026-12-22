@@ -235,6 +235,8 @@ export async function exportTabPDF(
   analysis?: TabPDFAnalysis,
   /** Chord names to write above the tab, by column. */
   names?: Record<number, string>,
+  /** Columns with a stressed note, marked > above the tab. */
+  accents: number[] = [],
 ): Promise<void> {
   const colCount = grid[0]?.length ?? 0;
   // Match the on-screen line breaks when they fit; otherwise reflow so a line
@@ -261,13 +263,15 @@ export async function exportTabPDF(
 
     const lines: string[] = [];
     if (names) {
-      let above = '', at = 2;
+      let above = '', stress = '', at = 2;
       for (let c = start; c < end; c++) {
         // Over its note, or right after a name that runs long.
         if (names[c]) above = (above.length > at ? `${above} ` : above.padEnd(at + 1)) + names[c];
+        if (accents.includes(c)) stress = `${stress.padEnd(at + 1)}>`;
         at += widths[c - start] + (barsSet.has(c) ? 1 : 0);
       }
       lines.push(above || ' ');
+      if (stress) lines.push(stress);
     }
     for (let s = 0; s < strings.length; s++) {
       let line = `${strings[s]}|`;

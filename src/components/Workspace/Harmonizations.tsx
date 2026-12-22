@@ -111,7 +111,7 @@ export const Harmonizations: React.FC<{ desktop?: boolean; query?: string; onCou
       const openMidi = TUNINGS[0].notes.map(n => Note.midi(n) ?? 0);
       const { rows, names } = toTab(melody, arrange(melody, extras, root ? { root, minor: type === 'minor' } : null, openMidi));
       const said = Object.fromEntries(Object.entries(names).map(([c, n]) => [c, formatChordName(n)]));
-      await exportTabPDF(it.name, it.scale ?? '', rows, melodyBars, STRS, 16, undefined, said);
+      await exportTabPDF(it.name, it.scale ?? '', rows, melodyBars, STRS, 16, undefined, said, it.melody.accents);
       return;
     }
     const { grid, bars } = resultToTab(it);

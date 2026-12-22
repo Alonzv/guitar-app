@@ -31,6 +31,8 @@ interface Props {
   fretColor?: string;
   /** A quick note leading into this one, drawn small on its left. */
   lead?: number;
+  /** A stressed note: > above it. */
+  accent?: boolean;
   /** "string-col" — lets the Tab Writer find the cell to animate. */
   cellId?: string;
 }
@@ -39,7 +41,7 @@ export function TabNoteCell({
   cell, cw, ch, fs, circleD,
   isSel = false, isHov = false, editable = false,
   onClick, onMouseEnter,
-  markColor, fretColor, lead, cellId,
+  markColor, fretColor, lead, accent = false, cellId,
 }: Props) {
   return (
     <div
@@ -96,6 +98,13 @@ export function TabNoteCell({
         }}>{lead}</span>
       )}
 
+      {accent && (
+        <span style={{
+          position: 'absolute', top: -6, left: '50%', transform: 'translateX(-50%)', fontSize: fs, fontFamily: 'var(--gc-mono)',
+          fontWeight: 700, color: T.text, lineHeight: 1, zIndex: 2, pointerEvents: 'none',
+        }}>&gt;</span>
+      )}
+
       {/* Fret number */}
       {cell.fret !== '' && (
         <span className="su-tab-fret" style={{
@@ -150,16 +159,17 @@ export function TabNoteCell({
         </svg>
       )}
       {cell.tech === '~' && (
-        <span style={{
-          position: 'absolute', top: -1, left: '50%',
-          transform: 'translateX(-50%)',
-          fontSize: Math.round(fs * 1.3), fontFamily: 'var(--gc-mono)',
-          fontWeight: 400, color: T.textMuted,
-          lineHeight: 1, zIndex: 2, pointerEvents: 'none',
-          letterSpacing: -1,
-        }}>
-          ~
-        </span>
+        <svg
+          width={Math.round(cw * 0.8)} height={Math.round(ch * 0.24)}
+          viewBox="0 0 24 6"
+          style={{
+            position: 'absolute', top: 2, right: 0,
+            transform: 'translateX(60%)',
+            zIndex: 2, pointerEvents: 'none',
+          }}>
+          <path d="M 1 3 Q 3.75 -2 6.5 3 T 12 3 T 17.5 3 T 23 3" fill="none"
+            stroke="currentColor" strokeWidth="1.6" style={{ color: T.textMuted }} />
+        </svg>
       )}
     </div>
   );

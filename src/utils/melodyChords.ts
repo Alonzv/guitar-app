@@ -16,8 +16,10 @@ export interface Extra {
   chord?: string;
   /** A second note played together with it. */
   pair?: 'third' | 'sixth';
-  /** A quick note that leads into it. */
-  lead?: 'below' | 'above';
+  /** A quick note that leads into it: the key's next note, or a half step below. */
+  lead?: 'below' | 'above' | 'half';
+  /** A note after it, on the way to the next one. */
+  fill?: boolean;
 }
 
 export interface TabCellLike { fret: string; tech?: string }
@@ -37,7 +39,10 @@ const scaleSet = (key: Key) => new Set(scaleOf(key).map(chroma));
 
 /** A pitch's name as the key writes it. */
 export function spell(midi: number, key: Key): string {
-  const inKey = scaleOf(key).find(n => chroma(n) === pc(midi));
+  const names = scaleOf(key);
+  // The half step under a minor key's home is its 7th, raised: G♯ in A minor.
+  if (key.minor && pc(midi + 1) === chroma(key.root)) return Note.simplify(`${names[6]}#`) || KEY_ROOTS[pc(midi)];
+  const inKey = names.find(n => chroma(n) === pc(midi));
   return inKey ? Note.simplify(inKey) || inKey : KEY_ROOTS[pc(midi)];
 }
 
@@ -53,23 +58,28 @@ function likeness(a: number[], b: number[]): number {
   return aa && bb ? ab / Math.sqrt(aa * bb) : 0;
 }
 
-/** The major or minor key the melody sits in, or null when nothing is written. */
-export function findKey(grid: TabCellLike[][], openMidi: number[]): Key | null {
-  const notes = melodyColumns(grid).map(c => ({ col: c, midi: Math.max(...notesAt(grid, c).map(p => openMidi[p.string] + p.fret)) }));
+const WEIGHT = { strong: 2, mid: 1.4, weak: 1, off: 0.7 };
+
+/** The major or minor key the melody sits in, or null when nothing is written.
+ *  Long notes, notes on the beat and notes that end a phrase say the most. */
+export function findKey(grid: TabCellLike[][], openMidi: number[], pulse: Map<number, Pulse>): Key | null {
+  const notes = [...pulse].map(([col, p]) => ({ ...p, pc: pc(topAt(grid, col, openMidi)) }));
   if (!notes.length) return null;
   const weight = Array(12).fill(0) as number[];
-  notes.forEach((n, i) => { weight[pc(n.midi)] += Math.min(4, (notes[i + 1]?.col ?? n.col + 2) - n.col); });
-  const first = notes[0].midi, last = pc(notes[notes.length - 1].midi);
+  for (const n of notes) weight[n.pc] += Math.min(4, n.length) * WEIGHT[n.beat];
+  const total = weight.reduce((x, w) => x + w, 0);
+  const first = notes.find(n => n.beat === 'strong') ?? notes[0], last = notes[notes.length - 1];
 
   let best: Key | null = null, bestScore = -Infinity;
   for (const minor of [false, true]) {
     const profile = minor ? MINOR : MAJOR;
     const steps = minor ? [0, 2, 3, 5, 7, 8, 10, 11] : [0, 2, 4, 5, 7, 9, 11];
+    const home = [0, minor ? 3 : 4, 7];
     for (let r = 0; r < 12; r++) {
       const turned = weight.map((_, i) => weight[pc(i + r)]);
-      const outside = turned.reduce((s, w, i) => s + (steps.includes(i) ? 0 : w), 0) / weight.reduce((s, w) => s + w, 0);
-      const score = likeness(turned, profile) - outside * 1.5 + (last === r ? 0.14 : 0)
-        + ([0, minor ? 3 : 4, 7].includes(pc(first - r)) ? 0.1 : 0);
+      const outside = turned.reduce((x, w, i) => x + (steps.includes(i) ? 0 : w), 0) / total;
+      const score = likeness(turned, profile) - outside * 1.5
+        + (last.pc === r ? 0.14 : 0) + (home.includes(pc(first.pc - r)) ? 0.1 : 0);
       if (score > bestScore + 1e-9) { bestScore = score; best = { root: keyRoot(r, minor), minor }; }
     }
   }
@@ -88,6 +98,96 @@ export function notesAt(grid: TabCellLike[][], col: number): FretPosition[] {
 /** The columns that have something written in them. */
 export function melodyColumns(grid: TabCellLike[][]): number[] {
   return (grid[0] ?? []).flatMap((_, c) => (grid.some(row => (row[c]?.fret ?? '') !== '') ? [c] : []));
+}
+
+const topAt = (grid: TabCellLike[][], col: number, openMidi: number[]) =>
+  Math.max(...notesAt(grid, col).map(p => openMidi[p.string] + p.fret));
+
+// ── Where the melody is ──────────────────────────────────────────────────────
+// A chord wants to land on a beat, build up before an ending and come home on
+// it. This reads the bar and the phrase around every note. One column is an
+// eighth note.
+
+export interface Pulse {
+  /** `strong` opens the bar, `mid` is its other main beat, `off` falls between beats. */
+  beat: 'strong' | 'mid' | 'weak' | 'off';
+  /** Columns until the next note. */
+  length: number;
+  opens: boolean;    // the first note of a phrase
+  closes: boolean;   // the note a phrase ends on
+  /** The last main beat before an ending: the column it leads to. */
+  leadsTo: number | null;
+}
+
+const BARS = {
+  '4/4': { size: 8, beats: { 0: 'strong', 2: 'weak', 4: 'mid', 6: 'weak' } },
+  '3/4': { size: 6, beats: { 0: 'strong', 2: 'weak', 4: 'weak' } },
+  '6/8': { size: 6, beats: { 0: 'strong', 3: 'mid' } },
+} as const;
+
+/** `accents`: columns the player marked as stressed; each counts as a strong beat. */
+export function readPulse(grid: TabCellLike[][], bars: number[], meter: keyof typeof BARS, accents: number[] = []): Map<number, Pulse> {
+  const cols = melodyColumns(grid);
+  const out = new Map<number, Pulse>();
+  if (!cols.length) return out;
+  const { size, beats } = BARS[meter];
+
+  // The player's own bar lines rule; with none, bars are counted from the first
+  // note. A short bar at the start is a pickup.
+  const starts = [...new Set([...bars].map(b => b + 1))].sort((x, y) => x - y);
+  if (!starts.length) starts.push(cols[0]);
+  const pickup = bars.length > 0 && starts[0] - cols[0] < size;
+  if (bars.length && !pickup) { const back = Math.ceil((starts[0] - cols[0]) / size); for (let i = 1; i <= back; i++) starts.unshift(starts[0] - size); }
+  const place = (col: number) => {
+    let i = starts.length - 1;
+    while (i >= 0 && starts[i] > col) i--;
+    if (i < 0) return { bar: -1, at: wrapTo(col - starts[0], size) };
+    // Past the last line, or in a bar left open, keep counting.
+    const extra = Math.floor((col - starts[i]) / size);
+    return { bar: i + (i === starts.length - 1 ? extra : 0), at: (col - starts[i]) % size };
+  };
+
+  const notes = cols.map((col, i) => ({ col, ...place(col), length: (cols[i + 1] ?? col + size) - col }));
+  const usual = [...notes].map(n => n.length).sort((x, y) => x - y)[Math.floor(notes.length / 2)];
+  // A phrase ends on the last note, on a note held longer than all before it
+  // after a bar or more of movement, and on the long note of every fourth bar.
+  const ends = new Set<number>([notes.length - 1]);
+  let from = 0;
+  notes.forEach((n, i) => {
+    if (i === notes.length - 1) return;
+    const held = n.length >= Math.max(4, usual * 1.5) && n.col - notes[from].col >= size * 1.25
+      && notes.slice(from, i).every(m => m.length < n.length);
+    const fourth = n.bar >= 0 && n.bar % 4 === 3 && notes.every((m, k) => k === i || m.bar !== n.bar || m.length < n.length);
+    if (held || fourth) { ends.add(i); from = i + 1; }
+  });
+
+  notes.forEach((n, i) => out.set(n.col, {
+    beat: accents.includes(n.col) ? 'strong' : (beats as Record<number, Pulse['beat']>)[n.at] ?? 'off', length: n.length,
+    opens: i === 0 || ends.has(i - 1), closes: ends.has(i), leadsTo: null,
+  }));
+  for (const e of ends) {
+    // The build-up sits on the last real beat before the ending, on another pitch or not.
+    for (let i = e - 1; i >= 0 && !ends.has(i) && notes[e].col - notes[i].col <= size; i--) {
+      const p = out.get(notes[i].col)!;
+      if (p.beat === 'strong' || p.beat === 'mid' || (notes[e].at === 0 && p.beat === 'weak' && notes[e].col - notes[i].col >= 4)) { p.leadsTo = notes[e].col; break; }
+    }
+  }
+  return out;
+}
+const wrapTo = (n: number, size: number) => ((n % size) + size) % size;
+
+/** What the moment asks for: come home, stay open, build up to home, get ready
+ *  for an open ending, set off, or just a beat. */
+export type Moment = 'home' | 'open' | 'tension' | 'ready' | 'start' | 'strong' | 'beat' | 'between';
+
+export function momentOf(col: number, pulse: Map<number, Pulse>, grid: TabCellLike[][], key: Key, openMidi: number[]): Moment {
+  const p = pulse.get(col);
+  if (!p) return 'between';
+  const rests = (c: number) => [0, key.minor ? 3 : 4, 7].includes(pc(topAt(grid, c, openMidi) - chroma(key.root)));
+  if (p.closes) return rests(col) ? 'home' : 'open';
+  if (p.leadsTo != null) return rests(p.leadsTo) ? 'tension' : 'ready';   // before an open ending the pull comes later
+  if (p.opens && p.beat !== 'off') return 'start';
+  return p.beat === 'strong' || p.beat === 'mid' ? 'strong' : p.beat === 'weak' ? 'beat' : 'between';
 }
 
 // ── Chords ───────────────────────────────────────────────────────────────────
@@ -120,9 +220,9 @@ const NEXT_MINOR: Record<number, number[]> = {
 
 export interface ChordOption { name: string; shape: FretPosition[] }
 
-/** Three or four chords of the key that hold the note, the one that follows
- *  `before` most naturally first. */
-export function chordsFor(notes: FretPosition[], key: Key, openMidi: number[], before: string | null, isLast: boolean): ChordOption[] {
+/** Three or four chords of the key that hold the note, best first: what the
+ *  moment asks for, then what follows `before` and leads to `after`. */
+export function chordsFor(notes: FretPosition[], key: Key, openMidi: number[], moment: Moment, before: string | null = null, after: string | null = null): ChordOption[] {
   if (!notes.length) return [];
   const pitches = notes.map(n => openMidi[n.string] + n.fret);
   const mine = new Set(pitches.map(pc));
@@ -131,7 +231,9 @@ export function chordsFor(notes: FretPosition[], key: Key, openMidi: number[], b
   const home = pc(chroma(key.root) + (key.minor ? 3 : 0));   // the (relative) major root
   const table = key.minor ? NEXT_MINOR : NEXT_MAJOR;
   const prev = before ? parse(before) : null;
+  const next = after ? parse(after) : null;
   const wishes = table[prev ? pc(prev.root - home) : -1] ?? table[-1];
+  const tonic = chroma(key.root), fifth = pc(tonic + 7);
 
   const found: { name: string; rank: number }[] = [];
   for (let r = 0; r < 12; r++) {
@@ -141,13 +243,22 @@ export function chordsFor(notes: FretPosition[], key: Key, openMidi: number[], b
       const step = pc(r - home);
       const five = key.minor && step === 4 && (suffix === '' || suffix === '7');   // E or E7 in A minor
       if (!pcs.every(p => mine.has(p) || scale.has(p) || five)) continue;
-      // A 7th chord earns its place when the melody itself is the 7th.
-      if (tones.length === 4 && pc(top - r) !== tones[3]) continue;
-      // The same chord twice in a row is fine, just not the first idea.
-      const wish = prev && prev.root === r ? 2.5 : wishes.indexOf(step);
+      // A 7th chord earns its place when the melody itself is the 7th, or as the
+      // chord that builds up to an ending.
+      const pulls = r === fifth && suffix === '7' && moment === 'tension';
+      if (tones.length === 4 && pc(top - r) !== tones[3] && !pulls) continue;
+      const wish = wishes.indexOf(step);
       let rank = wish < 0 ? 6 : wish;
-      if (tones.length === 4) rank += suffix === '7' ? 1.2 : 2.6;
-      if (isLast && r === chroma(key.root) && tones.length === 3) rank -= 4;
+      if (tones.length === 4) rank += suffix === '7' ? 1.2 : 4;
+      if (prev && prev.root === r) rank = moment === 'between' || moment === 'beat' ? -1 : 2.5;   // between beats the harmony rests
+      if (next) rank += Math.max(0, (table[step] ?? []).indexOf(pc(next.root - home))) * 0.4;
+      const pull = r === fifth && (suffix === '' || suffix === '7');   // G or G7 in C, E or E7 in A minor
+      const early = step === 2 || step === 5;                          // Dm or F: the step before the pull
+      if (moment === 'home') rank += r === tonic && tones.length === 3 ? -8 : 0;
+      if (moment === 'open') rank += pull ? -8 : early ? -3 : 0;
+      if (moment === 'tension') rank += pull ? (suffix === '7' ? -9 : -7) : early ? -4 : r === tonic ? 2 : 0;
+      if (moment === 'ready') rank += tones.length === 4 ? 0 : r === tonic ? -4 : early ? -3 : pull ? 4 : 0;
+      if (moment === 'start') rank += r === tonic && tones.length === 3 ? -4 : 0;
       found.push({ name: spell(r, key) + suffix, rank });
     }
   }
@@ -256,15 +367,72 @@ export function pairNote(kind: 'third' | 'sixth', notes: FretPosition[], key: Ke
   return null;
 }
 
-/** The next note of the key below or above, on the melody's own string. */
-export function leadNote(kind: 'below' | 'above', notes: FretPosition[], key: Key, openMidi: number[]): FretPosition | null {
+/** The next note of the key below or above (or the half step below), on the
+ *  melody's own string. */
+export function leadNote(kind: 'below' | 'above' | 'half', notes: FretPosition[], key: Key, openMidi: number[]): FretPosition | null {
   if (notes.length !== 1) return null;
   const [n] = notes;
   const scale = scaleSet(key);
-  const dir = kind === 'below' ? -1 : 1;
-  const step = [1, 2, 3].find(s => scale.has(pc(openMidi[n.string] + n.fret + dir * s)));
+  const dir = kind === 'above' ? 1 : -1;
+  const step = kind === 'half' ? 1 : [1, 2, 3].find(s => scale.has(pc(openMidi[n.string] + n.fret + dir * s)));
   const fret = step == null ? -1 : n.fret + dir * step;
   return fret < 0 || fret > 24 ? null : { string: n.string, fret };
+}
+
+/** A note of the key on the way to the next melody note, in the empty space
+ *  between them; around a repeated note, the one just above it. */
+export function fillNote(notes: FretPosition[], next: FretPosition[], gap: number, key: Key, openMidi: number[]): FretPosition | null {
+  if (notes.length !== 1 || next.length !== 1 || gap < 2) return null;
+  const [n] = notes, [m] = next;
+  const from = openMidi[n.string] + n.fret, to = openMidi[m.string] + m.fret;
+  const scale = scaleSet(key);
+  const way = Math.abs(to - from);
+  const midis = way === 0 ? [from + 1, from + 2] : Array.from({ length: Math.max(0, way - 1) }, (_, i) => Math.min(from, to) + 1 + i);
+  if (way !== 0 && (way < 3 || way > 9)) return null;
+  // The note nearest the target, as a hand walking there would play it last.
+  const midi = midis.filter(x => scale.has(pc(x))).sort((x, y) => Math.abs(x - to) - Math.abs(y - to))[0];
+  if (midi == null) return null;
+  const spots = [m.string, n.string].map(string => ({ string, fret: midi - openMidi[string] }))
+    .filter(p => p.fret >= 0 && p.fret <= 24 && (p.fret === 0 || [n, m].some(x => Math.abs(x.fret - p.fret) <= 4)));
+  return spots[0] ?? null;
+}
+
+export type Decoration = { patch: Extra; at: FretPosition; how: 'before' | 'together' | 'after' };
+
+/** Whether a hammer-on, pull-off or slide already joins a column to the next
+ *  note; nothing may be squeezed in between. */
+const joined = (grid: TabCellLike[][], col: number | undefined) =>
+  col != null && grid.some(row => row[col]?.fret && ['h', 'p', '/', '\\'].includes(row[col].tech ?? ''));
+
+/** Up to four single notes that suit the moment, best first. */
+export function decorationsFor(grid: TabCellLike[][], col: number, key: Key, openMidi: number[], moment: Moment): Decoration[] {
+  const cols = melodyColumns(grid), i = cols.indexOf(col);
+  const notes = notesAt(grid, col), next = cols[i + 1] == null ? [] : notesAt(grid, cols[i + 1]);
+  if (notes.length !== 1) return [];
+  const midi = openMidi[notes[0].string] + notes[0].fret;
+  const tonic = chroma(key.root);
+  // An ending sounds like home, and a build-up like the chord that pulls there.
+  const color = (moment === 'home' ? [0, key.minor ? 3 : 4, 7] : moment === 'tension' || moment === 'open' ? [7, 11, 2, 5] : []).map(t => pc(tonic + t));
+  const fits = (p: FretPosition) => !color.includes(pc(midi)) || color.includes(pc(openMidi[p.string] + p.fret));
+
+  const before = joined(grid, cols[i - 1]) ? [] : (['below', 'above'] as const).flatMap(k => {
+    // Into the home note of a minor key the pull is a half step.
+    const lead = k === 'below' && key.minor && pc(midi) === tonic && (moment === 'home' || moment === 'tension') ? 'half' as const : k;
+    const at = leadNote(lead, notes, key, openMidi);
+    return at ? [{ patch: { lead }, at, how: 'before' as const }] : [];
+  });
+  const together = (['third', 'sixth'] as const).flatMap(pair => {
+    const at = pairNote(pair, notes, key, openMidi);
+    return at && fits(at) ? [{ patch: { pair }, at, how: 'together' as const }] : [];
+  });
+  const on = joined(grid, col) ? null : fillNote(notes, next, cols[i + 1] - col, key, openMidi);
+  const after = on ? [{ patch: { fill: true }, at: on, how: 'after' as const }] : [];
+
+  // Lean into a landing; move on from a passing note; hold up a build-up.
+  const order: Decoration[] = ['home', 'open', 'strong', 'start', 'ready'].includes(moment) ? [...before, ...together, ...after]
+    : moment === 'tension' ? [...together, ...after, ...before.reverse()]
+    : [...after, ...together, ...before];
+  return order.slice(0, 4);
 }
 
 // ── The whole thing ──────────────────────────────────────────────────────────
@@ -274,11 +442,13 @@ export interface Beat {
   /** The melody and what was added to it, low string first. */
   notes: (FretPosition & { added: boolean })[];
   lead: FretPosition | null;
+  /** A note between this one and the next, and its column. */
+  fill: (FretPosition & { col: number }) | null;
   chord: string | null;
 }
 
 export function arrange(grid: TabCellLike[][], extras: Extras, key: Key | null, openMidi: number[]): Beat[] {
-  return melodyColumns(grid).map(col => {
+  return melodyColumns(grid).map((col, i, cols) => {
     const mine = notesAt(grid, col);
     const x = key ? extras[col] : undefined;
     const shape = x?.chord ? chordShape(x.chord, mine, openMidi) : null;
@@ -287,10 +457,16 @@ export function arrange(grid: TabCellLike[][], extras: Extras, key: Key | null, 
     return {
       col,
       notes: [...mine.map(p => ({ ...p, added: false })), ...added.map(p => ({ ...p, added: true }))].sort((a, b) => a.string - b.string),
-      lead: x?.lead && key ? leadNote(x.lead, mine, key, openMidi) : null,
+      lead: x?.lead && key && !joined(grid, cols[i - 1]) ? leadNote(x.lead, mine, key, openMidi) : null,
+      fill: x?.fill && key && cols[i + 1] != null && !joined(grid, col) ? between(mine, notesAt(grid, cols[i + 1]), col, cols[i + 1], key, openMidi) : null,
       chord: shape ? x!.chord! : null,
     };
   });
+}
+
+function between(a: FretPosition[], b: FretPosition[], from: number, to: number, key: Key, openMidi: number[]) {
+  const p = fillNote(a, b, to - from, key, openMidi);
+  return p && { ...p, col: from + Math.ceil((to - from) / 2) };
 }
 
 /** The same, written out as tab rows for paper: leads sit in their note's cell. */
@@ -303,6 +479,7 @@ export function toTab(grid: TabCellLike[][], beats: Beat[]) {
       const cell = rows[5 - b.lead.string][b.col];
       cell.lead = `${b.lead.fret}${b.lead.fret < Number(cell.fret) ? 'h' : 'p'}`;
     }
+    if (b.fill) rows[5 - b.fill.string][b.fill.col] = { fret: String(b.fill.fret) };
     if (b.chord) names[b.col] = b.chord;
   }
   return { rows, names };

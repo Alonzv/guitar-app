@@ -156,11 +156,11 @@ export const HELP: Record<string, HelpEntry> = {
   'voicings:harmonizer': {
     en: {
       title: 'Harmonize',
-      body: 'Write a melody as tab, then tap one of its notes. You get the chords that hold it, and single notes that suit it: one just before, or one together with it. A tap adds and plays it, another tap takes it off. The key is found for you, and you can change it. PDF prints it all.',
+      body: 'Write a melody as tab, then tap one of its notes. You get the chords that hold it, and single notes that suit it: just before, together with it, or just after. The order follows the beat: build-up before an ending, home on the ending. Mark a stressed note with > and it counts as a strong beat. A tap adds and plays it, another tap takes it off. The key is found for you, and you can change it. PDF prints it all.',
     },
     he: {
       title: 'הרמוניה למלודיה',
-      body: 'כותבים מנגינה בטאב ולוחצים על אחד התווים שלה. מקבלים את האקורדים שמתאימים לו, ותווי קישוט: תו קצר לפניו או תו יחד איתו. לחיצה מוסיפה ומשמיעה, ולחיצה נוספת מורידה. הסולם מזוהה לבד ואפשר לשנות אותו. PDF מדפיס את הכול.',
+      body: 'כותבים מנגינה בטאב ולוחצים על אחד התווים שלה. מקבלים את האקורדים שמתאימים לו, ותווי קישוט: רגע לפניו, יחד איתו או רגע אחריו. הסדר לפי הפעימה: מתח לפני סיום, ובית בסיום. תו שמסמנים ב־< נחשב פעימה חזקה. לחיצה מוסיפה ומשמיעה, ולחיצה נוספת מורידה. הסולם מזוהה לבד ואפשר לשנות אותו. PDF מדפיס את הכול.',
     },
   },
   'voicings:reharmonize': {
