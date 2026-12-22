@@ -34,8 +34,6 @@ interface Props {
   onToggleDark: () => void;
   userMenu: ReactNode;
   sharedBanner?: ReactNode;
-  /** The song bar under the stop. */
-  dock?: ReactNode;
   /** Stops that draw their own poster title (the rest get the stop name). */
   ownPoster?: boolean;
   children: ReactNode;
@@ -103,7 +101,7 @@ function StopTitle({ text }: { text: string }) {
 
 // ── Mobile ───────────────────────────────────────────────────────────────────
 
-function MobileTransit({ stop: stopId, sub, onGo, onSub, onHome, lastStop, userMenu, sharedBanner, dock, ownPoster, children }: Props) {
+function MobileTransit({ stop: stopId, sub, onGo, onSub, onHome, lastStop, userMenu, sharedBanner, ownPoster, children }: Props) {
   const { lang, rtl } = useLang();
   const he = lang === 'he';
   const [q, setQ] = useState('');
@@ -168,18 +166,13 @@ function MobileTransit({ stop: stopId, sub, onGo, onSub, onHome, lastStop, userM
         <SubPills stop={stop} sub={sub} onSub={onSub} />
         {children}
       </main>
-      {dock && (
-        <div style={{ position: 'sticky', bottom: 0, zIndex: 40, padding: '0 10px calc(10px + env(safe-area-inset-bottom))' }}>
-          <div className="lg lg-bar" style={{ borderRadius: 28, overflow: 'hidden' }}>{dock}</div>
-        </div>
-      )}
     </div>
   );
 }
 
 // ── Desktop ──────────────────────────────────────────────────────────────────
 
-function DesktopTransit({ stop: stopId, sub, onGo, onSub, userMenu, sharedBanner, dock, ownPoster, children }: Props) {
+function DesktopTransit({ stop: stopId, sub, onGo, onSub, userMenu, sharedBanner, ownPoster, children }: Props) {
   const { lang, rtl } = useLang();
   const [q, setQ] = useState('');
   const results = searchStops(q);
@@ -244,11 +237,6 @@ function DesktopTransit({ stop: stopId, sub, onGo, onSub, userMenu, sharedBanner
             {children}
           </div>
         </div>
-        {dock && (
-          <div style={{ flex: 'none', padding: '0 20px 14px' }}>
-            <div className="lg lg-bar" style={{ borderRadius: 26, overflow: 'hidden' }}>{dock}</div>
-          </div>
-        )}
       </main>
     </div>
   );

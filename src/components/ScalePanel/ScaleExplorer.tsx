@@ -10,7 +10,7 @@ import { findChordVoicings } from '../../utils/chordVoicings';
 import { formatChordName } from '../../utils/chordIdentifier';
 import { T } from '../../theme';
 import { previewNote, previewMidi, previewRun } from '../../utils/previewSound';
-import { useOptionalSong } from '../../song/SongContext';
+import { useSetup } from '../../utils/setup';
 import { useLang } from '../../contexts/LanguageContext';
 import { STOPS } from '../../data/tools';
 import { requestNavigate } from '../../services/navigate';
@@ -83,18 +83,6 @@ export function ScaleExplorer({ desktop }: { desktop?: boolean } = {}) {
   const [root, setRoot]             = useState<Note>('C');
   const [scaleType, setScaleType]   = useState<string | null>('major');
 
-  // Opens on the song's key (its major or natural-minor scale) and follows it
-  // when the song's key changes; any other choice here stands until then.
-  const songKey = useOptionalSong()?.key ?? null;
-  const songKeyId = songKey ? `${songKey.tonicPc}:${songKey.mode}` : '';
-  const [seenKey, setSeenKey] = useState('');
-  if (songKeyId !== seenKey) {
-    setSeenKey(songKeyId);
-    if (songKey) {
-      setRoot(ALL_NOTES[songKey.tonicPc] as Note);
-      setScaleType(songKey.mode === 'major' ? 'major' : 'minor');
-    }
-  }
   const [pos, setPos]               = useState<number | null>(null);
   const [viewMode, setViewMode]     = useState<'fretboard' | 'tab'>('fretboard');
   // The degree legend's isolate filter: one degree stays, the rest fade.
@@ -106,11 +94,10 @@ export function ScaleExplorer({ desktop }: { desktop?: boolean } = {}) {
 
   // ── Jam ───────────────────────────────────────────────────────────────────
   // A backing loop to improvise over: I–IV–V–I built from the scale itself
-  // (its own triads, so Dorian gets Dorian chords), one bar each at the song's
-  // tempo. The notes of the chord that is playing are ringed on the neck —
+  // (its own triads, so Dorian gets Dorian chords), one bar each at the
+  // metronome's tempo. The notes of the chord that is playing are ringed on the neck —
   // the ones to land on.
-  const song = useOptionalSong();
-  const bpm = song?.song.bpm ?? 90;
+  const { bpm } = useSetup();
   const [jam, setJam] = useState<{ chords: string[]; step: number } | null>(null);
   const jamTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stopJam = () => { if (jamTimer.current) clearTimeout(jamTimer.current); jamTimer.current = null; setJam(null); };

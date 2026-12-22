@@ -1,8 +1,8 @@
 import { useState, useMemo } from 'react';
-import type { ChordInProgression, FretPosition, Tuning } from '../../types/music';
+import type { FretPosition, Tuning } from '../../types/music';
 import { InteractiveFretboard } from '../Fretboard/InteractiveFretboard';
 import { ChordStructure } from './ChordStructure';
-import { ChordStage, BigShape, PlayButton, SoftButton, TextBtn, ShapeStrip, GlassSelect, SongStrip, icon } from './Stage';
+import { ChordStage, BigShape, PlayButton, TextBtn, ShapeStrip, GlassSelect } from './Stage';
 import { StopActions } from '../Transit/StopActions';
 import { identifyChord, formatChordName } from '../../utils/chordIdentifier';
 import { findChordVoicings } from '../../utils/chordVoicings';
@@ -13,33 +13,18 @@ import { fretToNote, TUNINGS } from '../../utils/musicTheory';
 import { useLang } from '../../contexts/LanguageContext';
 import { playChord, unlockAudio } from '../../utils/audioPlayback';
 import { dotTexts } from './chordFormula';
-import { useFlash } from '../../motion/useFlash';
 import { previewFret, previewVoicing } from '../../utils/previewSound';
 
 interface Props {
-  progression: ChordInProgression[];
-  onAddToProgression: (item: ChordInProgression) => void;
-  onRemoveFromProgression: (id: string) => void;
-  onClearProgression: () => void;
-  onReorderProgression: (id: string, dir: -1 | 1) => void;
-  onTransposeProgression: (semitones: number) => void;
   tuning: Tuning;
   onTuningChange: (tuning: Tuning) => void;
   capo: number;
   onCapoChange: (capo: number) => void;
-  canUndo: boolean;
-  canRedo: boolean;
-  onUndo: () => void;
-  onRedo: () => void;
   desktop?: boolean;
-  /** Opens another stop (the song strip opens Progression). */
-  onGo?: (stopId: string) => void;
 }
 
 export function ChordBuilderTab({
-  progression, onAddToProgression,
-  tuning, onTuningChange, capo, onCapoChange,
-  desktop, onGo,
+  tuning, onTuningChange, capo, onCapoChange, desktop,
 }: Props) {
   const [activeDots, setActiveDots] = useState<FretPosition[]>([]);
   const [showVariations, setShowVariations] = useState(false);
@@ -57,15 +42,6 @@ export function ChordBuilderTab({
     });
     setShowVariations(false);
     setSelectedVariationIndex(undefined);
-  };
-
-  const [added, flashAdded] = useFlash();
-  const handleAdd = () => {
-    const chords = identifyChord(activeDots, tuning.notes, capo);
-    if (chords.length === 0) return;
-    onAddToProgression({ id: `chord-${Date.now()}`, chord: chords[0], fretPositions: [...activeDots] });
-    setActiveDots([]);
-    flashAdded();
   };
 
   const chords = useMemo(() => identifyChord(activeDots, tuning.notes, capo), [activeDots, tuning, capo]);
@@ -125,10 +101,6 @@ export function ChordBuilderTab({
       )}
       <div style={{ display: 'flex', justifyContent: 'center', gap: 12, flexWrap: 'wrap' }}>
         <PlayButton onPlay={strum} disabled={activeDots.length === 0} label={he ? 'נגנו' : 'Play'} />
-        <SoftButton onClick={handleAdd} disabled={chords.length === 0}>
-          {added ? icon(<path d="m5 12 5 5 9-10" />, 17) : icon(<path d="M12 5v14M5 12h14" />, 17)}
-          {added ? (he ? 'נוסף לשיר' : 'Added') : (he ? 'הוספה לשיר' : 'Add to song')}
-        </SoftButton>
       </div>
       <div style={{ display: 'flex', justifyContent: 'center', gap: 4, flexWrap: 'wrap' }}>
         <TextBtn onClick={() => { setActiveDots([]); setShowVariations(false); }} disabled={activeDots.length === 0}>{he ? 'ניקוי' : 'Clear'}</TextBtn>
@@ -157,35 +129,24 @@ export function ChordBuilderTab({
       <ChordStructure chordName={name} />
     </div>
   );
-  const song = onGo && <SongStrip progression={progression} onOpen={() => onGo('progression')} />;
 
   // Desktop: the neck runs the full width, like the guitar in your hands;
-  // what the chord is made of and the song sit side by side under it.
+  // what the chord is made of sits under it.
   if (desktop) {
     return (
       <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 36 }}>
         {toolbar}
         {stage}
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 360px)', gap: 40, alignItems: 'start' }}>
-          <div style={{ minWidth: 0 }}>{structure}</div>
-          {song}
-        </div>
+        {structure}
       </div>
     );
   }
-
-  const side = (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 22, minWidth: 0 }}>
-      {structure}
-      {song}
-    </div>
-  );
 
   return (
     <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
       {toolbar}
       {stage}
-      {side}
+      {structure}
     </div>
   );
 }

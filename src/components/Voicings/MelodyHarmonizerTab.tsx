@@ -22,8 +22,6 @@ import {
   BASE_CW, BASE_CH, BASE_FS, type Tech, type TabCell,
 } from '../Tabs/tabEditing';
 import { useLang } from '../../contexts/LanguageContext';
-import { useOptionalSong } from '../../song/SongContext';
-import { keyName } from '../../utils/harmonicAnalysis';
 
 // User-facing failure copy. These used to be Hebrew-only, and two of them told
 // a guitarist to go and check an API key they have no access to — a developer's
@@ -156,17 +154,7 @@ function loadSavedPrefs(): SavedPrefs {
 
 export function MelodyHarmonizerTab({ tuning, desktop }: Props) {
   const { lang } = useLang();
-  // The melody is the song's: it opens on the song's melody (if another tool
-  // wrote one) and every edit here is written back for the other tools.
-  const song = useOptionalSong();
-  const songMelody = song?.song.melody ?? null;
-  const fromElsewhere = !!songMelody && song?.song.melodyFrom !== 'harmonizer';
-  const [melody, setMelody] = useState<MelodyState>(() => (fromElsewhere ? fromTabContent(songMelody!) : loadSavedMelody()));
-  const [seenMelody, setSeenMelody] = useState(songMelody);
-  if (songMelody !== seenMelody) {
-    setSeenMelody(songMelody);
-    if (fromElsewhere) setMelody(fromTabContent(songMelody!));
-  }
+  const [melody, setMelody] = useState<MelodyState>(loadSavedMelody);
   const [sel, setSel]           = useState<[number, number] | null>(null);
   const [hov, setHov]           = useState<[number, number] | null>(null);
   const [canUndo, setCanUndo]   = useState(false);
@@ -215,15 +203,6 @@ export function MelodyHarmonizerTab({ tuning, desktop }: Props) {
 
   const { grid, bars } = melody;
   const barsSet = useMemo(() => new Set(bars), [bars]);
-  // Follows the song's key when it changes (its own choice otherwise stands).
-  const songKey = useOptionalSong()?.key ?? null;
-  const songKeyId = songKey ? `${songKey.tonicPc}:${songKey.mode}` : '';
-  const [seenKey, setSeenKey] = useState(() => (loadSavedPrefs().scaleRoot ? songKeyId : ''));
-  if (songKeyId !== seenKey) {
-    setSeenKey(songKeyId);
-    if (songKey) { setScaleRoot(keyName(songKey, 'en').split(' ')[0]); setScaleType(songKey.mode); }
-  }
-
   const scaleName = scaleRoot ? `${scaleRoot} ${scaleType}` : '';
   const numCols = grid[0]?.length ?? DEFAULT_COLS;
 
@@ -235,13 +214,7 @@ export function MelodyHarmonizerTab({ tuning, desktop }: Props) {
   // Autosave — melody on every edit, prefs on change.
   useEffect(() => {
     try { localStorage.setItem(LS_MELODY, JSON.stringify(melody)); } catch { /* quota — ignore */ }
-    // …and into the song, for Tab Builder and the rest.
-    if (!song || (!gridHasNotes(melody.grid) && !song.song.melody)) return;
-    song.update({
-      melody: { title: '', subtitle: '', grid: melody.grid.map(r => r.map(c => ({ fret: c.fret, tech: c.tech }))), bars: melody.bars },
-      melodyFrom: 'harmonizer',
-    });
-  }, [melody]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [melody]);
   useEffect(() => {
     try { localStorage.setItem(LS_PREFS, JSON.stringify({ scaleRoot, scaleType, styles, bpm })); } catch { /* ignore */ }
   }, [scaleRoot, scaleType, styles, bpm]);

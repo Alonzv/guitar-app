@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback, type ReactNode } from 'react';
 import type { ChordInProgression, Tuning } from './types/music';
-import { CHROMATIC } from './utils/musicTheory';
 
 // ── Stop components ────────────────────────────────────────────────────────
 // Statically imported (single bundle). Tab-level code-splitting was tried for
@@ -12,17 +11,12 @@ import { CHROMATIC } from './utils/musicTheory';
 import { ChordPickerTab }    from './components/ChordPicker/ChordPickerTab';
 import { ChordBuilderTab }   from './components/ChordBuilder/ChordBuilderTab';
 import { ChordsPracticeTab } from './components/ChordPractice/ChordsPracticeTab';
-import { SongMap } from './components/Song/SongMap';
-import { useSongSync } from './song/useSongSync';
-import { useAuth } from './contexts/AuthContext';
 import { subscribeNavigate } from './services/navigate';
-import { flyToDock } from './motion';
-import { useSongState, SongProvider } from './song/SongContext';
-import { formatChordName } from './utils/chordIdentifier';
+import { useSetup, updateSetup } from './utils/setup';
+import { voiceLeadingChords } from './utils/chordLists';
 import { DiatonicExtensions } from './components/Chords/DiatonicExtensions';
 
 import { ScaleExplorer }     from './components/ScalePanel/ScaleExplorer';
-import { ProgressionView } from './components/Song/ProgressionView';
 import { TriadsGenerator }   from './components/Triads/TriadsGenerator';
 import { IntervalsTab }      from './components/Intervals/IntervalsTab';
 import { ChordWheel }        from './components/ScalePanel/ChordWheel';
@@ -54,17 +48,6 @@ import type { TabContent } from './services/types';
 import { T, btn } from './theme';
 
 // ── Helpers ────────────────────────────────────────────────────────────────
-const FLAT_TO_SHARP: Record<string, string> = { Db:'C#', Eb:'D#', Gb:'F#', Ab:'G#', Bb:'A#' };
-
-function transposeChordName(name: string, semitones: number): string {
-  const match = name.match(/^([A-G][b#]?)(.*)$/);
-  if (!match) return name;
-  const root = FLAT_TO_SHARP[match[1]] ?? match[1];
-  const idx = CHROMATIC.indexOf(root);
-  if (idx === -1) return name;
-  return CHROMATIC[((idx + semitones) % 12 + 12) % 12] + match[2];
-}
-
 function decodeSharedProgression(): ChordInProgression[] | null {
   try {
     const hash = window.location.hash;
@@ -90,7 +73,7 @@ function writeLS(key: string, val: string) {
 const LAST_STOP_KEY = 'scaleup_last_stop';
 const INTERVAL_VIEWS = ['explore', 'measure', 'inchord'];
 // Stops whose tool draws its own poster title (the chord name, the scale, the
-// tuner's note, the tempo, the song title) — the shell skips the stop name.
+// tuner's note, the tempo, the tab's title) — the shell skips the stop name.
 const OWN_POSTER = new Set(['scales', 'tuner', 'metronome', 'tab-writer']);
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -102,33 +85,10 @@ export default function App() {
     writeLS('scaleup_dark', darkMode ? '1' : '0');
   }, [darkMode]);
 
-  // ── The song ──────────────────────────────────────────────────────────────
-  // Every tool works on one song (song/SongContext): its chords, key, tempo,
-  // tuning, capo and melody, with one undo history across all of it. The
-  // names below keep the shapes the panels were written against.
-  const songApi = useSongState();
-  const progression = songApi.progression;
-  const pushHistory = songApi.setProgression;
-  const handleUndo = songApi.undo;
-  const handleRedo = songApi.redo;
-  const tuning = songApi.tuning;
-  const capo = songApi.song.capo;
-  const setTuning = (t: Tuning) => songApi.update({ tuningName: t.name });
-  const setCapo = (c: number) => songApi.update({ capo: c });
-  const { user } = useAuth();
-  const songSync = useSongSync(songApi.song, user?.id ?? null);
-  const [songMapOpen, setSongMapOpen] = useState(false);
-
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA)$/.test(e.target.tagName));
-      if (typing) return;
-      if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) { e.preventDefault(); handleUndo(); }
-      if ((e.ctrlKey || e.metaKey) && ((e.shiftKey && e.key.toLowerCase() === 'z') || e.key === 'y')) { e.preventDefault(); handleRedo(); }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [handleUndo, handleRedo]);
+  // ── The guitar ────────────────────────────────────────────────────────────
+  const { tuning, capo } = useSetup();
+  const setTuning = (t: Tuning) => updateSetup({ tuningName: t.name });
+  const setCapo = (c: number) => updateSetup({ capo: c });
 
   const isDesktop = useIsDesktop();
 
@@ -137,7 +97,8 @@ export default function App() {
   // one used. The last stop is remembered for the Next-stop pill.
   const [lastStop, setLastStop] = useState(() => {
     const saved = readLS(LAST_STOP_KEY, DEFAULT_STOP);
-    const v = saved === 'learn-scale' ? 'scales' : saved;   // that tool became part of Scales
+    // Tools that were retired send you to the one that took over.
+    const v = saved === 'learn-scale' ? 'scales' : saved === 'progression' ? 'voice-leading' : saved;
     return stopById(v) ? v : DEFAULT_STOP;
   });
   const [stop, setStop] = useState<string>('home');
@@ -186,47 +147,19 @@ export default function App() {
   const [showSharedBanner, setShowSharedBanner] = useState(() => !!decodeSharedProgression());
   const dismissShared = () => { setShowSharedBanner(false); history.replaceState(history.state, '', window.location.pathname); };
   const handleLoadShared = () => {
-    if (sharedProgression) { pushHistory(sharedProgression); go('progression'); }
+    if (sharedProgression) handleOpenProgression(sharedProgression);
     dismissShared();
   };
 
-  // ── Progression handlers ───────────────────────────────────────────────────
-  // Every "add" path lands here, so the chord's flight from the button that was
-  // pressed into the song dock happens once for the whole app.
-  const handleAddToProgression = (item: ChordInProgression) => {
-    pushHistory([...songApi.section.progression, item]);
-    flyToDock(formatChordName(item.chord.name));
-  };
-
-  const handleReorderProgression = (id: string, dir: -1 | 1) => {
-    const idx = progression.findIndex(c => c.id === id);
-    if (idx === -1) return;
-    const swapIdx = idx + dir;
-    if (swapIdx < 0 || swapIdx >= progression.length) return;
-    const next = [...progression];
-    [next[idx], next[swapIdx]] = [next[swapIdx], next[idx]];
-    pushHistory(next);
-  };
-
-  // Transposing renames the chords and finds shapes for the new names — the
-  // old shapes belonged to the old chords.
-  const handleTransposeProgression = (semitones: number) => {
-    songApi.setChordNames(progression.map(item => transposeChordName(item.chord.name, semitones)));
-  };
-
-  // A voicing tool edited the chord list by name; the song keeps the shapes of
-  // chords it already had and finds shapes for new ones.
-  const handleChordNamesChange = songApi.setChordNames;
-
-  // ── Handoffs from the Library and the song map land on their stop ─────────
+  // ── Handoffs from the Library land on their stop ─────────
   useEffect(() => subscribeHandoff(() => go('tab-writer')), [go]);
   useEffect(() => subscribeHarmonizationHandoff(() => go('harmonize')), [go]);
   useEffect(() => subscribeVoicingsHandoff(() => go('reharmonize')), [go]);
   useEffect(() => subscribeNavigate(({ stop: id, sub }) => go(id, sub)), [go]);
 
   const handleOpenProgression = (chords: ChordInProgression[]) => {
-    pushHistory(chords.map((c, i) => ({ ...c, id: `chord-loaded-${Date.now()}-${i}` })));
-    go('chord-builder', 'ear');
+    voiceLeadingChords.set(chords.map((c, i) => ({ ...c, id: `chord-loaded-${Date.now()}-${i}` })));
+    go('voice-leading');
   };
   const handleOpenTab = (content: TabContent) => {
     requestOpenTabInBuilder(content);
@@ -250,29 +183,19 @@ export default function App() {
 
   // ── The stop itself ────────────────────────────────────────────────────────
   const d = isDesktop || undefined;
-  const removeChord = (id: string) => pushHistory(progression.filter(c => c.id !== id));
-  const progressionProps = {
-    progression, onAddToProgression: handleAddToProgression, onRemoveFromProgression: removeChord,
-    onClearProgression: () => pushHistory([]), onReorderProgression: handleReorderProgression,
-    onTransposeProgression: handleTransposeProgression,
-    canUndo: songApi.canUndo, canRedo: songApi.canRedo, onUndo: handleUndo, onRedo: handleRedo,
-    tuning, onTuningChange: setTuning, capo,
-  };
   const renderStop = (id: string): ReactNode => {
     switch (id) {
       case 'chord-builder': return chordView === 'ear'
-        ? <ChordBuilderTab desktop={d} {...progressionProps} onCapoChange={setCapo} onGo={sid => go(sid)} />
-        : <ChordPickerTab desktop={d} {...progressionProps} onGo={sid => go(sid)} />;
-      case 'triads':        return <TriadsGenerator desktop={d} globalProgression={progression} />;
+        ? <ChordBuilderTab desktop={d} tuning={tuning} onTuningChange={setTuning} capo={capo} onCapoChange={setCapo} />
+        : <ChordPickerTab desktop={d} tuning={tuning} onTuningChange={setTuning} />;
+      case 'triads':        return <TriadsGenerator desktop={d} />;
       case 'voice-leading': return <VoiceLeading />;
       case 'harmonize':
-      case 'reharmonize':   return <VoicingsTab desktop={d} globalProgression={progression} onChordsChange={handleChordNamesChange} tuning={tuning}
-                                     activeSub={id === 'harmonize' ? 'harmonizer' : 'reharmonize'} />;
-      case 'progression':   return <ProgressionView onGo={id => go(id)} />;
+      case 'reharmonize':   return <VoicingsTab desktop={d} tuning={tuning} activeSub={id === 'harmonize' ? 'harmonizer' : 'reharmonize'} />;
       case 'scales':        return <ScaleExplorer desktop={d} />;
       case 'intervals':     return <IntervalsTab desktop={d} sub={intervalView} />;
-      case 'chord-wheel':   return <ChordWheel desktop={d} onAddToProgression={handleAddToProgression} />;
-      case 'extensions':    return <DiatonicExtensions desktop={d} onAddToProgression={handleAddToProgression} />;
+      case 'chord-wheel':   return <ChordWheel desktop={d} />;
+      case 'extensions':    return <DiatonicExtensions desktop={d} />;
       case 'tab-writer':    return <TabBuilder desktop={d} />;
       case 'audio-tab':     return <AudioToTab desktop={d} />;
       case 'library':       return <WorkspacePanel desktop={d} onOpenTabInBuilder={handleOpenTab} onOpenProgressionInBuilder={handleOpenProgression} />;
@@ -288,27 +211,23 @@ export default function App() {
   const stopName = stopById(shown)?.name.en ?? 'Stop';
 
   return (
-    <SongProvider value={songApi}>
-      <SongMap open={songMapOpen} onClose={() => setSongMapOpen(false)} desktop={isDesktop}
-        userId={user?.id ?? null} sync={songSync} />
-      <TransitShell
-        desktop={isDesktop}
-        stop={shown}
-        sub={subOf(shown)}
-        onGo={go}
-        onSub={s => setSub(shown, s)}
-        onHome={goHome}
-        lastStop={lastStop}
-        darkMode={darkMode}
-        onToggleDark={() => setDarkMode(m => !m)}
-        userMenu={<UserMenu compact={!isDesktop} onOpenWorkspace={() => go('library')} />}
-        sharedBanner={sharedBanner}
-        ownPoster={OWN_POSTER.has(shown)}
-      >
-        <ErrorBoundary key={shown} label={stopName}>
-          {renderStop(shown)}
-        </ErrorBoundary>
-      </TransitShell>
-    </SongProvider>
+    <TransitShell
+      desktop={isDesktop}
+      stop={shown}
+      sub={subOf(shown)}
+      onGo={go}
+      onSub={s => setSub(shown, s)}
+      onHome={goHome}
+      lastStop={lastStop}
+      darkMode={darkMode}
+      onToggleDark={() => setDarkMode(m => !m)}
+      userMenu={<UserMenu compact={!isDesktop} onOpenWorkspace={() => go('library')} />}
+      sharedBanner={sharedBanner}
+      ownPoster={OWN_POSTER.has(shown)}
+    >
+      <ErrorBoundary key={shown} label={stopName}>
+        {renderStop(shown)}
+      </ErrorBoundary>
+    </TransitShell>
   );
 }

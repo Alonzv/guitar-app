@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chord as TonalChord, Note } from '@tonaljs/tonal';
 import { NOTE_BANK, pcOf } from '../ScaleTrainer/engine';
 import { playMidi } from '../../utils/audioPlayback';
@@ -11,7 +11,6 @@ import { icon, SoftButton } from '../ChordBuilder/Stage';
 import { Segment } from '../Intervals/names';
 import { PracticeColumn, StartPanel, Ask, SpellBoxes, AnswerTile, Status, Card, WhiteButton, playGlyph } from '../Practice/kit';
 import { useLang } from '../../contexts/LanguageContext';
-import { useOptionalSong } from '../../song/SongContext';
 
 // ── Chords → Practice ────────────────────────────────────────────────────────
 // Two drills: a Chord Speller (Theory) and Ear Training, both built out.
@@ -40,28 +39,15 @@ const ROOT_POOL = ['C', 'G', 'D', 'A', 'E', 'F', 'Bb', 'Eb'];
 const BANK = new Set<string>(NOTE_BANK as readonly string[]);
 
 type Mode = 'theory' | 'ear';
-type Diff = 'basic' | 'advanced' | 'song';
+type Diff = 'basic' | 'advanced';
 
 interface Challenge { root: string; quality: string; chordName: string; notes: string[]; degrees: string[]; midis: number[] }
 
-// A song chord in this drill's terms, when the drill can ask for it.
-const QUALITY_OF: Record<string, string> = { '': 'maj', M: 'maj', m: 'min', maj7: 'maj7', m7: 'min7', '7': 'dom7', dim: 'dim', aug: 'aug' };
-function songChordPairs(names: string[]): { root: string; quality: string }[] {
-  const out: { root: string; quality: string }[] = [];
-  for (const n of names) {
-    const m = n.match(/^([A-G][b#]?)(.*)$/);
-    const quality = m ? QUALITY_OF[m[2]] : undefined;
-    if (m && quality && !out.some(o => o.root === m[1] && o.quality === quality)) out.push({ root: m[1], quality });
-  }
-  return out;
-}
-
-function makeChallenge(diff: Diff, songPairs: { root: string; quality: string }[] = []): Challenge {
+function makeChallenge(diff: Diff): Challenge {
   const pool = diff === 'advanced' ? ADVANCED : BASIC;
   for (let attempt = 0; attempt < 200; attempt++) {
-    const pick = diff === 'song' && songPairs.length ? songPairs[Math.floor(Math.random() * songPairs.length)] : null;
-    const root = pick?.root ?? ROOT_POOL[Math.floor(Math.random() * ROOT_POOL.length)];
-    const quality = pick?.quality ?? pool[Math.floor(Math.random() * pool.length)];
+    const root = ROOT_POOL[Math.floor(Math.random() * ROOT_POOL.length)];
+    const quality = pool[Math.floor(Math.random() * pool.length)];
     const chordName = root + TONAL_SUFFIX[quality];
     const notes = TonalChord.get(chordName).notes;
     if (!notes.length) continue;
@@ -86,13 +72,6 @@ export function ChordsPracticeTab({ desktop }: { desktop?: boolean } = {}) {
   const { lang, rtl } = useLang();
   const [mode, setMode] = useState<Mode>('theory');
   const [diff, setDiff] = useState<Diff>('basic');
-  // "My song": spell and hear the chords of the song being written.
-  const songNames = (useOptionalSong()?.song.sections ?? []).flatMap(sec => sec.progression.map(c => c.chord.name)).join('|');
-  const songPairs = useMemo(() => songChordPairs(songNames.split('|')).filter(p => {
-    const notes = TonalChord.get(p.root + TONAL_SUFFIX[p.quality]).notes;
-    return notes.length > 0 && notes.every(n => BANK.has(n));
-  }), [songNames]);
-
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [filled, setFilled] = useState(1);          // degree 1 (root) pre-filled
   const [phase, setPhase] = useState<'spell' | 'done'>('spell');
@@ -107,9 +86,9 @@ export function ChordsPracticeTab({ desktop }: { desktop?: boolean } = {}) {
   useEffect(() => () => { if (errTimer.current) clearTimeout(errTimer.current); }, []);
 
   const start = useCallback((d: Diff = diff) => {
-    setChallenge(makeChallenge(d, songPairs));
+    setChallenge(makeChallenge(d));
     setFilled(1); setPhase('spell'); setWrongs(0); setErrBtn(null); setHint(null);
-  }, [diff, songPairs]);
+  }, [diff]);
 
   const handlePick = useCallback((name: string) => {
     if (!challenge || phase !== 'spell') return;
@@ -171,17 +150,17 @@ export function ChordsPracticeTab({ desktop }: { desktop?: boolean } = {}) {
     ch.midis.forEach((m, i) => arpTimers.current.push(setTimeout(() => playMidi(m, 0.7), i * 300)));
   };
   const startEar = useCallback((d: Diff = diff) => {
-    const correct = makeChallenge(d, songPairs);
+    const correct = makeChallenge(d);
     const seen = new Set([optKey(correct)]);
     const opts = [correct];
     for (let g = 0; opts.length < 4 && g < 300; g++) {
-      const dis = makeChallenge(d === 'song' ? 'advanced' : d);
+      const dis = makeChallenge(d);
       if (!seen.has(optKey(dis))) { seen.add(optKey(dis)); opts.push(dis); }
     }
     for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
     setEarCh(correct); setEarOpts(opts); setWrongPicks(new Set()); setRevealed(false);
     setTimeout(() => playHarmonic(correct), 140);
-  }, [diff, songPairs]);
+  }, [diff]);
   const guess = (opt: Challenge) => {
     if (!earCh || revealed) return;
     if (opt.root === earCh.root && opt.quality === earCh.quality) {
@@ -201,14 +180,14 @@ export function ChordsPracticeTab({ desktop }: { desktop?: boolean } = {}) {
 
   const he = lang === 'he';
   const t = {
-    en: { theory: 'Theory', ear: 'Ear training', basic: 'Basic', advanced: 'Advanced', song: 'My song',
+    en: { theory: 'Theory', ear: 'Ear training', basic: 'Basic', advanced: 'Advanced',
       startTitle: 'Spell chords', startHint: 'You get a chord name and write its notes from the formula, one by one.', start: 'Start',
       earTitle: 'Chords by ear', earHint: 'Hear a chord and pick it from four options.', earStart: 'Play a chord',
       spell: 'Spell the chord', done: 'Correct!', formula: 'Formula', nextNote: 'The next note',
       retry: 'That note isn’t in this chord. Try again.', wrongSpot: 'That note is in the chord, but not in this spot.', reset: 'Streak reset. Check the formula.',
       next: 'Next chord', hear: 'Hear the chord', listen: 'Listen and choose', which: 'Which chord?',
       again: 'Play again', arp: 'Note by note', answer: 'The answer:' },
-    he: { theory: 'תאוריה', ear: 'שמיעה', basic: 'בסיסי', advanced: 'מתקדם', song: 'השיר שלי',
+    he: { theory: 'תאוריה', ear: 'שמיעה', basic: 'בסיסי', advanced: 'מתקדם',
       startTitle: 'אייתו אקורדים', startHint: 'מקבלים שם של אקורד וכותבים את התווים שלו לפי הנוסחה, תו אחרי תו.', start: 'התחלה',
       earTitle: 'אקורדים בשמיעה', earHint: 'שומעים אקורד ובוחרים אותו מתוך ארבע אפשרויות.', earStart: 'השמעת אקורד',
       spell: 'אייתו את האקורד', done: 'נכון!', formula: 'נוסחה', nextNote: 'התו הבא',
@@ -217,7 +196,7 @@ export function ChordsPracticeTab({ desktop }: { desktop?: boolean } = {}) {
       again: 'השמעה שוב', arp: 'תו אחרי תו', answer: 'התשובה:' },
   }[lang];
 
-  const diffs = (songPairs.length ? ['basic', 'advanced', 'song'] : ['basic', 'advanced']) as Diff[];
+  const diffs = ['basic', 'advanced'] as Diff[];
   const chordGlyph = icon(<><circle cx="7" cy="17" r="2.5" /><circle cx="17" cy="15" r="2.5" /><path d="M9.5 17V6l10-2v11" /></>, 32);
   const earGlyph = icon(<><path d="M4 15v-3a8 8 0 0 1 16 0v3" /><rect x="3" y="14" width="5" height="7" rx="2" /><rect x="16" y="14" width="5" height="7" rx="2" /></>, 32);
 
@@ -228,7 +207,7 @@ export function ChordsPracticeTab({ desktop }: { desktop?: boolean } = {}) {
           items={[{ id: 'theory' as Mode, label: t.theory }, { id: 'ear' as Mode, label: t.ear }]} />
         <Segment label={he ? 'רמה' : 'Level'} value={diff}
           onChange={d => { setDiff(d); if (challenge) start(d); if (earCh) startEar(d); }}
-          items={diffs.map(d => ({ id: d, label: d === 'basic' ? t.basic : d === 'advanced' ? t.advanced : t.song }))} />
+          items={diffs.map(d => ({ id: d, label: d === 'basic' ? t.basic : t.advanced }))} />
       </div>
 
       <StreakBoard streak={streak} best={best} lang={lang} flush />

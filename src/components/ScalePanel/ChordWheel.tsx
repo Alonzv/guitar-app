@@ -6,12 +6,9 @@ import { Fold, Chips, icon } from '../ChordBuilder/Stage';
 import { StopActions } from '../Transit/StopActions';
 import { formatChordName } from '../../utils/chordIdentifier';
 import { playChord } from '../../utils/audioPlayback';
-import type { ChordInProgression } from '../../types/music';
 import { findChordVoicings } from '../../utils/chordVoicings';
 import { previewVoicing } from '../../utils/previewSound';
 import { pickOne } from '../../utils/random';
-import { useOptionalSong } from '../../song/SongContext';
-import { keyName } from '../../utils/harmonicAnalysis';
 
 // ── Music data ─────────────────────────────────────────────────────────────────
 const ALL_ROOTS = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
@@ -93,25 +90,14 @@ const FLAT_TO_SHARP:  Record<string, string> = { 'Db':'C#', 'Eb':'D#', 'Ab':'G#'
 const SHARP_TO_MINOR: Record<string, string> = { 'D#': 'Ebm', 'A#': 'Bbm' };
 
 interface Props {
-  onAddToProgression?: (item: ChordInProgression) => void;
   desktop?: boolean;
 }
 
-export const ChordWheel: React.FC<Props> = ({ onAddToProgression, desktop }) => {
+export const ChordWheel: React.FC<Props> = ({ desktop }) => {
   const { lang } = useLang();
   const he = lang === 'he';
   const [root, setRoot] = useState<string>('C');
   const [mode, setMode] = useState<Mode>('major');
-
-  // Opens on the song's key and follows it when it changes; spelled as the
-  // song spells it (Eb minor stays Eb, the wheel reads flat roots fine).
-  const songKey = useOptionalSong()?.key ?? null;
-  const songKeyId = songKey ? `${songKey.tonicPc}:${songKey.mode}` : '';
-  const [seenKey, setSeenKey] = useState('');
-  if (songKeyId !== seenKey) {
-    setSeenKey(songKeyId);
-    if (songKey) { setRoot(keyName(songKey, 'en').split(' ')[0]); setMode(songKey.mode); }
-  }
 
   // CoF position index (0-11)
   const cofRoot  = COF_ORDER.includes(root) ? root : (SHARP_TO_COF[root] ?? root);
@@ -130,20 +116,11 @@ export const ChordWheel: React.FC<Props> = ({ onAddToProgression, desktop }) => 
   };
 
   // ── The chord you tapped ─────────────────────────────────────────────────
-  // A slice plays its chord and becomes the one "Add to song" acts on. The
+  // A slice plays its chord and shows its name under the wheel. The
   // key is chosen below the wheel (major/minor and the twelve keys).
   const [picked, setPicked] = useState<{ chord: string; ring: 'outer' | 'inner'; i: number } | null>(null);
   const [seenPickKey, setSeenPickKey] = useState(`${root}:${mode}`);
   if (seenPickKey !== `${root}:${mode}`) { setSeenPickKey(`${root}:${mode}`); setPicked(null); }
-
-  const handleAddChord = (chordName: string) => {
-    if (!onAddToProgression) return;
-    onAddToProgression({
-      id: `cw-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      chord: { name: chordName, notes: [], aliases: [] },
-      fretPositions: getVoicing(chordName),
-    });
-  };
 
   const handlePlayChord = (chordName: string) => {
     const fp = getVoicing(chordName);
@@ -310,7 +287,7 @@ export const ChordWheel: React.FC<Props> = ({ onAddToProgression, desktop }) => 
     </svg>
   );
 
-  // Under the wheel: the chord you tapped and the one action on it.
+  // Under the wheel: the chord you tapped.
   const pickedRow = (
     <div style={{ display: 'flex', alignItems: 'center', gap: 14, minHeight: 76, borderRadius: 26, background: T.bgCard, padding: '12px 14px 12px 20px' }}>
       <span aria-live="polite" style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -323,12 +300,6 @@ export const ChordWheel: React.FC<Props> = ({ onAddToProgression, desktop }) => 
           <span style={{ fontSize: 15, color: T.textMuted }}>{he ? 'הקישו על אקורד בגלגל כדי לשמוע אותו' : 'Tap a chord on the wheel to hear it'}</span>
         )}
       </span>
-      {onAddToProgression && (
-        <button onClick={() => picked && handleAddChord(picked.chord)} disabled={!picked} className="gc-no-bar"
-          style={{ flex: 'none', height: 46, padding: '0 20px', borderRadius: 23, background: T.text, color: '#000', fontSize: 16, fontWeight: 600, opacity: picked ? 1 : 0.35 }}>
-          {he ? '+ הוספה לשיר' : '+ Add to song'}
-        </button>
-      )}
     </div>
   );
 

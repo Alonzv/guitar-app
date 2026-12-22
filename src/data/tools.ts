@@ -57,7 +57,7 @@ export const STOPS: Stop[] = [
   { id: 'voice-leading', line: 'L1',
     name: { en: 'Voice Leading', he: 'הולכת קולות' },
     meta: { en: '1 · 3 · 5 of every chord', he: '1 · 3 · 5 של כל אקורד' },
-    ask: ['smooth', 'transitions', 'voice leading', '1 3 5', 'thirds', 'מעברים', 'שלישיות', 'הולכת קולות'], help: 'voicings:voiceleading' },
+    ask: ['progression', 'my chords', 'מהלך', 'פרוגרסיה', 'smooth', 'transitions', 'voice leading', '1 3 5', 'thirds', 'מעברים', 'שלישיות', 'הולכת קולות'], help: 'voicings:voiceleading' },
   { id: 'harmonize', line: 'L1',
     name: { en: 'Harmonize', he: 'הרמוניה למלודיה' },
     meta: { en: 'chords under a melody', he: 'אקורדים למנגינה' },
@@ -94,10 +94,6 @@ export const STOPS: Stop[] = [
     help: 'chords:extensions' },
 
   // ── L3 Write ──────────────────────────────────────────────────────────────
-  { id: 'progression', line: 'L3',
-    name: { en: 'Progression', he: 'המהלך' },
-    meta: { en: 'your chords · loop', he: 'האקורדים שלכם · לופ' },
-    ask: ['progression', 'my chords', 'song chords', 'loop', 'מהלך', 'פרוגרסיה', 'האקורדים שלי'], help: 'chords:progression' },
   { id: 'tab-writer', line: 'L3',
     name: { en: 'Tab Writer', he: 'כתיבת טאבים' },
     meta: { en: 'write · play · export', he: 'כתיבה · נגינה · ייצוא' },

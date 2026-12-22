@@ -9,24 +9,14 @@ export interface HelpEntry {
 
 export const HELP: Record<string, HelpEntry> = {
   // ── CHORDS ────────────────────────────────────────────────────────────────
-  'chords:progression': {
-    en: {
-      title: 'Progression',
-      body: 'Your song\'s chords, one at a time. Tap a chord to hear it and see its shape and its job in the key. Play loop repeats the whole progression at the song\'s tempo. Add chords from the Chord Builder, the Circle of Fifths or Extensions; move or remove them here.',
-    },
-    he: {
-      title: 'המהלך',
-      body: 'האקורדים של השיר, אחד בכל פעם. לחיצה על אקורד משמיעה אותו ומראה את הצורה שלו ואת התפקיד שלו בסולם. "נגנו בלופ" חוזר על כל המהלך בקצב של השיר. מוסיפים אקורדים מבונה האקורדים, ממעגל הקווינטות או מההרחבות, ומזיזים או מוחקים אותם כאן.',
-    },
-  },
   'chords:finder': {
     en: {
       title: 'By Name',
-      body: 'Pick a chord by its root and quality (major, minor, 7th…). The app shows playable voicings on the fretboard across the neck — tap one to hear it. Add chords to your progression, then save it to your Library or send it to Voicings. Tap a dot to switch between numbers and notes.',
+      body: 'Pick a chord by its root and quality (major, minor, 7th…). The app shows playable voicings on the fretboard across the neck — tap one to hear it. Tap a dot to switch between numbers and notes.',
     },
     he: {
       title: 'לפי שם',
-      body: 'בוחרים אקורד לפי שורש וסוג (מז׳ור, מינור, ספתה…). האפליקציה מציגה על הגריפ אצבועים נגישים לאורך הצוואר — הקש על אחד כדי לשמוע. אפשר להוסיף אקורדים לפרוגרסיה, לשמור אותה באזור האישי או לשלוח ל-Voicings. לחיצה על נקודה מחליפה בין מספרים לתווים.',
+      body: 'בוחרים אקורד לפי שורש וסוג (מז׳ור, מינור, ספתה…). האפליקציה מציגה על הגריפ אצבועים נגישים לאורך הצוואר — הקש על אחד כדי לשמוע. לחיצה על נקודה מחליפה בין מספרים לתווים.',
     },
   },
   'chords:builder': {
@@ -144,11 +134,11 @@ export const HELP: Record<string, HelpEntry> = {
   'scales:wheel': {
     en: {
       title: 'Chord Wheel',
-      body: 'The circle of fifths as an interactive wheel: see related keys, their diatonic chords and how they connect. Tap chords to build a progression that stays in key.',
+      body: 'The circle of fifths as an interactive wheel: see related keys, their diatonic chords and how they connect. Tap a chord to hear it.',
     },
     he: {
       title: 'גלגל האקורדים',
-      body: 'מעגל הקווינטות כגלגל אינטראקטיבי: רואים טוניקות קרובות, האקורדים הדיאטוניים שלהן והקשרים ביניהם. הקשה על אקורדים בונה פרוגרסיה שנשארת בטוניקה.',
+      body: 'מעגל הקווינטות כגלגל אינטראקטיבי: רואים טוניקות קרובות, האקורדים הדיאטוניים שלהן והקשרים ביניהם. הקשה על אקורד משמיעה אותו.',
     },
   },
 

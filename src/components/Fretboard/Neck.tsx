@@ -40,7 +40,7 @@ interface Props {
   from?: number;
   to?: number;
   vertical?: boolean;
-  /** Open-string MIDI notes, low E first (the song's tuning). */
+  /** Open-string MIDI notes, low E first (the guitar's tuning). */
   openMidi?: readonly number[];
   /** Capo fret: sounding pitch is raised by it. */
   capo?: number;

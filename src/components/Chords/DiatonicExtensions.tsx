@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Scale, Note } from '@tonaljs/tonal';
+import { Scale } from '@tonaljs/tonal';
 import { findChordVoicings } from '../../utils/chordVoicings';
 import { MiniFretboard } from '../Fretboard/MiniFretboard';
 import { T } from '../../theme';
@@ -8,10 +8,7 @@ import { StopActions } from '../Transit/StopActions';
 import { Sheet } from '../Workspace/Sheet';
 import { formatChordName } from '../../utils/chordIdentifier';
 import { useLang } from '../../contexts/LanguageContext';
-import { previewRun, previewChordName, chordMidis } from '../../utils/previewSound';
-import { useOptionalSong } from '../../song/SongContext';
-import type { ChordInProgression } from '../../types/music';
-import { keyName } from '../../utils/harmonicAnalysis';
+import { previewRun, previewChordName, previewVoicing, chordMidis } from '../../utils/previewSound';
 
 // ── Diatonic Extensions ──────────────────────────────────────────────────────
 // Pick a key and see its seven degrees side by side. Each degree says plainly
@@ -74,7 +71,7 @@ const COPY = {
     sharp11: 'The 11th is raised (#11) so it does not clash with the chord’s 3rd.',
     shapes: 'Shapes on the neck',
     noShapes: 'No comfortable shape found.',
-    play: 'Play', addHint: 'Tap a shape to add it to your song',
+    play: 'Play', hearHint: 'Tap a shape to hear it',
   },
   he: {
     title: 'הרחבות אקורדים בסולם',
@@ -99,15 +96,11 @@ const COPY = {
     sharp11: 'האחת־עשרה מוגבהת (#11) כדי שלא תתנגש עם השלישית של האקורד.',
     shapes: 'אחיזות על הצוואר',
     noShapes: 'לא נמצאה אחיזה נוחה.',
-    play: 'נגן', addHint: 'הקישו על אחיזה כדי להוסיף אותה לשיר',
+    play: 'נגן', hearHint: 'הקישו על אחיזה כדי לשמוע אותה',
   },
 };
 
-export function DiatonicExtensions({ desktop, onAddToProgression }: {
-  desktop?: boolean;
-  /** Adds a chord (in the shape tapped in its popover) to the song. */
-  onAddToProgression?: (item: ChordInProgression) => void;
-} = {}) {
+export function DiatonicExtensions({ desktop }: { desktop?: boolean } = {}) {
   const { lang, rtl } = useLang();
   const [mode, setMode] = useState<'major' | 'minor'>('major');
   const [key, setKey] = useState('C');
@@ -122,7 +115,7 @@ export function DiatonicExtensions({ desktop, onAddToProgression }: {
     [key, mode],
   );
 
-  // A tapped chord opens a sheet with its shapes; a shape adds it to the song.
+  // A tapped chord opens a sheet with its shapes; tapping a shape plays it.
   const [sheet, setSheet] = useState<{ name: string; family: Family } | null>(null);
   const shapes = useMemo(() => (sheet ? findChordVoicings(sheet.name, 3) : []), [sheet]);
   // Built up from the root, note by note, so each added 7th, 9th, 11th or 13th
@@ -133,21 +126,6 @@ export function DiatonicExtensions({ desktop, onAddToProgression }: {
   };
   const openChord = (name: string, family: Family) => { hearTower(name); setSheet({ name, family }); };
   const [legendOpen, setLegendOpen] = useState(false);
-
-  // Opens on the song's key, and follows it when the song's key changes.
-  const songKey = useOptionalSong()?.key ?? null;
-  const songKeyId = songKey ? `${songKey.tonicPc}:${songKey.mode}` : '';
-  const [seenKey, setSeenKey] = useState('');
-  if (songKeyId !== seenKey) {
-    setSeenKey(songKeyId);
-    if (songKey) {
-      const root = keyName(songKey, 'en').split(' ')[0];
-      const list = songKey.mode === 'major' ? KEYS_MAJOR : KEYS_MINOR;
-      const pc = Note.chroma(root);
-      setMode(songKey.mode);
-      setKey(list.find(k => Note.chroma(k) === pc) ?? (songKey.mode === 'major' ? 'C' : 'A'));
-    }
-  }
 
   const toolbar = (
     <StopActions>
@@ -231,13 +209,8 @@ export function DiatonicExtensions({ desktop, onAddToProgression }: {
       ) : (
         <div dir="ltr" style={{ display: 'grid', gridTemplateColumns: `repeat(${desktop ? 3 : 2}, minmax(0, 1fr))`, gap: 10 }}>
           {shapes.map((v, i) => (
-            <button key={i} className="gc-no-bar" disabled={!onAddToProgression}
-              onClick={() => {
-                if (!onAddToProgression) return;
-                onAddToProgression({ id: `chord-${Date.now()}`, chord: { name: sheet.name, notes: [], aliases: [] }, fretPositions: v });
-                setSheet(null);
-              }}
-              style={{ borderRadius: 20, background: 'rgba(255,255,255,0.06)', padding: '10px 8px 6px', color: T.text, cursor: onAddToProgression ? 'pointer' : 'default' }}>
+            <button key={i} className="gc-no-bar" onClick={() => previewVoicing(v)}
+              style={{ borderRadius: 20, background: 'rgba(255,255,255,0.06)', padding: '10px 8px 6px', color: T.text, cursor: 'pointer' }}>
               <MiniFretboard voicing={v} chord={sheet.name} nested showStringLabels showFretNumbers />
             </button>
           ))}
@@ -245,7 +218,7 @@ export function DiatonicExtensions({ desktop, onAddToProgression }: {
       )}
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
         <PlayButton onPlay={() => hearTower(sheet.name)} label={t.play} />
-        {onAddToProgression && shapes.length > 0 && <span style={{ fontSize: 13, color: T.textMuted }}>{t.addHint}</span>}
+        {shapes.length > 0 && <span style={{ fontSize: 13, color: T.textMuted }}>{t.hearHint}</span>}
       </div>
     </Sheet>
   );

@@ -1,19 +1,17 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { Note as TonalNote, Chord as TonalChord } from '@tonaljs/tonal';
+import { Note as TonalNote } from '@tonaljs/tonal';
 import { MiniFretboard } from '../Fretboard/MiniFretboard';
 import { fretToNote, CHROMATIC, STANDARD_OPEN_MIDI, ALL_NOTES } from '../../utils/musicTheory';
 import { playScale, playChord } from '../../utils/audioPlayback';
 import { T } from '../../theme';
 import { Fold, Chips, ChordStage, PlayButton, SoftButton, icon } from '../ChordBuilder/Stage';
 import { Sheet } from '../Workspace/Sheet';
-import { formatChordName } from '../../utils/chordIdentifier';
 import { StopActions } from '../Transit/StopActions';
 import { Neck, type NeckDot } from '../Fretboard/Neck';
 import { dotTexts } from '../ChordBuilder/chordFormula';
 import { useLang } from '../../contexts/LanguageContext';
-import type { Note, ChordInProgression } from '../../types/music';
+import type { Note } from '../../types/music';
 import { previewVoicing, previewRun, pcToMidi } from '../../utils/previewSound';
-import { useOptionalSong } from '../../song/SongContext';
 import { pickOne } from '../../utils/random';
 
 const OPEN_MIDI = STANDARD_OPEN_MIDI;
@@ -160,44 +158,12 @@ function shapeInArea(shape: PosDot[], area: FretArea): boolean {
   return minFret >= lo && minFret <= hi;
 }
 
-export function TriadsGenerator({ desktop, globalProgression }: { desktop?: boolean; globalProgression?: ChordInProgression[] } = {}) {
+export function TriadsGenerator({ desktop }: { desktop?: boolean } = {}) {
   const { lang } = useLang();
   const he = lang === 'he';
   const [root,               setRoot]               = useState<Note>('C');
   // Same reason as Scale Explorer: open on something, not on a prompt.
   const [triadType,          setTriadType]          = useState<TriadType | null>('major');
-  // A chord from the user's song loads its root + closest triad quality.
-  const loadChord = (name: string) => {
-    const info = TonalChord.get(name);
-    if (!info.tonic) return;
-    const chroma = TonalNote.chroma(info.tonic);
-    if (chroma == null) return;
-    const type: TriadType =
-      info.quality === 'Minor'      ? 'minor'
-      : info.quality === 'Diminished' ? 'diminished'
-      : info.quality === 'Augmented'  ? 'augmented'
-      : 'major';
-    setRoot(ALL_NOTES[chroma] as Note);
-    setTriadType(type);
-  };
-  // Opens on the chord tapped in the song dock (or the song key's tonic triad)
-  // and follows it; picking something here stands until that changes.
-  const song = useOptionalSong();
-  const follow = song?.selectedChord?.chord.name
-    ?? (song?.key ? `${['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'][song.key.tonicPc]}${song.key.mode === 'minor' ? 'm' : ''}` : '');
-  const [seenFollow, setSeenFollow] = useState('');
-  if (follow !== seenFollow) {
-    setSeenFollow(follow);
-    if (follow) {
-      const info = TonalChord.get(follow);
-      const chroma = info.tonic ? TonalNote.chroma(info.tonic) : null;
-      if (chroma != null) {
-        setRoot(ALL_NOTES[chroma] as Note);
-        setTriadType(info.quality === 'Minor' ? 'minor' : info.quality === 'Diminished' ? 'diminished' : info.quality === 'Augmented' ? 'augmented' : 'major');
-      }
-    }
-  }
-
   // Multi-select filters — an empty Set means "All" (no restriction).
   const [selectedSets,       setSelectedSets]       = useState<Set<number>>(new Set());
   const [selectedInversions, setSelectedInversions] = useState<Set<0 | 1 | 2>>(new Set());
@@ -381,11 +347,6 @@ export function TriadsGenerator({ desktop, globalProgression }: { desktop?: bool
         <Chips label={he ? 'סוג' : 'Type'} value={triadType}
           items={(Object.entries(TRIADS) as [TriadType, TriadDef][]).map(([type, d]) => ({ id: type, label: he ? TYPE_HE[type] : d.label }))}
           onChange={type => { setTriadType(type); hearTriad(root, type); }} />
-        {globalProgression && globalProgression.length > 0 && (
-          <Chips label={he ? 'מהשיר שלכם' : 'From your song'} value={null}
-            items={[...new Set(globalProgression.map(c => c.chord.name))].map(n => ({ id: n, label: formatChordName(n) }))}
-            onChange={loadChord} />
-        )}
       </div>
     </Fold>
   );

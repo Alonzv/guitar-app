@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
-import type { ChordInProgression, Tuning } from '../../types/music';
+import type { Tuning } from '../../types/music';
 import type { VoicingMode, StringGroup } from '../../utils/voicingPaths';
 import { TUNINGS } from '../../utils/musicTheory';
+import { reharmonizeChords, useChordList } from '../../utils/chordLists';
 import { ReharmonizeTab } from './ReharmonizeTab';
 import { MelodyHarmonizerTab } from './MelodyHarmonizerTab';
 import { consumePendingVoicings, subscribeVoicingsHandoff, type VoicingsHandoff } from '../../services/handoff';
@@ -15,27 +16,15 @@ import { consumePendingVoicings, subscribeVoicingsHandoff, type VoicingsHandoff 
 type VoicingsSub = 'harmonizer' | 'reharmonize';
 
 interface Props {
-  globalProgression?: ChordInProgression[];
-  /** Report an edit so it flows back into the shared session progression. */
-  onChordsChange?: (names: string[]) => void;
   tuning?: Tuning;
   activeSub?: VoicingsSub;
   desktop?: boolean;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-export function VoicingsTab({ globalProgression, onChordsChange, tuning = TUNINGS[0], activeSub, desktop }: Props) {
-  // Progression — the shared session list, not a private copy. Keeping its own
-  // meant the session bar and this panel could show two different progressions
-  // at once, with no way to tell which one the tool was actually using.
-  const sessionNames = (globalProgression ?? []).map(c => c.chord.name).filter(Boolean);
-  const [local, setLocal] = useState<string[]>([]);
-  const linked = !!onChordsChange;
-  const chords = linked ? sessionNames : local;
-  const setChords = (next: string[] | ((prev: string[]) => string[])) => {
-    const value = typeof next === 'function' ? (next as (p: string[]) => string[])(chords) : next;
-    if (linked) onChordsChange!(value); else setLocal(value);
-  };
+export function VoicingsTab({ tuning = TUNINGS[0], activeSub, desktop }: Props) {
+  const chords = useChordList(reharmonizeChords).map(c => c.chord.name);
+  const setChords = useCallback((names: string[]) => reharmonizeChords.setNames(names, tuning.notes), [tuning]);
 
   // Neck filters — shared with ReharmonizeTab
   const [mode,        setMode]        = useState<VoicingMode>('full');
@@ -51,7 +40,7 @@ export function VoicingsTab({ globalProgression, onChordsChange, tuning = TUNING
     if (h.settings?.mode)        setMode(h.settings.mode as VoicingMode);
     if (h.settings?.stringGroup) setStringGroup(h.settings.stringGroup as StringGroup);
     setReharmSeed(h.reharm ?? null);
-  }, []);
+  }, [setChords]);
 
   useEffect(() => {
     const p = consumePendingVoicings();

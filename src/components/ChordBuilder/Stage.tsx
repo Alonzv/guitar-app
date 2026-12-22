@@ -2,7 +2,7 @@ import { useRef, type ReactNode } from 'react';
 import { Note } from '@tonaljs/tonal';
 import { T } from '../../theme';
 import { useLang } from '../../contexts/LanguageContext';
-import type { ChordInProgression, FretPosition } from '../../types/music';
+import type { FretPosition } from '../../types/music';
 import { formatChordName } from '../../utils/chordIdentifier';
 import { fretToNote } from '../../utils/musicTheory';
 import { blurIn, strumWave, useOnChange } from '../../utils/motion';
@@ -165,27 +165,6 @@ export function GlassSelect({ label, text, value, onChange, children }: {
         {children}
       </select>
     </label>
-  );
-}
-
-/** The song so far, one line, opening the Progression screen. */
-export function SongStrip({ progression, onOpen }: { progression: ChordInProgression[]; onOpen: () => void }) {
-  const { lang } = useLang();
-  const he = lang === 'he';
-  if (!progression.length) return null;
-  return (
-    <button onClick={onOpen} className="gc-no-bar su-row"
-      style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 18px', borderRadius: 22, background: T.bgCard, color: T.text, textAlign: 'start', width: '100%' }}>
-      <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flex: 1 }}>
-        <span style={{ fontSize: 13, fontWeight: 600, color: T.textMuted }}>
-          {he ? `בשיר שלכם · ${progression.length} אקורדים` : `In your song · ${progression.length} chord${progression.length === 1 ? '' : 's'}`}
-        </span>
-        <span className="gc-notation" dir="ltr" style={{ fontSize: 17, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: he ? 'right' : 'left' }}>
-          {progression.map(c => formatChordName(c.chord.name)).join('  ·  ')}
-        </span>
-      </span>
-      <span style={{ color: T.tintLabel, fontSize: 15, fontWeight: 500, flex: 'none' }}>{he ? 'פתיחה' : 'Open'}</span>
-    </button>
   );
 }
 

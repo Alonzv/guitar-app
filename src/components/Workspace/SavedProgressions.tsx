@@ -10,7 +10,7 @@ import { formatChordName } from '../../utils/chordIdentifier';
 import { matches, formatDate, libWords, TILE_GRID, TILE_GRID_DESKTOP } from './library';
 
 interface Props {
-  /** Loads a saved progression back into the Chord Builder. */
+  /** Loads a saved progression back into Voice Leading. */
   onOpenInBuilder: (chords: ChordInProgression[]) => void;
   desktop?: boolean;
   /** The Library's search text. */

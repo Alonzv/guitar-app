@@ -1,8 +1,6 @@
 // ── Navigation ───────────────────────────────────────────────────────────────
-// Goes to a stop (and optionally one of its views) from anywhere — the song
-// map, a handoff, a tool's own link. App subscribes once and moves there.
-// What the tools share (the key, the chords…) travels through the song, not
-// through here.
+// Goes to a stop (and optionally one of its views) from anywhere — a
+// handoff, a tool's own link. App subscribes once and moves there.
 
 export interface NavTarget {
   /** Stop id from data/tools.ts, or 'home' for the network map. */

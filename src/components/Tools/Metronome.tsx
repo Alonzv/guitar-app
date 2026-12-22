@@ -4,8 +4,7 @@ import { useLang } from '../../contexts/LanguageContext';
 import { useIsDesktop } from '../../hooks/useIsDesktop';
 import { StopActions } from '../Transit/StopActions';
 import { unlockAudio, getSharedContext, getOutputNode, releaseNowPlaying } from '../../utils/audioPlayback';
-import { useOptionalSong } from '../../song/SongContext';
-import type { Meter } from '../../song/song';
+import { useSetup, updateSetup, type Meter } from '../../utils/setup';
 
 const SUBDIVISIONS = [
   { label: 'Quarter', he: 'רבעים',  clicksPerBeat: 1 },
@@ -41,24 +40,16 @@ export const Metronome: React.FC = () => {
   const he = lang === 'he';
   const desktop = useIsDesktop();
   const [reduceMotion] = useState(() => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-  // Tempo and metre are the song's: they open on it, and a change here (±,
-  // typing, tap tempo, 4/4…) is the song's new tempo for every tool.
-  const song = useOptionalSong();
-  const songBpm = song?.song.bpm ?? 100;
-  const songMeter = song?.song.meter ?? '4/4';
-  const [bpm, setBpmState]              = useState(songBpm);
-  const [bpmInput, setBpmInput]         = useState(String(songBpm));
-  const [subdivision, setSubdivision]   = useState(SUBDIVISIONS[0]);
-  const [timeSig, setTimeSigState]      = useState(TIME_SIGS.find(t => t.label === songMeter) ?? TIME_SIGS[0]);
-  const setBpm = (v: number) => { setBpmState(v); song?.update({ bpm: v }); };
+  // Tempo and metre are remembered, and every tool that plays uses them.
+  const { bpm, meter } = useSetup();
+  const setBpm = (v: number) => updateSetup({ bpm: v });
   useEffect(() => { setBpmRef.current = setBpm; });
-  const setTimeSig = (ts: typeof TIME_SIGS[number]) => { setTimeSigState(ts); song?.update({ meter: ts.label as Meter }); };
-  const [seen, setSeen] = useState({ bpm: songBpm, meter: songMeter });
-  if (seen.bpm !== songBpm || seen.meter !== songMeter) {
-    setSeen({ bpm: songBpm, meter: songMeter });
-    setBpmState(songBpm); setBpmInput(String(songBpm));
-    setTimeSigState(TIME_SIGS.find(t => t.label === songMeter) ?? TIME_SIGS[0]);
-  }
+  const [bpmInput, setBpmInput]         = useState(String(bpm));
+  const [seenBpm, setSeenBpm]           = useState(bpm);
+  if (seenBpm !== bpm) { setSeenBpm(bpm); setBpmInput(String(bpm)); }
+  const timeSig = TIME_SIGS.find(t => t.label === meter) ?? TIME_SIGS[0];
+  const setTimeSig = (ts: typeof TIME_SIGS[number]) => updateSetup({ meter: ts.label as Meter });
+  const [subdivision, setSubdivision]   = useState(SUBDIVISIONS[0]);
   const [playing, setPlaying]           = useState(false);
   const [beat, setBeat]                 = useState(-1);
 

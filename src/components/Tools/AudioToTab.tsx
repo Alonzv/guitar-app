@@ -9,11 +9,8 @@ import {
 import { unlockAudio } from '../../utils/audioPlayback';
 import { exportNotesMidi } from '../../utils/midiExport';
 import { SaveToLibraryButton } from '../Workspace/SaveToLibraryButton';
-import { useOptionalSong } from '../../song/SongContext';
-import { useFlash } from '../../motion/useFlash';
-import { RollLabel } from '../RollLabel';
 import { useLang } from '../../contexts/LanguageContext';
-import { icon, SoftButton, TextBtn } from '../ChordBuilder/Stage';
+import { icon, TextBtn } from '../ChordBuilder/Stage';
 import { Sheet } from '../Workspace/Sheet';
 
 type Stage = 'idle' | 'recording' | 'processing' | 'result' | 'error';
@@ -313,8 +310,6 @@ export const AudioToTab: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
   const [phase, setPhase]             = useState<Phase | null>(null);
   const [error, setError]             = useState<{ code: ErrCode; detail?: string } | null>(null);
   const [tabData, setTabData]         = useState<TabData | null>(null);
-  const song = useOptionalSong();
-  const [sent, flashSent] = useFlash();
   const [waveform, setWaveform]       = useState<Float32Array | null>(null);
   const [notes, setNotes]             = useState<DetectedNote[]>([]);
   const [originalUrl, setOriginalUrl] = useState<string | null>(null);
@@ -719,14 +714,6 @@ export const AudioToTab: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
 
   // ── Result ────────────────────────────────────────────────────────────────
 
-  const useAsMelody = () => {
-    const cols = Math.max(1, tabData.totalColumns);
-    const grid = Array.from({ length: 6 }, () => Array.from({ length: cols }, () => ({ fret: '' })));
-    tabData.events.forEach(ev => { const row = 5 - ev.string; if (grid[row]?.[ev.column]) grid[row][ev.column] = { fret: String(ev.fret) }; });
-    song!.update({ melody: { title: tabData.title || 'Transcription', subtitle: '', grid, bars: [] }, melodyFrom: 'audiotab' });
-    flashSent();
-  };
-
   const secs = tabData.duration.toFixed(1);
 
   return wrap(<>
@@ -745,7 +732,7 @@ export const AudioToTab: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
       </span>
     </div>
 
-    {/* Listen, and send it on */}
+    {/* Listen */}
     <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
       {originalUrl && (
         <button onClick={toggleListen} aria-pressed={listening} className="gc-no-bar"
@@ -755,11 +742,6 @@ export const AudioToTab: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
             : <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden><path d="M7 4.5v15l13-7.5z" fill="currentColor" /></svg>}
           {listening ? (he ? 'עצירה' : 'Pause') : (he ? 'השמעת ההקלטה' : 'Play the recording')}
         </button>
-      )}
-      {song && (
-        <SoftButton onClick={useAsMelody}>
-          <RollLabel>{sent ? (he ? 'נשמר כמלודיה של השיר' : 'Now the song’s melody') : (he ? 'שימוש כמלודיה של השיר' : 'Use as the song’s melody')}</RollLabel>
-        </SoftButton>
       )}
     </div>
     <div style={{ display: 'flex', justifyContent: 'center', gap: 4, flexWrap: 'wrap' }}>

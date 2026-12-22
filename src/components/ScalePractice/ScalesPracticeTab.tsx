@@ -13,7 +13,6 @@ import { icon, SoftButton } from '../ChordBuilder/Stage';
 import { Segment } from '../Intervals/names';
 import { PracticeColumn, StartPanel, Ask, SpellBoxes, AnswerTile, Status, Card, WhiteButton, playGlyph } from '../Practice/kit';
 import { useLang } from '../../contexts/LanguageContext';
-import { useOptionalSong } from '../../song/SongContext';
 
 // ── Scales → Practice ────────────────────────────────────────────────────────
 // Unified Practice Mode for scales: Theory (a Scale Speller) + Ear Training
@@ -25,7 +24,7 @@ const BASIC: ScaleId[] = ['major', 'natural_minor'];
 const ADVANCED: ScaleId[] = ['major', 'natural_minor', 'major_pentatonic', 'minor_pentatonic'];
 
 type Mode = 'theory' | 'ear';
-type Diff = 'basic' | 'advanced' | 'song';
+type Diff = 'basic' | 'advanced';
 const rnd = (n: number) => Math.floor(Math.random() * n);
 
 interface Challenge { scale: ScaleId; root: string; notes: string[]; midis: number[] }
@@ -43,11 +42,7 @@ function makeChallenge(pool: ScaleId[], fixedRoot?: string): Challenge {
   return { scale: 'major', root: 'C', notes: spellScale('C', 'major')!, midis: scaleMidiRun('major', 48) };
 }
 
-const songPool = (mode: 'major' | 'minor'): ScaleId[] =>
-  mode === 'minor' ? ['natural_minor', 'minor_pentatonic'] : ['major', 'major_pentatonic'];
-function challengeFor(d: Diff, songRoot: string | undefined, songMode: 'major' | 'minor'): Challenge {
-  return d === 'song' && songRoot ? makeChallenge(songPool(songMode), songRoot) : makeChallenge(d === 'advanced' ? ADVANCED : BASIC);
-}
+const challengeFor = (d: Diff): Challenge => makeChallenge(d === 'advanced' ? ADVANCED : BASIC);
 
 const STORE = 'scaleup_scale_practice_v2';
 const loadBest = () => { try { return JSON.parse(localStorage.getItem(STORE) || '{}').best ?? 0; } catch { return 0; } };
@@ -58,11 +53,6 @@ export function ScalesPracticeTab({ desktop }: { desktop?: boolean } = {}) {
   const [mode, setMode] = useState<Mode>('theory');
   const [diff, setDiff] = useState<Diff>('basic');
   const scaleName = (s: ScaleId) => SCALE_DATA[s][lang].name;
-
-  // "My song": drill the scales of the song's key.
-  const songKey = useOptionalSong()?.key ?? null;
-  const songMode = songKey?.mode ?? 'major';
-  const songRoot = songKey ? NOTE_BANK.find(n => pcOf(n) === songKey.tonicPc && validRoots(songPool(songMode)[0]).includes(n)) : undefined;
 
   const [streak, setStreak] = useState(0);
   const answerArea = useRef<HTMLDivElement>(null);   // shakes on a wrong answer
@@ -80,9 +70,9 @@ export function ScalesPracticeTab({ desktop }: { desktop?: boolean } = {}) {
   useEffect(() => () => { if (errTimer.current) clearTimeout(errTimer.current); }, []);
 
   const startSpell = useCallback((d: Diff = diff) => {
-    setCh(challengeFor(d, songRoot, songMode));
+    setCh(challengeFor(d));
     setFilled(1); setPhase('spell'); setWrongs(0); setErrBtn(null); setHint(null);
-  }, [diff, songRoot, songMode]);
+  }, [diff]);
 
   const pick = useCallback((name: string) => {
     if (!ch || phase !== 'spell') return;
@@ -121,7 +111,7 @@ export function ScalesPracticeTab({ desktop }: { desktop?: boolean } = {}) {
   const playRun = (c: Challenge) => playScale(c.midis);
   const startEar = useCallback((d: Diff = diff) => {
     const p = d === 'advanced' ? ADVANCED : BASIC;
-    const correct = challengeFor(d, songRoot, songMode);
+    const correct = challengeFor(d);
     const seen = new Set([optKey(correct)]);
     const opts = [correct];
     for (let g = 0; opts.length < 4 && g < 300; g++) {
@@ -131,7 +121,7 @@ export function ScalesPracticeTab({ desktop }: { desktop?: boolean } = {}) {
     for (let i = opts.length - 1; i > 0; i--) { const j = rnd(i + 1); [opts[i], opts[j]] = [opts[j], opts[i]]; }
     setEarCh(correct); setEarOpts(opts); setWrongPicks(new Set()); setRevealed(false);
     setTimeout(() => playRun(correct), 160);
-  }, [diff, songRoot, songMode]);
+  }, [diff]);
   const guess = (opt: Challenge) => {
     if (!earCh || revealed) return;
     if (opt.root === earCh.root && opt.scale === earCh.scale) {
@@ -146,13 +136,13 @@ export function ScalesPracticeTab({ desktop }: { desktop?: boolean } = {}) {
 
   const he = lang === 'he';
   const t = {
-    en: { theory: 'Theory', ear: 'Ear training', basic: 'Basic', advanced: 'Advanced', song: 'My song',
+    en: { theory: 'Theory', ear: 'Ear training', basic: 'Basic', advanced: 'Advanced',
       startTitle: 'Spell scales', startHint: 'You get a scale name and write its notes from the formula, one by one.', start: 'Start',
       earTitle: 'Scales by ear', earHint: 'Hear a scale and pick it from four options.', earStart: 'Play a scale',
       spell: 'Spell the scale', done: 'Correct!', formula: 'Formula', nextNote: 'The next note',
       retry: 'That note isn’t in this scale. Try again.', reset: 'Streak reset. Check the formula.',
       next: 'Next scale', hear: 'Hear the scale', listen: 'Listen and choose', which: 'Which scale?', again: 'Play again', answer: 'The answer:' },
-    he: { theory: 'תאוריה', ear: 'שמיעה', basic: 'בסיסי', advanced: 'מתקדם', song: 'השיר שלי',
+    he: { theory: 'תאוריה', ear: 'שמיעה', basic: 'בסיסי', advanced: 'מתקדם',
       startTitle: 'אייתו סולמות', startHint: 'מקבלים שם של סולם וכותבים את התווים שלו לפי הנוסחה, תו אחרי תו.', start: 'התחלה',
       earTitle: 'סולמות בשמיעה', earHint: 'שומעים סולם ובוחרים אותו מתוך ארבע אפשרויות.', earStart: 'השמעת סולם',
       spell: 'אייתו את הסולם', done: 'נכון!', formula: 'נוסחה', nextNote: 'התו הבא',
@@ -160,7 +150,7 @@ export function ScalesPracticeTab({ desktop }: { desktop?: boolean } = {}) {
       next: 'הסולם הבא', hear: 'השמעת הסולם', listen: 'האזינו ובחרו', which: 'איזה סולם?', again: 'השמעה שוב', answer: 'התשובה:' },
   }[lang];
 
-  const diffs = (songRoot ? ['basic', 'advanced', 'song'] : ['basic', 'advanced']) as Diff[];
+  const diffs = ['basic', 'advanced'] as Diff[];
   const scaleGlyph = icon(<><path d="M4 19h4v-4h4v-4h4V7h4" /></>, 32);
   const earGlyph = icon(<><path d="M4 15v-3a8 8 0 0 1 16 0v3" /><rect x="3" y="14" width="5" height="7" rx="2" /><rect x="16" y="14" width="5" height="7" rx="2" /></>, 32);
   const label = (c: Challenge) => <><bdi dir="ltr">{c.root}</bdi> {scaleName(c.scale)}</>;
@@ -171,7 +161,7 @@ export function ScalesPracticeTab({ desktop }: { desktop?: boolean } = {}) {
         <Segment label={he ? 'סוג תרגול' : 'Drill'} value={mode} onChange={setMode}
           items={[{ id: 'theory' as Mode, label: t.theory }, { id: 'ear' as Mode, label: t.ear }]} />
         <Segment label={he ? 'רמה' : 'Level'} value={diff} onChange={onDiff}
-          items={diffs.map(d => ({ id: d, label: d === 'basic' ? t.basic : d === 'advanced' ? t.advanced : t.song }))} />
+          items={diffs.map(d => ({ id: d, label: d === 'basic' ? t.basic : t.advanced }))} />
       </div>
 
       <StreakBoard streak={streak} best={best} lang={lang} flush />

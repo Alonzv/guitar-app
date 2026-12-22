@@ -138,7 +138,7 @@ button { border: none; background: none; cursor: pointer; font-family: inherit; 
 /* ─────────────────────────────────────────────────────────────
    Motion — the Transit motion pass (motion.css holds the easing
    tokens and the press). The --gc-* durations below remain for
-   the existing one-shot effects (fly to dock, sounding glow…).
+   the existing one-shot effects (sounding glow…).
 ───────────────────────────────────────────────────────────── */
 :root {
   --gc-dur-fast: 200ms;
@@ -192,13 +192,6 @@ svg [role="button"] { transform-box: fill-box; transform-origin: center; }
 @keyframes gc-roll-in  { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes gc-roll-out { from { transform: none; } to { transform: translateY(-100%); } }
 
-/* A chord landing in the session bar after flying there. */
-.gc-land { animation: gc-land var(--gc-dur-base) var(--gc-ease-spring); }
-@keyframes gc-land {
-  0%   { transform: translateY(-6px); opacity: 0.2; }
-  100% { transform: none; opacity: 1; }
-}
-
 /* Overlays: the backdrop fades, the panel drops in, list rows follow in a
    short stagger (delay set inline, capped so the last row lands by 400ms). */
 .gc-fade-in { animation: gc-fade-in var(--gc-dur-fast) var(--gc-ease-out); }
@@ -250,7 +243,7 @@ svg [role="button"] { transform-box: fill-box; transform-origin: center; }
 
 @media (prefers-reduced-motion: reduce) {
   
-  .gc-enable-pulse, .gc-shake, .gc-roll-in, .gc-roll-out, .gc-land, .gc-die,
+  .gc-enable-pulse, .gc-shake, .gc-roll-in, .gc-roll-out, .gc-die,
   .gc-fade-in, .gc-drop-in, .gc-list-in, .gc-tile-now, .gc-stamp, .gc-record, .gc-pop, .gc-fall { animation: none !important; }
   .gc-slide, .gc-dot-pos { transition: none !important; }
   .gc-dot-face, .gc-dot-glow, .gc-dot-ring { animation: none !important; }
@@ -836,7 +829,7 @@ input, textarea { color: var(--gc-text); }
 
 /* ── Ambient light ──
    A soft indigo glow behind the whole window, so the glass (sidebar, floating
-   buttons, the song bar) has colour to bend and blur instead of flat black.
+   buttons) has colour to bend and blur instead of flat black.
    Strongest behind the sidebar's corner; faint under the tools' content. */
 .su-ambient {
   position: fixed; inset: 0; z-index: -1; pointer-events: none;

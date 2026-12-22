@@ -1,36 +1,22 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Chord } from '@tonaljs/tonal';
-import type { ChordInProgression, FretPosition, Tuning } from '../../types/music';
+import type { Tuning } from '../../types/music';
 import { ChordStructure } from '../ChordBuilder/ChordStructure';
-import { ChordStage, BigShape, PlayButton, SoftButton, Chips, ShapeStrip, GlassSelect, SongStrip, Fold, icon } from '../ChordBuilder/Stage';
+import { ChordStage, BigShape, PlayButton, Chips, ShapeStrip, GlassSelect, Fold, icon } from '../ChordBuilder/Stage';
 import { StopActions } from '../Transit/StopActions';
 import { useLang } from '../../contexts/LanguageContext';
 import { playChord, unlockAudio } from '../../utils/audioPlayback';
 import { findChordVoicings } from '../../utils/chordVoicings';
 import { T } from '../../theme';
 import { TUNINGS } from '../../utils/musicTheory';
-import { useFlash } from '../../motion/useFlash';
 import { previewNote, previewVoicing } from '../../utils/previewSound';
 import { pickOne } from '../../utils/random';
 
 interface Props {
-  onAddToProgression: (item: ChordInProgression) => void;
-  progression: ChordInProgression[];
-  onRemoveFromProgression: (id: string) => void;
-  onClearProgression: () => void;
-  onReorderProgression: (id: string, dir: -1 | 1) => void;
-  onTransposeProgression: (semitones: number) => void;
-  canUndo: boolean;
-  canRedo: boolean;
-  onUndo: () => void;
-  onRedo: () => void;
   tuning: Tuning;
   /** The tuning is the app's (shared with By Ear); this changes it. */
   onTuningChange?: (t: Tuning) => void;
-  capo: number;
   desktop?: boolean;
-  /** Opens another stop (the song strip opens Progression). */
-  onGo?: (stopId: string) => void;
 }
 
 const ROOTS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -87,8 +73,7 @@ function readPick(): { root: string | null; triad: string | null; ext: string } 
 }
 
 export function ChordPickerTab({
-  onAddToProgression, progression,
-  tuning: tuningProp, onTuningChange, desktop, onGo,
+  tuning: tuningProp, onTuningChange, desktop,
 }: Props) {
   // Opens on the last chord picked (C major the first time), so the tool shows
   // its voicings straight away instead of waiting for two choices.
@@ -98,7 +83,7 @@ export function ChordPickerTab({
   useEffect(() => {
     try { localStorage.setItem(PICK_KEY, JSON.stringify({ root: selectedRoot, triad: selectedTriad, ext: selectedExtension })); } catch { /* private mode */ }
   }, [selectedRoot, selectedTriad, selectedExtension]);
-  // The shape drawn large (and strummed / added): the last one viewed.
+  // The shape drawn large (and strummed): the last one viewed.
   const [shown, setShown] = useState(0);
   // The choices fold away once picked; first-timers see them open.
   const [open, setOpen] = useState(() => { try { return localStorage.getItem(PICK_KEY) == null; } catch { return true; } });
@@ -159,17 +144,6 @@ export function ChordPickerTab({
     hear(selectedRoot, selectedTriad, key);
   };
 
-  // Adds the shape drawn large to the song.
-  const [added, flashAdded] = useFlash();
-  const addVoicing = (voicing: FretPosition[]) => {
-    // It keeps the name that was picked: C7 stays C7 even in a shape without its 5th.
-    if (!chordName) return;
-    const name = chordName.replace(/^([A-G]#?)M$/, '$1');
-    const chord = { name, notes: Chord.get(name).notes, aliases: [] };
-    onAddToProgression({ id: `chord-${Date.now()}`, chord, fretPositions: [...voicing] });
-    flashAdded();
-  };
-
   const validExt = selectedTriad ? (VALID_EXTENSIONS[selectedTriad] ?? ['']) : [];
   const current = voicings[shown] ?? voicings[0];
   const play = () => { if (current) unlockAudio().then(() => playChord(current, tuningObj.openFreqs)); };
@@ -196,10 +170,6 @@ export function ChordPickerTab({
       {current && <BigShape voicing={current} name={chordName} tuning={tuning} />}
       <div style={{ display: 'flex', justifyContent: 'center', gap: 12, flexWrap: 'wrap' }}>
         <PlayButton onPlay={play} disabled={!current} label={he ? 'נגנו' : 'Play'} />
-        <SoftButton onClick={() => current && addVoicing(current)} disabled={!current}>
-          {added ? icon(<path d="m5 12 5 5 9-10" />, 17) : icon(<path d="M12 5v14M5 12h14" />, 17)}
-          {added ? (he ? 'נוסף לשיר' : 'Added') : (he ? 'הוספה לשיר' : 'Add to song')}
-        </SoftButton>
       </div>
       {chordName && voicings.length > 1 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
@@ -245,18 +215,13 @@ export function ChordPickerTab({
     </div>
   ) : null;
 
-  const song = onGo ? <SongStrip progression={progression} onOpen={() => onGo('progression')} /> : null;
-
   if (desktop) {
     return (
       <div className="su-in" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 400px)', gap: '24px 48px', alignItems: 'start' }}>
         {toolbar}
         <div style={{ gridColumn: '1 / -1' }}>{fold}</div>
         {stage}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 22, minWidth: 0 }}>
-          {formula}
-          {song}
-        </div>
+        <div style={{ minWidth: 0 }}>{formula}</div>
       </div>
     );
   }
@@ -267,7 +232,6 @@ export function ChordPickerTab({
       {fold}
       {stage}
       {formula}
-      {song}
     </div>
   );
 }

@@ -18,12 +18,9 @@ import { Pill, PosterTitle } from '../Transit/parts';
 import { spinner } from './ui';
 import { useLang } from '../../contexts/LanguageContext';
 import { ExampleChips } from '../ExampleChips';
-import { useOptionalSong } from '../../song/SongContext';
+import { useSetup } from '../../utils/setup';
 import { formatChordName } from '../../utils/chordIdentifier';
 import { findChordVoicings } from '../../utils/chordVoicings';
-import { useFlash } from '../../motion/useFlash';
-import { namesToProgression } from '../../utils/progressionBridge';
-import { TUNINGS } from '../../utils/musicTheory';
 import { Fold, Chips, icon } from '../ChordBuilder/Stage';
 import { StopActions } from '../Transit/StopActions';
 import { previewChordName } from '../../utils/previewSound';
@@ -56,7 +53,7 @@ interface Props {
   setStringGroup: (sg: StringGroup) => void;
   tuning: Tuning;
   desktop?: boolean;
-  /** Replaces the chords being reharmonised (the song's own list). */
+  /** Replaces the chords being reharmonised (the tool's own list). */
   onChordsChange: (chords: string[]) => void;
   /** Library handoff: a saved reharm to restore without an API call. */
   restored?: { result: ReharmData; genre?: string | null; tension?: number | null } | null;
@@ -252,9 +249,9 @@ const HOW = {
     summary: 'Same song, new chord colours',
     lead: 'Reharmonizing keeps your song and its melody, and swaps some chords for richer ones that still fit. Like repainting a room without moving the walls.',
     steps: [
-      'Your song\'s chords are already here. Add or change them with the chord picker.',
+      'Put in the chords of your progression, or start from one of the examples.',
       'Pick a style and how adventurous to get, then tap Re-Harmonize.',
-      'Compare Original and Reharm by ear. If you like it, tap Use in song.',
+      'Compare Original and Reharm by ear. If you like it, save it to your Library.',
     ],
   },
   he: {
@@ -262,9 +259,9 @@ const HOW = {
     summary: 'אותו שיר, צבעים חדשים לאקורדים',
     lead: 'רה-הרמוניזציה שומרת על השיר ועל המנגינה שלו, ומחליפה חלק מהאקורדים באקורדים עשירים יותר שעדיין מתאימים. כמו לצבוע חדר מחדש בלי להזיז קירות.',
     steps: [
-      'האקורדים של השיר שלכם כבר כאן. אפשר להוסיף או לשנות בבוחר האקורדים.',
+      'מכניסים את האקורדים של המהלך, או מתחילים מאחת הדוגמאות.',
       'בוחרים סגנון וכמה להעז, ולוחצים על רה-הרמוניזציה.',
-      'משווים באוזן בין המקור לגרסה החדשה. אם אהבתם, לוחצים "השתמשו בשיר".',
+      'משווים באוזן בין המקור לגרסה החדשה. אם אהבתם, שומרים לספרייה.',
     ],
   },
 } as const;
@@ -311,9 +308,7 @@ export function ReharmonizeTab({
   onRestoredConsumed,
 }: Props) {
   const { lang } = useLang();
-  const song = useOptionalSong();
-  const [used, flashUsed] = useFlash();
-  const [kept, flashKept] = useFlash();
+  const { bpm } = useSetup();
   const [genre, setGenre] = useState('jazz');
   const [tension, setTension] = useState(3);
   const liveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -428,7 +423,7 @@ export function ReharmonizeTab({
     abSide.current = side;
     if (abTimer.current) { setAb(a => (a ? { ...a, side } : a)); return; }
     if (!result) return;
-    const barMs = song ? (60 / song.song.bpm) * 4 * 1000 : 1600;
+    const barMs = (60 / bpm) * 4 * 1000;
     const step = (i: number) => {
       const list = abSide.current === 'before' ? chords : result.chords;
       const k = i % Math.max(1, list.length);
@@ -669,24 +664,6 @@ export function ReharmonizeTab({
         <span style={{ fontSize: 14, color: T.textMuted }}>{he ? 'לא מצאנו דרך נוחה לנגן את זה. נסו "אקורד מלא" או "כל המיתרים" באפשרויות הנגינה.' : 'No comfortable way to play this found. Try Full or All strings in Playing options.'}</span>
       )}
 
-      {/* Back to the song: replace its chords, or keep the reharm beside them. */}
-      {song && (
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-          <button onClick={() => { song.setChordNames(result.chords); flashUsed(); }} className="gc-no-bar"
-            style={{ height: 50, padding: '0 24px', borderRadius: 25, background: T.text, color: '#000', fontSize: 17, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 7 }}>
-            {used ? icon(<path d="m5 12 5 5 9-10" />, 17) : null}
-            {used ? (he ? 'בשיר שלכם' : 'In your song') : (he ? 'השתמשו בשיר' : 'Use in song')}
-          </button>
-          <button onClick={() => {
-            const t = TUNINGS.find(x => x.name === song.song.tuningName) ?? TUNINGS[0];
-            song.saveVariant(`Reharm · ${GENRES.find(g => g.id === genre)?.label ?? genre}`, namesToProgression(result.chords, t.notes));
-            flashKept();
-          }} className="gc-no-bar"
-            style={{ height: 50, padding: '0 22px', borderRadius: 25, background: 'rgba(255,255,255,0.08)', color: T.text, fontSize: 17, fontWeight: 600 }}>
-            {kept ? (he ? 'נשמר כגרסה' : 'Kept as variant') : (he ? 'שמירה כגרסה' : 'Keep as variant')}
-          </button>
-        </div>
-      )}
       <div style={{ display: 'flex', gap: 4, justifyContent: 'center', flexWrap: 'wrap', marginTop: -6 }}>
         <SaveToLibraryButton size="sm" label={he ? 'שמירה לספרייה' : 'Save to Library'}
           style={{ height: 40, padding: '0 14px', borderRadius: 20, fontSize: 15, fontWeight: 500, color: T.tintLabel, background: 'transparent', border: 'none' }}

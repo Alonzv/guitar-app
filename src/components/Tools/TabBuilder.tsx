@@ -19,11 +19,7 @@ import {
   STR_ROWS, BASE_CW, BASE_CH, BASE_FS,
   type Tech, type TabCell,
 } from '../Tabs/tabEditing';
-import { useOptionalSong } from '../../song/SongContext';
-import { TUNINGS } from '../../utils/musicTheory';
-import { useFlash } from '../../motion/useFlash';
-import { RollLabel } from '../RollLabel';
-import { keyName } from '../../utils/harmonicAnalysis';
+import { useSetup } from '../../utils/setup';
 import { Pill, Cta } from '../Transit/parts';
 import { StopActions } from '../Transit/StopActions';
 import { Sheet } from '../Workspace/Sheet';
@@ -111,8 +107,7 @@ function tabHasContent(tab: TabState) {
 }
 
 export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
-  const song = useOptionalSong();
-  const [sent, flashSent] = useFlash();
+  const { bpm, meter, capo, tuning } = useSetup();
   const [tab, setTab] = useState<TabState>(() => {
     // A pending "Open in Builder" handoff wins over the autosaved draft.
     const pending = consumePendingTab();
@@ -201,8 +196,8 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
   const numCols = grid[0]?.length ?? 0;
 
   // ── Play the tab ────────────────────────────────────────────────────────
-  // Column by column — one eighth note each at the song's tempo, in the song's
-  // tuning — with the column that is sounding lit as a playhead.
+  // Column by column — one eighth note each at the metronome's tempo, in
+  // the guitar's tuning — with the column that is sounding lit as a playhead.
   const [playCol, setPlayCol] = useState<number | null>(null);
   const playTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => () => playTimers.current.forEach(clearTimeout), []);
@@ -213,15 +208,14 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
     let last = -1;
     for (let c = 0; c < numCols; c++) if (g.some(row => row[c]?.fret !== '')) last = c;
     if (last < 0) return;
-    const stepMs = (60 / (song?.song.bpm ?? 90)) * 1000 / 2;
-    const freqs = (TUNINGS.find(t => t.name === song?.song.tuningName) ?? TUNINGS[0]).openFreqs;
+    const stepMs = (60 / bpm) * 1000 / 2;
     unlockAudio().then(() => {
       for (let c = 0; c <= last; c++) {
         playTimers.current.push(setTimeout(() => {
           setPlayCol(c);
           const positions = g.map((row, r) => ({ string: 5 - r, fret: parseInt(row[c]?.fret ?? '', 10) }))
             .filter(p => !isNaN(p.fret));
-          if (positions.length) playChord(positions, freqs, song?.song.capo ?? 0);
+          if (positions.length) playChord(positions, tuning.openFreqs, capo);
         }, c * stepMs));
       }
       playTimers.current.push(setTimeout(() => setPlayCol(null), (last + 1) * stepMs + 300));
@@ -533,12 +527,7 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
   );
 
   const savePayload = () => tabHasContent(tab) ? ({ kind: 'tab' as const, name: tab.title?.trim() || 'Untitled Tab', content: { title: tab.title, subtitle: tab.subtitle, grid: tab.grid, bars: tab.bars } }) : null;
-  const tuningName = (TUNINGS.find(x => x.name === song?.song.tuningName) ?? TUNINGS[0]).label;
-
-  const meta = [
-    `${song?.song.bpm ?? 90} BPM`, song?.song.meter ?? '4/4',
-    song?.key ? keyName(song.key, lang) : null, tuningName,
-  ].filter(Boolean).join(' · ');
+  const meta = [`${bpm} BPM`, meter, tuning.label].filter(Boolean).join(' · ');
   const quiet: React.CSSProperties = { height: 40, padding: '0 14px', borderRadius: 20, fontSize: 15, fontWeight: 500, color: T.tintLabel };
   const header = (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18, paddingBottom: 4 }}>
@@ -580,31 +569,6 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
         <button onClick={() => { if (!window.confirm(he ? 'למחוק את כל התווים?' : 'Clear all notes? This cannot be undone.')) return; clearGrid(); }} disabled={!tabHasContent(tab)} className="gc-no-bar" style={{ ...quiet, opacity: tabHasContent(tab) ? 1 : 0.35 }}>{he ? 'ניקוי' : 'Clear'}</button>
       </div>
 
-      {/* The song's melody: send this tab to it (Harmonize and the rest pick it
-          up), or pull in a melody another tool wrote. */}
-      {song && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', borderRadius: 22, background: T.bgCard, padding: '10px 12px 10px 18px' }}>
-          <span style={{ fontSize: 15, fontWeight: 600, marginInlineEnd: 'auto' }}>{he ? 'המנגינה של השיר' : 'Song melody'}</span>
-          <Pill size="sm" onClick={() => {
-            song.update({ melody: { title: tab.title, subtitle: tab.subtitle, grid: tab.grid, bars: tab.bars }, melodyFrom: 'tabbuilder' });
-            flashSent();
-          }} disabled={!tabHasContent(tab)}>
-            <RollLabel>{sent ? (he ? '✓ נשלח לשיר' : '✓ Sent to song') : (he ? 'השתמשו בטאב הזה' : 'Use this tab')}</RollLabel>
-          </Pill>
-          {song.song.melody && song.song.melodyFrom !== 'tabbuilder' && (
-            <Pill size="sm" onClick={() => {
-              const m = song.song.melody!;
-              const cols = Math.max(colsPerLine * 3, Math.ceil((m.grid[0]?.length ?? 0) / colsPerLine) * colsPerLine);
-              withHistory(p => {
-                const grid = emptyGrid(cols);
-                m.grid.forEach((row, r) => row.forEach((cell, c) => { if (grid[r]?.[c]) grid[r][c] = { fret: cell.fret ?? '', tech: cell.tech as Tech | undefined }; }));
-                return { ...p, grid, bars: m.bars ?? [] };
-              });
-              setSel(null);
-            }}>{he ? 'טעינת מלודיית השיר' : "Load the song's melody"}</Pill>
-          )}
-        </div>
-      )}
     </div>
   );
 

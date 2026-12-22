@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Note } from '@tonaljs/tonal';
 import { T } from '../../theme';
 import { useLang } from '../../contexts/LanguageContext';
-import { useSong } from '../../song/SongContext';
+import { useSetup } from '../../utils/setup';
+import { voiceLeadingChords, useChordList } from '../../utils/chordLists';
 import type { FretPosition } from '../../types/music';
 import { toDisplayChord } from '../../utils/chordName';
 import { fretToNote } from '../../utils/musicTheory';
@@ -16,7 +17,7 @@ import { Chips, PlayButton, TextBtn, icon } from '../ChordBuilder/Stage';
 import { chordFormula, dotTexts } from '../ChordBuilder/chordFormula';
 
 // ── Voice leading ────────────────────────────────────────────────────────────
-// The song's chords side by side, each with its 1, 3 and 5 (and 7, when a
+// The player's chords side by side, each with its 1, 3 and 5 (and 7, when a
 // chord has one) as notes and on the player's own shape. Turn a number off and
 // it leaves every chord, so what remains can be read straight across. Play
 // sounds only what is showing; tapping a note lights it wherever it returns.
@@ -47,9 +48,9 @@ const colorOf = (num: number) => (num === 1 ? T.primary : num === 3 || num === 5
 export function VoiceLeading() {
   const { lang } = useLang();
   const he = lang === 'he';
-  const song = useSong();
-  const { progression, tuning } = song;
-  const { bpm, capo } = song.song;
+  const progression = useChordList(voiceLeadingChords);
+  const { bpm, capo, tuning } = useSetup();
+  const setNames = (names: string[]) => voiceLeadingChords.setNames(names, tuning.notes);
 
   const [off, setOff] = useState<number[]>([]);
   const [lit, setLit] = useState<number | null>(null);   // a tapped note, by pitch class
@@ -123,13 +124,13 @@ export function VoiceLeading() {
 
   // ── Changing the chords ──────────────────────────────────────────────────
   const names = chords.map(c => c.name);
-  const add = () => { stop(); song.setChordNames([...names, nameFor(root, kind)]); };
-  const remove = (id: string) => { stop(); setLit(null); song.setProgression(progression.filter(c => c.id !== id)); };
+  const add = () => { stop(); setNames([...names, nameFor(root, kind)]); };
+  const remove = (id: string) => { stop(); setLit(null); voiceLeadingChords.set(progression.filter(c => c.id !== id)); };
   const { card, dragging } = useDragOrder(row, chords.length, (from, to) => {
     stop();
     const next = [...progression];
     next.splice(to, 0, ...next.splice(from, 1));
-    song.setProgression(next);
+    voiceLeadingChords.set(next);
   });
 
   const picker = (
@@ -150,7 +151,7 @@ export function VoiceLeading() {
       <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 22, width: '100%', maxWidth: 640, margin: '0 auto' }}>
         <span className="su-sub">{he ? 'הוסיפו את האקורדים שלכם, או התחילו ממהלך מוכר.' : 'Add your chords, or start from a familiar progression.'}</span>
         {picker}
-        <ExampleChips onPick={song.setChordNames} title={he ? 'מהלכים מוכרים' : 'Familiar progressions'} />
+        <ExampleChips onPick={setNames} title={he ? 'מהלכים מוכרים' : 'Familiar progressions'} />
       </div>
     );
   }
