@@ -27,7 +27,7 @@ export interface PlayabilityRules {
 
 // ── The one playability standard ─────────────────────────────────────────────
 // Every tool that offers a shape to play judges it here. It used to be copied
-// into voicingPaths.ts and TargetNoteTab.tsx with quietly different rules, so
+// into other tools with quietly different rules, so
 // the same grip could be offered by one tool and withheld by another. The
 // options exist so a call site states its exemption out loud instead of
 // forking the function.

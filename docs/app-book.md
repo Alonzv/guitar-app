@@ -151,7 +151,7 @@ src/
 | `--gc-border` | `#D0D0D0` | `#383530` | גבולות |
 | `--gc-primary` | `#1A1818` | `#6B655C` | כפתורים ומצב פעיל |
 | `--gc-brand-accent` | `#110CF0` | `#4F7BFF` | ה-"Up" בלוגו בלבד |
-| `--gc-success` | `#2B54D4` | `#5E86FF` | נכון, playhead, טבעות "תו מטרה" |
+| `--gc-success` | `#2B54D4` | `#5E86FF` | נכון, playhead |
 | `--gc-bar-color` | `#000` | `rgba(255,255,255,.2)` | הפס בצד שמאל של כרטיסים וכפתורים |
 
 ### שפה ויזואלית
@@ -396,7 +396,6 @@ TabData (grid: column × string × fret)
 
 - **By Name** (`ChordPicker/ChordPickerTab.tsx`) — שורש + טריאדה + אקסטנשן → 6 אצבועים נגינים (`findChordVoicings`). נפתח על האקורד האחרון (C בפעם הראשונה), כל בחירה מושמעת, "Surprise me" מגריל אקורד.
 - **By Ear** (`ChordBuilder/ChordBuilderTab.tsx`) — מניחים תווים על הצוואר (כל תו מושמע) ומקבלים זיהוי בזמן אמת (`chordIdentifier.ts`, 3 שלבים), היפוכים ו-variations. בחירת variation מחליקה את הנקודות למקומן.
-- **Target** (`Chords/TargetNoteTab.tsx`) — כל האצבועים שמכילים תו מסוים על מיתר מסוים. נפתח על G במיתר e; תוצאה → "+ Add to song".
 - **Extensions** (`Chords/DiatonicExtensions.tsx`) — 7 הדרגות של הסולם עם 7/9/11/13. לחיצה על אקורד מנגנת אותו "נבנה" מהשורש למעלה ונועצת את הצורות שלו; לחיצה על צורה מוסיפה אותה לשיר.
 - **ProgressionPanel** — אקורדי הקטע: סידור, transpose (מחשב אצבועים חדשים לשמות החדשים), undo/redo, שיתוף, PDF, שמירה לספרייה. האריח שנשמע "מתרומם".
 

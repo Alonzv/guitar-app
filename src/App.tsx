@@ -11,7 +11,6 @@ import { CHROMATIC } from './utils/musicTheory';
 // is an isolated leaf that never blocks a whole tab.)
 import { ChordPickerTab }    from './components/ChordPicker/ChordPickerTab';
 import { ChordBuilderTab }   from './components/ChordBuilder/ChordBuilderTab';
-import { TargetNoteTab }     from './components/Chords/TargetNoteTab';
 import { ChordsPracticeTab } from './components/ChordPractice/ChordsPracticeTab';
 import { SongMap } from './components/Song/SongMap';
 import { useSongSync } from './song/useSongSync';
@@ -265,7 +264,6 @@ export default function App() {
         ? <ChordBuilderTab desktop={d} {...progressionProps} onCapoChange={setCapo} onGo={sid => go(sid)} />
         : <ChordPickerTab desktop={d} {...progressionProps} onGo={sid => go(sid)} />;
       case 'triads':        return <TriadsGenerator desktop={d} globalProgression={progression} />;
-      case 'target-note':   return <TargetNoteTab desktop={d} tuning={tuning} capo={capo} onAddToProgression={handleAddToProgression} />;
       case 'voice-leading': return <VoiceLeading />;
       case 'harmonize':
       case 'reharmonize':   return <VoicingsTab desktop={d} globalProgression={progression} onChordsChange={handleChordNamesChange} tuning={tuning}
