@@ -5,7 +5,7 @@ import './motion.css'
 import App from './App.tsx'
 import { AuthProvider } from './contexts/AuthContext'
 import { LanguageProvider } from './contexts/LanguageContext'
-import { unlockAudio } from './utils/audioPlayback'
+import { keepAudioAwake } from './utils/audioPlayback'
 import { loadSamples } from './utils/samples'
 import { installMotion } from './motion'
 import { installDesktopAuth } from './services/desktopAuth'
@@ -13,11 +13,9 @@ import { installDesktopAuth } from './services/desktopAuth'
 // Press, selection and enable feedback for every button in the app.
 installMotion()
 
-// Register a one-time native (non-React) listener so AudioContext is
-// unlocked on the very first touch — before React processes any event.
-const _earlyUnlock = () => unlockAudio();
-document.addEventListener('touchstart', _earlyUnlock, { once: true, capture: true });
-document.addEventListener('click',      _earlyUnlock, { once: true, capture: true });
+// Sound comes on with the first tap, before React sees it, and comes back by
+// itself after a call, a lock or another app cut it off.
+keepAudioAwake();
 
 // Seamless PWA updates. The service worker (registerType: autoUpdate +
 // skipWaiting + clientsClaim) installs and activates a freshly deployed build

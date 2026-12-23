@@ -9,7 +9,6 @@ const AudioCtxClass: typeof AudioContext = window.AudioContext || (window as any
 // ── Audio graph ───────────────────────────────────────────────────────────
 let _ctx: AudioContext | null = null;
 let _masterGain: GainNode | null = null;
-let _unlocking: Promise<void> | null = null;
 let _silentPlayed = false;
 
 // ── Now Playing suppression ───────────────────────────────────────────────
@@ -106,7 +105,10 @@ export function clearMicSession(): void {
 
 function initAudioGraph(): void {
   if (_ctx && _ctx.state !== 'closed') return;
-  _ctx = new AudioCtxClass();
+  const ctx = _ctx = new AudioCtxClass();
+  ctx.addEventListener('statechange', () => { if (ctx === _ctx) settle(); });
+  _askedAt = 0;
+  _clock = null;
   _masterGain = _ctx.createGain();
   _masterGain.connect(_ctx.destination);
   suppressNowPlaying(); // prevent initial context creation from registering Now Playing
@@ -124,11 +126,45 @@ export function getOutputNode(): AudioNode {
 }
 
 // ── Unlock ────────────────────────────────────────────────────────────────
+/** Whoever is waiting for the sound to come on. */
+let _waiting: (() => void)[] = [];
+/** When it was first asked to come on, while it has not. */
+let _askedAt = 0;
+/** The context's clock at the last look, to notice one that has stopped. */
+let _clock: { audio: number; real: number } | null = null;
+
+function settle(): void {
+  if (_ctx?.state !== 'running') return;
+  _askedAt = 0;
+  const waiting = _waiting;
+  _waiting = [];
+  waiting.forEach(done => done());
+}
+
+/** Past saving: it was asked to come on and did not, or it says it is running
+ *  while its clock stands still. */
+function isDead(ctx: AudioContext): boolean {
+  const real = performance.now();
+  if (ctx.state !== 'running') { _clock = null; return _askedAt > 0 && real - _askedAt > 700; }
+  if (_clock && real - _clock.real < 500) return false;
+  if (_clock && ctx.currentTime === _clock.audio) return true;
+  _clock = { audio: ctx.currentTime, real };
+  return false;
+}
+
+/** Only a tap may start a new context, so only a tap replaces a dead one. */
+const inGesture = () => navigator.userActivation?.isActive ?? true;
+
 // Must be called synchronously from a user-gesture handler on every play action.
 // Returns a Promise that resolves once the context is actually running.
 export function unlockAudio(): Promise<void> {
   setPlaybackSession();   // iOS 16.4+ — play through the silent switch
   playSilentElement();    // older iOS — must be synchronous in gesture handler
+  if (_ctx && _ctx.state !== 'closed' && isDead(_ctx) && inGesture()) {
+    const dead = _ctx;
+    _ctx = null;
+    dead.close().catch(() => {});
+  }
   initAudioGraph();
 
   const ctx = _ctx!;
@@ -151,16 +187,21 @@ export function unlockAudio(): Promise<void> {
 
   if (ctx.state === 'running') return Promise.resolve();
 
-  // Coalesce concurrent unlock calls into one promise.
-  if (_unlocking) return _unlocking;
+  // Asked again on every call: a phone call, a lock or another app can cut the
+  // sound off, and a resume() asked for meanwhile may never be answered.
+  _askedAt ||= performance.now();
+  ctx.resume().then(settle, () => {});
+  return new Promise(done => { _waiting.push(done); });
+}
 
-  _unlocking = ctx.resume().then(() => {
-    _unlocking = null;
-  }).catch(() => {
-    _unlocking = null;
+/** Sound that was cut off comes back with the next tap anywhere, or when the app
+ *  is opened again, so nobody has to find the button that would do it. */
+export function keepAudioAwake(): void {
+  const onTap = () => { if (!_ctx || _ctx.state !== 'running' || isDead(_ctx)) void unlockAudio(); };
+  for (const type of ['touchend', 'click', 'keydown']) document.addEventListener(type, onTap, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && _ctx && _ctx.state !== 'running' && _ctx.state !== 'closed') _ctx.resume().then(settle, () => {});
   });
-
-  return _unlocking;
 }
 
 // ── What is sounding ──────────────────────────────────────────────────────
