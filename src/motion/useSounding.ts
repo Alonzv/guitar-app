@@ -24,6 +24,7 @@ export function useSounding(): Sounding {
       timers.add(id);
     };
     const off = onNotes(events => {
+      if (!events.length) { timers.forEach(clearTimeout); timers.clear(); setActive([]); return; }   // silence()
       for (const e of events) {
         later(() => {
           setActive(a => [...a, e]);

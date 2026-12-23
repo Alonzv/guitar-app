@@ -1,6 +1,6 @@
 import type { FretPosition } from '../../types/music';
 import { INTERVALS, intervalPlaces, type Place } from '../../utils/intervals';
-import { ROUND, shuffled, type Stage } from '../Practice/stages';
+import { ROUND, ltr, shuffled, type Stage } from '../Practice/stages';
 
 // ── Intervals by ear: the path ───────────────────────────────────────────────
 // A home note, and one note over it. The first stage has only the 3 and the 5;
@@ -9,8 +9,6 @@ import { ROUND, shuffled, type Stage } from '../Practice/stages';
 /** The distances in the order they are learned, in semitones. */
 const LEARNED = [4, 7, 5, 3, 9, 10];
 const adds = (semis: number) => INTERVALS[semis];
-/** Keeps a flat on the left of its number inside a Hebrew line. */
-export const ltr = (s: string) => `\u2066${s}\u2069`;
 
 export type StageId = 'first' | 'fourth' | 'minor' | 'sixth' | 'seventh';
 const more = (id: StageId, semis: number): Stage<StageId> => ({

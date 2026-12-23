@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   NOTE_BANK, pcOf, spellScale, validRoots, scaleMidiRun,
 } from '../ScaleTrainer/engine';
@@ -11,12 +11,11 @@ import { PlayToAnswer } from '../Practice/PlayToAnswer';
 import { useMicNotes } from '../../practice/useMicNotes';
 import { icon, SoftButton } from '../ChordBuilder/Stage';
 import { Segment } from '../ChordBuilder/Stage';
-import { PracticeColumn, StartPanel, Ask, SpellBoxes, AnswerTile, Status, Card, WhiteButton, playGlyph } from '../Practice/kit';
+import { PracticeColumn, StartPanel, Ask, SpellBoxes, AnswerTile, Status, Card, WhiteButton } from '../Practice/kit';
 import { useLang } from '../../contexts/LanguageContext';
 
 // ── Training: scales ─────────────────────────────────────────────────────────
-// Two drills, picked by Training.tsx: spelling a scale (the Scales tab) and
-// naming one by ear (the Ear tab). Basic/Advanced difficulty + the shared second-chance
+// Spelling a scale from its formula. Basic/Advanced difficulty + the shared second-chance
 // streak (first wrong forgiven with a palette-Error flash, a second resets).
 // Palette colours only — no generic green/red.
 
@@ -47,7 +46,7 @@ const STORE = 'scaleup_scale_practice_v2';
 const loadBest = () => { try { return JSON.parse(localStorage.getItem(STORE) || '{}').best ?? 0; } catch { return 0; } };
 const saveBest = (best: number) => { try { localStorage.setItem(STORE, JSON.stringify({ best })); } catch { /* private mode */ } };
 
-export function ScalesPracticeTab({ desktop, mode, lead }: { desktop?: boolean; mode: 'theory' | 'ear'; lead?: ReactNode }) {
+export function ScalesPracticeTab({ desktop }: { desktop?: boolean }) {
   const { lang, rtl } = useLang();
   const [diff, setDiff] = useState<Diff>('basic');
   const scaleName = (s: ScaleId) => SCALE_DATA[s][lang].name;
@@ -99,64 +98,28 @@ export function ScalesPracticeTab({ desktop, mode, lead }: { desktop?: boolean; 
     pick(pcOf(expected) === pc ? expected : (NOTE_BANK.find(n => pcOf(n) === pc) ?? expected));
   });
 
-  // ── Ear training: play a scale, pick the whole scale from 4 options ─────────
-  const [earCh, setEarCh] = useState<Challenge | null>(null);
-  const [earOpts, setEarOpts] = useState<Challenge[]>([]);
-  const [wrongPicks, setWrongPicks] = useState<Set<string>>(new Set());
-  const [revealed, setRevealed] = useState(false);
-
-  const optKey = (c: Challenge) => `${c.root}|${c.scale}`;
-  const playRun = (c: Challenge) => playScale(c.midis);
-  const startEar = useCallback((d: Diff = diff) => {
-    const p = d === 'advanced' ? ADVANCED : BASIC;
-    const correct = challengeFor(d);
-    const seen = new Set([optKey(correct)]);
-    const opts = [correct];
-    for (let g = 0; opts.length < 4 && g < 300; g++) {
-      const dis = makeChallenge(p);
-      if (!seen.has(optKey(dis))) { seen.add(optKey(dis)); opts.push(dis); }
-    }
-    for (let i = opts.length - 1; i > 0; i--) { const j = rnd(i + 1); [opts[i], opts[j]] = [opts[j], opts[i]]; }
-    setEarCh(correct); setEarOpts(opts); setWrongPicks(new Set()); setRevealed(false);
-    setTimeout(() => playRun(correct), 160);
-  }, [diff]);
-  const guess = (opt: Challenge) => {
-    if (!earCh || revealed) return;
-    if (opt.root === earCh.root && opt.scale === earCh.scale) {
-      setRevealed(true); answeredRight(); if (wrongPicks.size === 0) bumpStreak();
-    } else {
-      answeredWrong(answerArea.current); const nw = new Set(wrongPicks); nw.add(optKey(opt)); setWrongPicks(nw);
-      if (nw.size >= 2) { setStreak(0); setRevealed(true); }
-    }
-  };
-
-  const onDiff = (d: Diff) => { setDiff(d); if (ch) startSpell(d); if (earCh) startEar(d); };
+  const onDiff = (d: Diff) => { setDiff(d); if (ch) startSpell(d); };
 
   const he = lang === 'he';
   const t = {
     en: { basic: 'Basic', advanced: 'Advanced',
       startTitle: 'Spell scales', startHint: 'You get a scale name and write its notes from the formula, one by one.', start: 'Start',
-      earTitle: 'Scales by ear', earHint: 'Hear a scale and pick it from four options.', earStart: 'Play a scale',
       spell: 'Spell the scale', done: 'Correct!', formula: 'Formula', nextNote: 'The next note',
       retry: 'That note isn’t in this scale. Try again.', reset: 'Streak reset. Check the formula.',
-      next: 'Next scale', hear: 'Hear the scale', listen: 'Listen and choose', which: 'Which scale?', again: 'Play again', answer: 'The answer:' },
+      next: 'Next scale', hear: 'Hear the scale' },
     he: { basic: 'בסיסי', advanced: 'מתקדם',
       startTitle: 'אייתו סולמות', startHint: 'מקבלים שם של סולם וכותבים את התווים שלו לפי הנוסחה, תו אחרי תו.', start: 'התחלה',
-      earTitle: 'סולמות בשמיעה', earHint: 'שומעים סולם ובוחרים אותו מתוך ארבע אפשרויות.', earStart: 'השמעת סולם',
       spell: 'אייתו את הסולם', done: 'נכון!', formula: 'נוסחה', nextNote: 'התו הבא',
       retry: 'התו הזה לא בסולם. נסו שוב.', reset: 'הרצף התאפס. בדקו את הנוסחה.',
-      next: 'הסולם הבא', hear: 'השמעת הסולם', listen: 'האזינו ובחרו', which: 'איזה סולם?', again: 'השמעה שוב', answer: 'התשובה:' },
+      next: 'הסולם הבא', hear: 'השמעת הסולם' },
   }[lang];
 
   const diffs = ['basic', 'advanced'] as Diff[];
   const scaleGlyph = icon(<><path d="M4 19h4v-4h4v-4h4V7h4" /></>, 32);
-  const earGlyph = icon(<><path d="M4 15v-3a8 8 0 0 1 16 0v3" /><rect x="3" y="14" width="5" height="7" rx="2" /><rect x="16" y="14" width="5" height="7" rx="2" /></>, 32);
-  const label = (c: Challenge) => <><bdi dir="ltr">{c.root}</bdi> {scaleName(c.scale)}</>;
 
   return (
-    <PracticeColumn desktop={desktop} rtl={rtl} side={!!desktop && mode === 'theory' && !!ch} top={<>
+    <PracticeColumn desktop={desktop} rtl={rtl} side={!!desktop && !!ch} top={<>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-        {lead}
         <Segment label={he ? 'רמה' : 'Level'} value={diff} onChange={onDiff}
           items={diffs.map(d => ({ id: d, label: d === 'basic' ? t.basic : t.advanced }))} />
       </div>
@@ -164,33 +127,7 @@ export function ScalesPracticeTab({ desktop, mode, lead }: { desktop?: boolean; 
       <StreakBoard streak={streak} best={best} lang={lang} flush />
     </>}>
 
-      {mode === 'ear' ? (
-        !earCh ? (
-          <StartPanel glyph={earGlyph} title={t.earTitle} hint={t.earHint} label={t.earStart} onStart={() => startEar()} />
-        ) : (
-          <>
-            <Ask desktop={desktop} kicker={t.listen} title={t.which} />
-            <div style={{ display: 'flex', justifyContent: 'center' }}>
-              <WhiteButton onClick={() => playRun(earCh)} icon={playGlyph}>{t.again}</WhiteButton>
-            </div>
-            <div ref={answerArea} style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-              {earOpts.map(opt => {
-                const isAnswer = revealed && opt.root === earCh.root && opt.scale === earCh.scale;
-                return (
-                  <AnswerTile key={optKey(opt)} onClick={() => guess(opt)} disabled={revealed} height={64} size={18}
-                    state={isAnswer ? 'right' : wrongPicks.has(optKey(opt)) ? 'wrong' : 'idle'}>
-                    {label(opt)}
-                  </AnswerTile>
-                );
-              })}
-            </div>
-            <Status good={revealed && wrongPicks.size < 2}>
-              {revealed && (wrongPicks.size < 2 ? t.done : <>{t.answer} {label(earCh)}</>)}
-            </Status>
-            {revealed && <WhiteButton wide onClick={() => startEar()}>{t.next}</WhiteButton>}
-          </>
-        )
-      ) : !ch ? (
+      {!ch ? (
         <StartPanel glyph={scaleGlyph} title={t.startTitle} hint={t.startHint} label={t.start} onStart={() => startSpell()} />
       ) : (
         <>

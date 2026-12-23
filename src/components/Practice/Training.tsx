@@ -4,6 +4,7 @@ import { ChordsPracticeTab } from '../ChordPractice/ChordsPracticeTab';
 import { ScalesPracticeTab } from '../ScalePractice/ScalesPracticeTab';
 import { ChordPath } from '../EarTraining/ChordPath';
 import { IntervalPath } from '../EarTraining/IntervalPath';
+import { ScalePath } from '../EarTraining/ScalePath';
 
 // ── Training ─────────────────────────────────────────────────────────────────
 // One tool, three kinds of training: write the notes of a chord, write the
@@ -17,7 +18,7 @@ export function Training({ view, heard, onHeard, desktop }: {
 }) {
   const he = useLang().lang === 'he';
   if (view === 'chords') return <ChordsPracticeTab desktop={desktop} />;
-  if (view === 'scales') return <ScalesPracticeTab key="write" mode="theory" desktop={desktop} />;
+  if (view === 'scales') return <ScalesPracticeTab desktop={desktop} />;
   const lead = (
     <Segment label={he ? 'מה שומעים' : 'What you hear'} value={heard} onChange={onHeard} items={[
       { id: 'chords' as Heard, label: he ? 'אקורדים' : 'Chords' },
@@ -26,6 +27,6 @@ export function Training({ view, heard, onHeard, desktop }: {
     ]} />
   );
   if (heard === 'chords') return <ChordPath lead={lead} desktop={desktop} />;
-  if (heard === 'scales') return <ScalesPracticeTab key="hear" mode="ear" lead={lead} desktop={desktop} />;
+  if (heard === 'scales') return <ScalePath lead={lead} desktop={desktop} />;
   return <IntervalPath lead={lead} desktop={desktop} />;
 }

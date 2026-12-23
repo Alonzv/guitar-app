@@ -240,8 +240,8 @@ const freqToMidi = (f: number) => Math.round(69 + 12 * Math.log2(f / 440));
  *  gets a voice that has them. */
 const BASS_BELOW = 60;   // Hz: only a bass has an open string this low
 
-function synthesizeBassNote(ctx: AudioContext, midi: number, t: number, dur: number, out: AudioNode, { from, soft, ring }: { from?: number; soft?: boolean; ring?: boolean } = {}): void {
-  if (pluckSample(ctx, 'bass', midi, t, out, { dur: ring ? undefined : dur, from, level: soft ? 0.65 : 1, ring })) return;
+function synthesizeBassNote(ctx: AudioContext, midi: number, t: number, dur: number, out: AudioNode, { from, soft, ring, held }: { from?: number; soft?: boolean; ring?: boolean; /** Can be stopped by silence(). */ held?: boolean } = {}): void {
+  if (pluckSample(ctx, 'bass', midi, t, out, { dur: ring ? undefined : dur, from, level: soft ? 0.65 : 1, ring: ring || held })) return;
   const hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
   const osc = ctx.createOscillator(), gain = ctx.createGain(), filter = ctx.createBiquadFilter();
   const peak = soft ? 0.24 : 0.34;
@@ -262,8 +262,8 @@ function synthesizeBassNote(ctx: AudioContext, midi: number, t: number, dur: num
 }
 
 // The voices below are what is heard until the recordings are in.
-function synthesizeNote(ctx: AudioContext, freq: number, startTime: number): void {
-  if (pluckSample(ctx, 'guitar', freqToMidi(freq), startTime, getOutputNode(), { ring: true })) return;
+function synthesizeNote(ctx: AudioContext, freq: number, startTime: number, dur?: number): void {
+  if (pluckSample(ctx, 'guitar', freqToMidi(freq), startTime, getOutputNode(), { ring: true, dur })) return;
   const osc    = ctx.createOscillator();
   const gain   = ctx.createGain();
   const filter = ctx.createBiquadFilter();
@@ -286,8 +286,8 @@ function synthesizeNote(ctx: AudioContext, freq: number, startTime: number): voi
   osc.stop(startTime + 1.6);
 }
 
-function synthesizeScaleNote(ctx: AudioContext, freq: number, startTime: number): void {
-  if (pluckSample(ctx, 'guitar', freqToMidi(freq), startTime, getOutputNode(), { dur: 0.42 })) return;
+function synthesizeScaleNote(ctx: AudioContext, freq: number, startTime: number, held = false): void {
+  if (pluckSample(ctx, 'guitar', freqToMidi(freq), startTime, getOutputNode(), { dur: 0.42, ring: held })) return;
   const osc  = ctx.createOscillator();
   const gain = ctx.createGain();
   osc.type = 'sine';
@@ -353,8 +353,8 @@ function synthesizeIntervalNote(
   osc.stop(startTime + dur + 0.05);
 }
 
-/** A home note and one over it. On a guitar the home note keeps ringing under the
- *  second; on a bass, where that would be mud, it stops for it. `seen`: how many of
+/** A home note and one over it. The home note stops for the second: a string left
+ *  ringing also sounds its own 5th and 3rd, the very notes being asked. `seen`: how many of
  *  the two are on the neck now, so those light up. */
 export function playOver(pair: FretPos[], open: readonly number[], bass: boolean, seen: number): void {
   unlockAudio().then(() => {
@@ -363,12 +363,42 @@ export function playOver(pair: FretPos[], open: readonly number[], bass: boolean
     damp(t0);
     pair.forEach((pos, i) => {
       const midi = open[pos.string] + pos.fret, t = t0 + i * gap;
-      if (bass) synthesizeBassNote(ctx, midi, t, i === 0 ? gap - 0.05 : 1.1, getOutputNode());
-      else synthesizeNote(ctx, 440 * Math.pow(2, (midi - 69) / 12), t);
+      if (bass) synthesizeBassNote(ctx, midi, t, i === 0 ? gap - 0.05 : 1.1, getOutputNode(), { held: true });
+      else synthesizeNote(ctx, 440 * Math.pow(2, (midi - 69) / 12), t, i === 0 ? gap - 0.05 : undefined);
     });
     emitNotes(pair.map((pos, i) => ({ midi: open[pos.string] + pos.fret, pos, shape, delayMs: 120 + i * gap * 1000, durMs: 650 })));
     suppressNowPlaying(2600);
   });
+}
+
+/** Seconds from one note of a run to the next. */
+const RUN_STEP = 0.27;
+
+/** A scale going up, and after a breath one more note, when there is one. That
+ *  note is not announced, so no dot gives it away. `seen`: the dots on the neck now. */
+export function playRun(line: FretPos[], open: readonly number[], bass: boolean, seen: FretPos[], then?: FretPos): void {
+  unlockAudio().then(() => {
+    const ctx = getSharedContext(), t0 = ctx.currentTime + 0.12, shape = shapeKey(seen);
+    const midi = (p: FretPos) => open[p.string] + p.fret, hz = (p: FretPos) => 440 * Math.pow(2, (midi(p) - 69) / 12);
+    damp(t0);
+    line.forEach((p, i) => {
+      if (bass) synthesizeBassNote(ctx, midi(p), t0 + i * RUN_STEP, RUN_STEP - 0.02, getOutputNode(), { held: true });
+      else synthesizeScaleNote(ctx, hz(p), t0 + i * RUN_STEP, true);
+    });
+    if (then) {
+      const t = t0 + line.length * RUN_STEP + 0.5;
+      if (bass) synthesizeBassNote(ctx, midi(then), t, 1.1, getOutputNode(), { held: true });
+      else synthesizeNote(ctx, hz(then), t);
+    }
+    emitNotes(line.map((pos, i) => ({ midi: midi(pos), pos, shape, delayMs: 120 + i * RUN_STEP * 1000, durMs: 260 })));
+    suppressNowPlaying(4200);
+  });
+}
+
+/** Stops what is ringing or still to come, and puts out its dots. */
+export function silence(): void {
+  if (_ctx) damp(_ctx.currentTime);
+  noteListeners.forEach(fn => fn([]));
 }
 
 /** Two notes one after the other, then together. */

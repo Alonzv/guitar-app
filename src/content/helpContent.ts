@@ -42,11 +42,11 @@ export const HELP: Record<string, HelpEntry> = {
   'intervals:practice': {
     en: {
       title: 'Training: ear',
-      body: 'Listen and say what you heard. Chords and Intervals are paths of five stages. In Chords: is it Major or Minor, first a few times on each root and in the end inside a progression. In Intervals: how far over the first note is the second, first only 3 or 5, and every stage adds one more. A round is ten questions, and eight right open the next stage. After a mistake you hear what you chose and then what it was, and the question comes back later in the round. Tap either of the two to hear it again. Scales plays a scale to name.',
+      body: 'Listen and say what you heard. Chords, Intervals and Scales are paths of five stages each. In Chords: is it Major or Minor, first a few times on each root and in the end inside a progression. In Intervals: how far over the first note is the second, first only 3 or 5, and every stage adds one more. In Scales: is the scale Major or Minor, and then which of its notes was played after it. A round is ten questions, and eight right open the next stage. After a mistake you hear what you chose and then what it was, and the question comes back later in the round. Tap either of the two to hear it again.',
     },
     he: {
       title: 'אימון: שמיעה',
-      body: 'מאזינים ואומרים מה שמעתם. באקורדים ובאינטרוולים יש מסלול של חמישה שלבים. באקורדים: האם זה Major או Minor, בהתחלה כמה פעמים על כל שורש ובסוף בתוך מהלך. באינטרוולים: כמה רחוק התו השני מעל הראשון, בהתחלה רק 3 או 5, ובכל שלב מתווסף עוד אחד. בכל סיבוב עשר שאלות, ושמונה נכונות פותחות את השלב הבא. אחרי טעות שומעים את מה שבחרתם ואז את מה שזה היה, והשאלה חוזרת בהמשך הסיבוב. הקשה על אחד מהשניים משמיעה אותו שוב. בסולמות שומעים סולם ובוחרים מה הוא.',
+      body: 'מאזינים ואומרים מה שמעתם. לאקורדים, לאינטרוולים ולסולמות יש מסלול של חמישה שלבים לכל אחד. באקורדים: האם זה Major או Minor, בהתחלה כמה פעמים על כל שורש ובסוף בתוך מהלך. באינטרוולים: כמה רחוק התו השני מעל הראשון, בהתחלה רק 3 או 5, ובכל שלב מתווסף עוד אחד. בסולמות: האם הסולם Major או Minor, ואחר כך איזה תו מתוכו נוגן אחריו. בכל סיבוב עשר שאלות, ושמונה נכונות פותחות את השלב הבא. אחרי טעות שומעים את מה שבחרתם ואז את מה שזה היה, והשאלה חוזרת בהמשך הסיבוב. הקשה על אחד מהשניים משמיעה אותו שוב.',
     },
   },
   'chords:practice': {

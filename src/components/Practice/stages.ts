@@ -28,5 +28,19 @@ export function shuffled<X>(xs: readonly X[]): X[] {
   return out;
 }
 
+/** Keeps a flat on the left of its number inside a Hebrew line. */
+export const ltr = (s: string) => `\u2066${s}\u2069`;
+
+/** What was taken for what, the two that happened most. */
+export function confused<A>(missed: { was: A; as: A }[], name: (a: A) => string, he: boolean): string[] {
+  const count = new Map<string, { was: A; as: A; n: number }>();
+  for (const { was, as } of missed) {
+    const key = `${was}>${as}`;
+    count.set(key, { was, as, n: (count.get(key)?.n ?? 0) + 1 });
+  }
+  return [...count.values()].sort((a, b) => b.n - a.n).slice(0, 2)
+    .map(({ was, as, n }) => (he ? `${ltr(name(was))} נשמע לכם כמו ${ltr(name(as))} ${times(n, he)}` : `${name(was)} sounded like ${name(as)} ${times(n, he)}`));
+}
+
 export const times = (n: number, he: boolean) =>
   he ? (n === 1 ? 'פעם אחת' : n === 2 ? 'פעמיים' : `${n} פעמים`) : n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;

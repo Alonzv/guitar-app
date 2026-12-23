@@ -4,7 +4,7 @@ import { STRING_COUNT } from '../../utils/musicTheory';
 import { T, onFill } from '../../theme';
 import { useSounding } from '../../motion/useSounding';
 import { shapeKey } from '../../utils/audioPlayback';
-import { dotTexts } from '../ChordBuilder/chordFormula';
+import { dotTexts, type DotText } from '../ChordBuilder/chordFormula';
 import { flipDotLabels, useDotNames } from '../../utils/dotLabels';
 import { Dot } from './Dot';
 
@@ -20,6 +20,8 @@ interface Props {
   tuning?: string[];
   /** The chord this shape plays: its dots carry 1, ♭3, 5…, or notes when flipped. */
   chord?: string | null;
+  /** What the dots say, when no chord has them all: a scale. */
+  texts?: DotText[];
   /** A small preview: no text on it at all, just the shape. */
   plain?: boolean;
   /** One number under the neck: the lowest fret played. Large, for small cards. */
@@ -36,10 +38,10 @@ interface Props {
 
 export const MiniFretboard: React.FC<Props> = ({
   voicing, dotColor = T.secondary, dotColors, tuning,
-  chord, plain, position, nested, hideFretLabel, showStringLabels, showFretNumbers, from, to,
+  chord, plain, position, nested, hideFretLabel, showStringLabels, showFretNumbers, from, to, texts: given,
 }) => {
   const names = useDotNames();
-  const texts = plain ? null : dotTexts(voicing, chord, tuning);
+  const texts = plain ? null : given ?? dotTexts(voicing, chord, tuning);
   const flip = (e: React.SyntheticEvent) => { e.stopPropagation(); e.preventDefault(); flipDotLabels(); };
   const sounding = useSounding();
   const shape = shapeKey(voicing);

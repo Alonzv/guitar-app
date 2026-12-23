@@ -6,6 +6,7 @@ import { blurIn, stagger } from '../../utils/motion';
 import type { FretPosition } from '../../types/music';
 import { MiniFretboard } from '../Fretboard/MiniFretboard';
 import { rootColors } from '../ChordBuilder/chordColors';
+import type { DotText } from '../ChordBuilder/chordFormula';
 import { SoftButton, TextBtn, icon } from '../ChordBuilder/Stage';
 import { TopActions } from '../Voicings/ChordActions';
 import { Ask, PracticeColumn, WhiteButton, playGlyph } from './kit';
@@ -131,8 +132,8 @@ export function NeckStage({ before, after }: { before: ReactNode; after: ReactNo
 }
 
 /** A small card with what was heard on it; a tap plays it. The one chosen by mistake is red. */
-export function HeardCard({ name, shape, chord, label, tuning, from, to, lit, wrong, onPlay }: {
-  name: string; shape: FretPosition[]; /** Whose tones the dots are. */ chord: string; label: string; tuning: string[];
+export function HeardCard({ name, shape, chord, texts, colors, label, tuning, from, to, lit, wrong, onPlay }: {
+  name: string; shape: FretPosition[]; /** Whose tones the dots are. */ chord?: string; /** Or what they say and their colours. */ texts?: DotText[]; colors?: string[]; label: string; tuning: string[];
   from?: number; to?: number; lit: boolean; wrong: boolean; onPlay: () => void;
 }) {
   return (
@@ -145,8 +146,8 @@ export function HeardCard({ name, shape, chord, label, tuning, from, to, lit, wr
         <span style={{ fontSize: 13, fontWeight: 600, color: wrong ? T.fitBad : T.textMuted }}>{label}</span>
       </span>
       <span dir="ltr" style={{ display: 'block' }}>
-        <MiniFretboard voicing={shape} tuning={tuning} chord={chord} from={from} to={to} nested
-          dotColors={wrong ? shape.map(() => T.fitBad) : rootColors(shape, chord, tuning)} />
+        <MiniFretboard voicing={shape} tuning={tuning} chord={chord} texts={texts} from={from} to={to} nested
+          dotColors={wrong ? shape.map(() => T.fitBad) : colors ?? rootColors(shape, chord, tuning)} />
       </span>
     </button>
   );

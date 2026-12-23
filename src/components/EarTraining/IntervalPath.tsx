@@ -12,8 +12,8 @@ import { BigShape } from '../ChordBuilder/Stage';
 import { AnswerTile, Ask, WhiteButton, playGlyph } from '../Practice/kit';
 import { HeardCard, NeckStage, RoundEnd, RoundTop, StagePath, type RoundProps } from '../Practice/path';
 import { useRound, useSequence } from '../Practice/useRound';
-import { times } from '../Practice/stages';
-import { STAGES, chordOf, ltr, makeRound, optionsOf, type Question } from './intervalRound';
+import { confused } from '../Practice/stages';
+import { STAGES, chordOf, makeRound, optionsOf, type Question } from './intervalRound';
 
 // ── Intervals by ear ─────────────────────────────────────────────────────────
 // How far over the home note is the second one? The same screens and rules as
@@ -61,7 +61,7 @@ function Round({ stage, desktop, onFinish, onStart, onLeave }: RoundProps) {
   };
 
   const top = <RoundTop marks={marks} of={of} over={over} onLeave={onLeave} />;
-  if (over) return <>{top}<RoundEnd stages={STAGES} stage={stage} score={score} mixed={confused(missed, he)} desktop={desktop} onStart={onStart} /></>;
+  if (over) return <>{top}<RoundEnd stages={STAGES} stage={stage} score={score} mixed={confused(missed, degree, he)} desktop={desktop} onStart={onStart} /></>;
 
   const big = (shape: FretPosition[], chord: string) => (
     <BigShape voicing={shape} name={chord}>
@@ -103,14 +103,4 @@ function Round({ stage, desktop, onFinish, onStart, onLeave }: RoundProps) {
       </div>
     </>
   );
-}
-
-/** What was taken for what, the two that happened most. */
-function confused(missed: { was: number; as: number }[], he: boolean): string[] {
-  const count = new Map<string, number>();
-  for (const m of missed) { const k = `${m.was}>${m.as}`; count.set(k, (count.get(k) ?? 0) + 1); }
-  return [...count].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, n]) => {
-    const [was, as] = k.split('>').map(x => ltr(degree(Number(x))));
-    return he ? `${was} נשמע לכם כמו ${as} ${times(n, he)}` : `${was} sounded like ${as} ${times(n, he)}`;
-  });
 }

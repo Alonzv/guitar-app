@@ -5,7 +5,10 @@
 
 type Kind = 'guitar' | 'bass';
 const NOTES: Record<Kind, number[]> = {
-  guitar: Array.from({ length: 37 }, (_, i) => 38 + i),   // D2 to D5, every note
+  // D2 to D5, every note but A2 and A#2: in those two takes the string soon rings
+  // louder at its own 5th than at the note, which made an A sound like an E in
+  // the ear training. Their neighbours play them.
+  guitar: Array.from({ length: 37 }, (_, i) => 38 + i).filter(m => m !== 45 && m !== 46),
   bass: Array.from({ length: 17 }, (_, i) => 25 + i * 3), // Db1 to Db5, every third
 };
 /** Level against the rest of the app's sounds. */
