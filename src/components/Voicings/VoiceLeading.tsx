@@ -9,12 +9,12 @@ import { toDisplayChord } from '../../utils/chordName';
 import { fretToNote } from '../../utils/musicTheory';
 import { familiarShape, withoutBass } from '../../utils/chordVoicings';
 import { playChord, playMidi, unlockAudio } from '../../utils/audioPlayback';
-import { previewChordName } from '../../utils/previewSound';
 import { useDragOrder } from '../../motion/useDragOrder';
 import { ExampleChips } from '../ExampleChips';
 import { ChordBox, type BoxDot } from '../Fretboard/ChordBox';
-import { Chips, PlayButton, TextBtn, icon } from '../ChordBuilder/Stage';
+import { PlayButton, TextBtn, icon } from '../ChordBuilder/Stage';
 import { chordFormula, dotTexts } from '../ChordBuilder/chordFormula';
+import { AddChord } from './AddChord';
 
 // ── Voice leading ────────────────────────────────────────────────────────────
 // The player's chords side by side, each with its 1, 3 and 5 (and 7, when a
@@ -25,13 +25,6 @@ import { chordFormula, dotTexts } from '../ChordBuilder/chordFormula';
 // Left out on purpose: styles, neck areas, harmonic analysis, scores.
 
 interface Tone { num: number; degree: string; note: string; pc: number }
-
-const ROOTS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-const KINDS = [
-  { id: 'M', en: 'Major', he: 'מז׳ור' }, { id: 'm', en: 'Minor', he: 'מינור' },
-  { id: '7', en: '7', he: '7' }, { id: 'maj7', en: 'maj7', he: 'maj7' }, { id: 'm7', en: 'm7', he: 'm7' },
-  { id: 'sus4', en: 'sus4', he: 'sus4' }, { id: 'dim', en: 'dim', he: 'dim' },
-];
 
 const pretty = (note: string) => note.replace(/#/g, '♯').replace(/(?<=^[A-G])b+/, m => '♭'.repeat(m.length));
 
@@ -55,9 +48,6 @@ export function VoiceLeading() {
   const [off, setOff] = useState<number[]>([]);
   const [lit, setLit] = useState<number | null>(null);   // a tapped note, by pitch class
   const [adding, setAdding] = useState(false);
-  const [root, setRoot] = useState('C');
-  const [kind, setKind] = useState('M');
-  const nameFor = (r: string, k: string) => r + (k === 'M' ? '' : k);
 
   const chords = progression.map(c => {
     const tones = tonesOf(c.chord.name);
@@ -124,7 +114,7 @@ export function VoiceLeading() {
 
   // ── Changing the chords ──────────────────────────────────────────────────
   const names = chords.map(c => c.name);
-  const add = () => { stop(); setNames([...names, nameFor(root, kind)]); };
+  const add = (name: string) => { stop(); setNames([...names, name]); };
   const remove = (id: string) => { stop(); setLit(null); voiceLeadingChords.set(progression.filter(c => c.id !== id)); };
   const { card, dragging } = useDragOrder(row, chords.length, (from, to) => {
     stop();
@@ -133,18 +123,7 @@ export function VoiceLeading() {
     voiceLeadingChords.set(next);
   });
 
-  const picker = (
-    <div className="su-in" style={{ borderRadius: 26, background: T.bgCard, padding: 18, display: 'flex', flexDirection: 'column', gap: 16, width: '100%', boxSizing: 'border-box' }}>
-      <Chips label={he ? 'אקורד' : 'Chord'} cols={6} value={root} onChange={r => { setRoot(r); previewChordName(nameFor(r, kind)); }}
-        items={ROOTS.map(r => ({ id: r, label: pretty(r) }))} />
-      <Chips label={he ? 'סוג' : 'Type'} value={kind} onChange={k => { setKind(k); previewChordName(nameFor(root, k)); }}
-        items={KINDS.map(k => ({ id: k.id, label: k[lang] }))} />
-      <button onClick={add} className="su-primary gc-no-bar" style={{ height: 48 }}>
-        {/* one span: a flex button drops the space between separate pieces */}
-        <span>{he ? 'הוספת ' : 'Add '}<bdi dir="ltr" className="gc-notation">{pretty(root) + (kind === 'M' ? '' : kind)}</bdi></span>
-      </button>
-    </div>
-  );
+  const picker = <AddChord onAdd={add} />;
 
   if (!chords.length) {
     return (

@@ -53,7 +53,7 @@ src/
 │   ├── audioPlayback.ts     # Web Audio + "אוטובוס" התווים שמנגנים (playhead)
 │   ├── previewSound.ts      # צלילי בחירה (ההשתקה בכותרת שולטת בהם)
 │   ├── pitch.ts             # זיהוי גובה YIN — טיונר ותשובות בנגינה
-│   └── …                    # chordVoicings, voiceLeading, reharmonize, audioToTab, export
+│   └── …                    # chordVoicings, voiceLeading, chordSwaps, audioToTab, export
 └── components/
     ├── CommandPalette.tsx   # ⌘K
     ├── ToolsMap.tsx         # מפת הכלים
@@ -355,10 +355,10 @@ TabData (grid: column × string × fret)
 
 | פאנל | כלים |
 |------|------|
-| **CHORDS** | By Name · By Ear · Target · Extensions · Practice |
+| **CHORDS** | By Name · By Ear · Practice |
 | **SCALES** | Explorer · Triads · Wheel · Practice |
 | **INTERVALS** | Explore · Measure · In a Chord · Practice |
-| **VOICINGS** | VL Studio · Harmonize · Reharm |
+| **VOICINGS** | Voice Leading · Harmonize · Chord Variations |
 | **TOOLS** | Tuner · Metronome · Tab Builder · Audio→Tab |
 
 לכל כלי כפתור "?" עם הסבר (`content/helpContent.ts`; `scripts/check-help.mjs` מוודא שלאף טאב לא חסר הסבר).
@@ -367,7 +367,6 @@ TabData (grid: column × string × fret)
 
 - **By Name** (`ChordPicker/ChordPickerTab.tsx`) — שורש + טריאדה + אקסטנשן → 6 אצבועים נגינים (`findChordVoicings`). נפתח על האקורד האחרון (C בפעם הראשונה), כל בחירה מושמעת, "Surprise me" מגריל אקורד.
 - **By Ear** (`ChordBuilder/ChordBuilderTab.tsx`) — מניחים תווים על הצוואר (כל תו מושמע) ומקבלים זיהוי בזמן אמת (`chordIdentifier.ts`, 3 שלבים), היפוכים ו-variations. בחירת variation מחליקה את הנקודות למקומן.
-- **Extensions** (`Chords/DiatonicExtensions.tsx`) — 7 הדרגות של הסולם עם 7/9/11/13. לחיצה על אקורד מנגנת אותו "נבנה" מהשורש למעלה ונועצת את הצורות שלו; לחיצה על צורה משמיעה אותה.
 
 ### SCALES
 
@@ -387,7 +386,7 @@ TabData (grid: column × string × fret)
 - **מספר או תו, בכל הצווארים** (`utils/dotLabels.ts`) — לחיצה על נקודה מחליפה את כל הנקודות בין 1·3·5 לשמות התווים, בכל הכלים יחד.
 - **הולכת קולות** (`Voicings/VoiceLeading.tsx`) — האקורדים של הנגן אחד ליד השני, לכל אחד ה-1, 3, 5 (ו-7 כשיש) כתווים ועל הצורה שלו. פילטר לכל מספר; הנגינה משמיעה רק מה שמוצג (מספר יחיד = מנגינה); לחיצה על תו מראה איפה הוא חוזר. בכוונה בלי: סגנונות, אזורים בצוואר, ניתוח הרמוני, ציונים.
 - **Harmonize** (`Voicings/MelodyChords.tsx`, `utils/melodyChords.ts`) — כותבים מנגינה בטאב, לוחצים על תו, ובוחרים לו אקורד (3–4 מהסולם, המנגינה למעלה) או קישוט (תו לפניו / יחד איתו / אחריו). הסדר נקבע לפי הרגע במנגינה (`readPulse`, `momentOf`): פעימה חזקה או חלשה, מתח לפני סיום, סיום. תו מודגש (>) נחשב פעימה חזקה. כל סימוני הנגינה (b ~ / h p) נשמרים. הכול מחושב באפליקציה, בלי AI. הסולם מזוהה לבד. ייצוא ל-PDF. בכוונה בלי: סגנונות, גרסאות, קריאה מתמונה, MIDI, הסברים.
-- **Reharm** (`Voicings/ReharmonizeTab.tsx`) — ריהרמוניזציה לפי ז'אנר ומתח (AI). האקורדים שהשתנו מסומנים; **Before / After** בלופ אחד שמחליף צד באמצע.
+- **גיוון אקורדים** (`Voicings/ChordVariations.tsx`, `utils/chordSwaps.ts`) — מחליף את Reharm ואת Extensions, בלי AI. "בשיר שלי": לוחצים על שם של אקורד ומקבלים חלון (`SwapSheet.tsx`) עם אקורד אחר במקומו, אקורד שמוביל אליו רגע לפניו, ואותו אקורד בצבע אחר; מקור / חדש להשוואה, גם תוך כדי נגינה. "לפי סולם": שבעת האקורדים של סולם, אותו חלון. בכוונה אין: סגנונות, רמות, הסברים, ספרות רומיות, כפתור שמשנה הכול.
 
 ### TOOLS
 
@@ -459,11 +458,10 @@ TabData (grid: column × string × fret)
 
 ### Claude API
 
-4 נקודות שימוש:
+3 נקודות שימוש:
 
 | פונקציה | קובץ | מודל | תפקיד |
 |---------|------|------|--------|
-| `reharmonize()` | `reharmonize.ts` | Haiku | שינוי הרמוניה |
 | `analyzeProgression()` | `musicalAnalysis.ts` | Haiku | ניתוח אופי מוזיקלי |
 | `suggestTabProgressions()` | `analyzeTab.ts` | Sonnet | הצעות פרוגרסיה לטאב |
 | `refineNotesWithAI()` | `audioToTab.ts` | Sonnet | תיקון תמלול אודיו |

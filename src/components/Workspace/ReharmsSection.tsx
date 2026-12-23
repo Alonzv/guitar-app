@@ -3,7 +3,9 @@ import { useLang } from '../../contexts/LanguageContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { savedReharms } from '../../services/workspace';
 import type { SavedReharm } from '../../services/types';
-import { requestOpenVoicings } from '../../services/handoff';
+import { requestNavigate } from '../../services/navigate';
+import { fromNames, swappedChords } from '../../utils/chordLists';
+import { useSetup } from '../../utils/setup';
 import { exportMidi } from '../../utils/midiExport';
 import { ItemMenu } from './ItemMenu';
 import { EmptyState, Loading, RenameDialog, Tile, Tag, ChordLine } from './shared';
@@ -15,6 +17,7 @@ export const ReharmsSection: React.FC<{ desktop?: boolean; query?: string; onCou
   const { lang } = useLang();
   const he = lang === 'he';
   const w = libWords(he);
+  const { tuning } = useSetup();
   const [items, setItems]       = useState<SavedReharm[]>([]);
   const [loading, setLoading]   = useState(true);
   const [renaming, setRenaming] = useState<SavedReharm | null>(null);
@@ -33,16 +36,18 @@ export const ReharmsSection: React.FC<{ desktop?: boolean; query?: string; onCou
 
   if (loading) return <Loading />;
   if (items.length === 0) return (
-    <EmptyState title={he ? 'עוד אין רה-הרמוניזציות' : 'No re-harmonizations yet'}
-      hint={he ? 'עשו רה-הרמוניזציה למהלך ושמרו את התוצאה, והיא תופיע כאן.' : 'Re-harmonize a progression and save the result to see it here.'} />
+    <EmptyState title={he ? 'עוד אין גיוונים' : 'No chord variations yet'}
+      hint={he ? 'החליפו אקורד בשיר שלכם ושמרו, והוא יופיע כאן.' : 'Swap a chord in your song and save it to see it here.'} />
   );
 
   const open = (it: SavedReharm) => {
-    requestOpenVoicings({
-      sub: 'reharmonize',
-      chords: it.original,
-      reharm: { result: it.result, genre: it.genre, tension: it.tension },
-    });
+    const { swaps, chords } = it.result;
+    const old = chords?.length === it.original.length ? chords : [];
+    swappedChords.set(fromNames(it.original, tuning.notes).map((c, i) => {
+      const swap = swaps ? swaps[i]?.swap : old[i];
+      return { ...c, swap: swap && swap !== c.chord.name ? swap : undefined, lead: swaps?.[i]?.lead };
+    }));
+    requestNavigate({ stop: 'chord-variations', sub: 'song' });
   };
 
   const remove = async (it: SavedReharm) => {
@@ -64,7 +69,7 @@ export const ReharmsSection: React.FC<{ desktop?: boolean; query?: string; onCou
     setRenaming(null);
   };
 
-  const openL = he ? 'פתיחה ברה-הרמוניזציה' : 'Open in Reharmonize';
+  const openL = he ? 'פתיחה' : 'Open';
   const shown = items.filter(it => matches(`${it.name} ${it.genre ?? ''} ${it.original.join(' ')} ${(it.result?.chords ?? []).join(' ')}`, query));
   if (!shown.length) return <EmptyState title={w.noMatchTitle} hint={w.noMatchHint} />;
 
@@ -72,7 +77,7 @@ export const ReharmsSection: React.FC<{ desktop?: boolean; query?: string; onCou
   return (
     <div style={desktop ? TILE_GRID_DESKTOP : TILE_GRID}>
       {shown.map(it => (
-        <Tile key={it.id} type={he ? 'רה-הרמוניזציה' : 'Re-harmonization'} name={it.name} date={formatDate(it.updated_at, he)}
+        <Tile key={it.id} type={he ? 'גיוון אקורדים' : 'Chord variation'} name={it.name} date={formatDate(it.updated_at, he)}
           action={{ label: openL, onClick: () => open(it) }}
           menu={<ItemMenu items={[
             { label: openL, onClick: () => open(it) },
@@ -81,7 +86,7 @@ export const ReharmsSection: React.FC<{ desktop?: boolean; query?: string; onCou
             { label: w.midi,    onClick: () => exportMidi(it.result.chords, it.name) },
             { label: w.del,         onClick: () => remove(it), danger: true },
           ]} />}>
-          {/* Original → re-harmonized */}
+          {/* Original → new */}
           <ChordLine chords={it.original.map(formatChordName)} strong={false} />
           <ChordLine chords={(it.result?.chords ?? []).map(formatChordName)} />
           {(it.genre || it.tension != null) && (

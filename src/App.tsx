@@ -14,14 +14,14 @@ import { ChordsPracticeTab } from './components/ChordPractice/ChordsPracticeTab'
 import { subscribeNavigate } from './services/navigate';
 import { useSetup, updateSetup } from './utils/setup';
 import { voiceLeadingChords } from './utils/chordLists';
-import { DiatonicExtensions } from './components/Chords/DiatonicExtensions';
 
 import { ScaleExplorer }     from './components/ScalePanel/ScaleExplorer';
 import { TriadsGenerator }   from './components/Triads/TriadsGenerator';
 import { IntervalsTab }      from './components/Intervals/IntervalsTab';
 import { ChordWheel }        from './components/ScalePanel/ChordWheel';
 
-import { VoicingsTab }       from './components/Voicings/VoicingsTab';
+import { MelodyChords } from './components/Voicings/MelodyChords';
+import { ChordVariations } from './components/Voicings/ChordVariations';
 import { VoiceLeading } from './components/Voicings/VoiceLeading';
 
 import { Tuner }             from './components/Tools/Tuner';
@@ -43,7 +43,7 @@ import { DEFAULT_STOP, stopById } from './data/tools';
 import { useIsDesktop }        from './hooks/useIsDesktop';
 
 // ── Services ───────────────────────────────────────────────────────────────
-import { subscribeHandoff, requestOpenTabInBuilder, subscribeHarmonizationHandoff, subscribeVoicingsHandoff } from './services/handoff';
+import { subscribeHandoff, requestOpenTabInBuilder, subscribeHarmonizationHandoff } from './services/handoff';
 import type { TabContent } from './services/types';
 import { T, btn } from './theme';
 
@@ -98,7 +98,8 @@ export default function App() {
   const [lastStop, setLastStop] = useState(() => {
     const saved = readLS(LAST_STOP_KEY, DEFAULT_STOP);
     // Tools that were retired send you to the one that took over.
-    const v = saved === 'learn-scale' ? 'scales' : saved === 'progression' ? 'voice-leading' : saved;
+    const v = saved === 'learn-scale' ? 'scales' : saved === 'progression' ? 'voice-leading'
+      : saved === 'reharmonize' || saved === 'extensions' ? 'chord-variations' : saved;
     return stopById(v) ? v : DEFAULT_STOP;
   });
   const [stop, setStop] = useState<string>('home');
@@ -107,15 +108,17 @@ export default function App() {
   // Each stop with views keeps its own. The chord builder always opens on
   // "By name"; Intervals remembers its view.
   const [chordView, setChordView] = useState('name');
+  const [variationView, setVariationView] = useState('song');
   const [intervalView, setIntervalView] = useState(() => {
     const v = readLS('scaleup_seg_intervals', 'explore');
     // 'identify' promised a quiz and delivered a ruler; it is now 'measure'.
     if (v === 'identify') return 'measure';
     return INTERVAL_VIEWS.includes(v) ? v : 'explore';
   });
-  const subOf = (id: string) => id === 'chord-builder' ? chordView : id === 'intervals' ? intervalView : undefined;
+  const subOf = (id: string) => id === 'chord-builder' ? chordView : id === 'chord-variations' ? variationView : id === 'intervals' ? intervalView : undefined;
   const setSub = (id: string, s: string) => {
     if (id === 'chord-builder') setChordView(s);
+    if (id === 'chord-variations') setVariationView(s);
     if (id === 'intervals' && INTERVAL_VIEWS.includes(s)) { setIntervalView(s); writeLS('scaleup_seg_intervals', s); }
   };
 
@@ -154,7 +157,6 @@ export default function App() {
   // ── Handoffs from the Library land on their stop ─────────
   useEffect(() => subscribeHandoff(() => go('tab-writer')), [go]);
   useEffect(() => subscribeHarmonizationHandoff(() => go('harmonize')), [go]);
-  useEffect(() => subscribeVoicingsHandoff(() => go('reharmonize')), [go]);
   useEffect(() => subscribeNavigate(({ stop: id, sub }) => go(id, sub)), [go]);
 
   const handleOpenProgression = (chords: ChordInProgression[]) => {
@@ -190,12 +192,11 @@ export default function App() {
         : <ChordPickerTab desktop={d} tuning={tuning} onTuningChange={setTuning} />;
       case 'triads':        return <TriadsGenerator desktop={d} />;
       case 'voice-leading': return <VoiceLeading />;
-      case 'harmonize':
-      case 'reharmonize':   return <VoicingsTab desktop={d} tuning={tuning} activeSub={id === 'harmonize' ? 'harmonizer' : 'reharmonize'} />;
+      case 'harmonize':  return <MelodyChords tuning={tuning} desktop={d} />;
+      case 'chord-variations': return <ChordVariations sub={variationView} />;
       case 'scales':        return <ScaleExplorer desktop={d} />;
       case 'intervals':     return <IntervalsTab desktop={d} sub={intervalView} />;
       case 'chord-wheel':   return <ChordWheel desktop={d} />;
-      case 'extensions':    return <DiatonicExtensions desktop={d} />;
       case 'tab-writer':    return <TabBuilder desktop={d} />;
       case 'audio-tab':     return <AudioToTab desktop={d} />;
       case 'library':       return <WorkspacePanel desktop={d} onOpenTabInBuilder={handleOpenTab} onOpenProgressionInBuilder={handleOpenProgression} />;

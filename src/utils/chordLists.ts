@@ -4,13 +4,13 @@ import type { ChordInProgression } from '../types/music';
 import { familiarShape } from './chordVoicings';
 
 // ── A tool's own chords ──────────────────────────────────────────────────────
-// Voice Leading and Reharmonize each work on a list of chords. Each keeps its
+// Voice Leading and Chord Variations each work on a list of chords. Each keeps its
 // own, on the device; nothing done in one tool changes another.
 
 let seq = 0;
 
 /** Chord names as entries with shapes; entries already in `existing` keep theirs. */
-function fromNames(names: string[], tuning: string[] | undefined, existing: ChordInProgression[]): ChordInProgression[] {
+export function fromNames(names: string[], tuning: string[] | undefined, existing: ChordInProgression[] = []): ChordInProgression[] {
   const pool = [...existing];
   return names.map(name => {
     const at = pool.findIndex(c => c.chord.name === name);
@@ -59,7 +59,7 @@ function createList(key: string) {
 type ChordList = ReturnType<typeof createList>;
 
 export const voiceLeadingChords = createList('scaleup_voiceleading_chords');
-export const reharmonizeChords = createList('scaleup_reharmonize_chords');
+export const swappedChords = createList('scaleup_reharmonize_chords');
 
 /** The list, live. While its tool is open, ⌘Z / Ctrl+Z takes back the last change. */
 export function useChordList(l: ChordList): ChordInProgression[] {

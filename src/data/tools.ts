@@ -62,10 +62,15 @@ export const STOPS: Stop[] = [
     name: { en: 'Harmonize', he: 'הרמוניה למלודיה' },
     meta: { en: 'chords and notes for a melody', he: 'אקורדים וקישוטים למנגינה' },
     ask: ['melody', 'harmony', 'chords for melody', 'chord melody', 'מלודיה', 'אקורדים למנגינה'], help: 'voicings:harmonizer' },
-  { id: 'reharmonize', line: 'L1',
-    name: { en: 'Reharmonize', he: 'רה-הרמוניזציה' },
-    meta: { en: 'subs · tritones', he: 'החלפות · טריטון' },
-    ask: ['reharm', 'substitute', 'jazzier', 'richer', 'tritone', 'החלפה', 'ג׳אזי'], help: 'voicings:reharmonize' },
+  { id: 'chord-variations', line: 'L1',
+    name: { en: 'Chord Variations', he: 'גיוון אקורדים' },
+    meta: { en: 'other chords for the ones you play', he: 'מה עוד אפשר לנגן במקום' },
+    ask: ['reharmonize', 'reharm', 'substitute', 'swap', 'replace', 'richer', 'jazzier', 'extensions', '7th', '9th', 'maj7', 'chords in key', 'jazz chords',
+      'רה-הרמוניזציה', 'החלפה', 'להחליף אקורד', 'לגוון', 'ג׳אזי', 'ספטאקורד', 'אקורדים בסולם', 'הרחבות', 'הרחבה'],
+    subs: [
+      { id: 'song', label: { en: 'In my song', he: 'בשיר שלי' }, help: 'voicings:swaps' },
+      { id: 'key',  label: { en: 'By key',     he: 'לפי סולם' }, help: 'voicings:swapskey' },
+    ] },
 
   // ── L2 Theory ─────────────────────────────────────────────────────────────
   { id: 'scales', line: 'L2',
@@ -87,11 +92,6 @@ export const STOPS: Stop[] = [
     meta: { en: 'keys · chord wheel', he: 'סולמות · גלגל' },
     ask: ['circle of fifths', 'wheel', 'key', 'chords that go together', 'progression', 'מעגל החמישיות', 'גלגל', 'מהלך'],
     help: 'scales:wheel' },
-  { id: 'extensions', line: 'L2',
-    name: { en: 'Extensions', he: 'הרחבות' },
-    meta: { en: '7 · 9 · 11 · 13', he: '7 · 9 · 11 · 13' },
-    ask: ['7th', '9th', 'maj7', 'diatonic', 'chords in key', 'jazz chords', 'ספטאקורד', 'אקורדים בסולם', 'הרחבה'],
-    help: 'chords:extensions' },
 
   // ── L3 Write ──────────────────────────────────────────────────────────────
   { id: 'tab-writer', line: 'L3',

@@ -17,11 +17,11 @@ import type { ChordInProgression } from '../../types/music';
 type Sub = 'progressions' | 'harmonizations' | 'reharms' | 'tabs' | 'audio';
 
 // One category per creation tool, ordered to mirror the app's own flow:
-// CHORDS → VOICINGS (Harmonize / Reharm) → TOOLS (Tabs / Audio).
+// CHORDS → VOICINGS (Harmonize / Chord Variations) → TOOLS (Tabs / Audio).
 const SUBS: { id: Sub; label: { en: string; he: string } }[] = [
   { id: 'progressions',   label: { en: 'Progressions', he: 'מהלכים' }    },
   { id: 'harmonizations', label: { en: 'Harmonized',   he: 'הרמוניות' }   },
-  { id: 'reharms',        label: { en: 'Reharms',      he: 'רה-הרמוניזציות' } },
+  { id: 'reharms',        label: { en: 'Variations',   he: 'גיוונים' } },
   { id: 'tabs',           label: { en: 'Tabs',         he: 'טאבים' }      },
   { id: 'audio',          label: { en: 'Audio',        he: 'אודיו' }      },
 ];

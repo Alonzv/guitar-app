@@ -22,6 +22,9 @@ export interface ChordInProgression {
   id: string;
   chord: Chord;
   fretPositions: FretPosition[];
+  /** Chord Variations: what is played in its place, and a chord just before it. */
+  swap?: string;
+  lead?: string;
 }
 
 export interface ScaleMatch {

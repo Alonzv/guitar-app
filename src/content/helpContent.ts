@@ -29,16 +29,6 @@ export const HELP: Record<string, HelpEntry> = {
       body: 'מניחים תווים על הגריפ והאפליקציה מזהה בזמן אמת איזה אקורד בניתם — כולל היפוכים ושמות חלופיים. מצוין כדי להבין צורה שמצאתם באוזן. לחיצה על נקודה מחליפה בין מספרים לתווים. לחיצה על שם המיתר מסירה ממנו את התו.',
     },
   },
-  'chords:extensions': {
-    en: {
-      title: 'Diatonic Extensions',
-      body: 'A reference sheet for what each degree of a major scale becomes once you stack a 7th, 9th, 11th or 13th on it. Pick a key and the chords are spelled out for real (Cmaj9, Dm11…) instead of Roman numerals. The degrees are grouped by family — major (I, IV), dominant (V), minor (ii, iii, vi) and diminished (vii) — because that is what makes the pattern click. A dash marks an extension that clashes on that degree, where players normally stop at the one before.',
-    },
-    he: {
-      title: 'הרחבות אקורדים בסולם',
-      body: 'דף עזר: מה כל דרגה בסולם מז׳ור הופכת להיות כשמוסיפים לה 7, 9, 11 או 13. בוחרים סולם והאקורדים מופיעים בשמם המלא (Cmaj9, Dm11…) במקום ספרות רומיות. הדרגות מקובצות לפי משפחה — מז׳ור (1, 4), דומיננטה (5), מינור (2, 3, 6) ומוקטן (7) — כי ככה ההיגיון מתחוור. מקף מציין הרחבה שיוצרת דיסוננס באותה דרגה, שם לרוב עוצרים בהרחבה הקודמת.',
-    },
-  },
   'intervals:explore': {
     en: {
       title: 'Explore',
@@ -163,14 +153,24 @@ export const HELP: Record<string, HelpEntry> = {
       body: 'כותבים מנגינה בטאב ולוחצים על אחד התווים שלה. מקבלים את האקורדים שמתאימים לו, ותווי קישוט: רגע לפניו, יחד איתו או רגע אחריו. הסדר לפי הפעימה: מתח לפני סיום, ובית בסיום. תו שמסמנים ב־< נחשב פעימה חזקה. לחיצה מוסיפה ומשמיעה, ולחיצה נוספת מורידה. הסולם מזוהה לבד ואפשר לשנות אותו. PDF מדפיס את הכול.',
     },
   },
-  'voicings:reharmonize': {
+  'voicings:swaps': {
     en: {
-      title: 'Reharmonize',
-      body: 'Take an existing progression and let the AI suggest richer or more surprising chords — substitutions, extensions and passing chords — with an explanation of the technique. Dial the tension and genre to taste.',
+      title: 'In my song',
+      body: 'Write the chords of your song and tap the name of one. You get other chords that can stand in its place, chords that lead into it from just before, and the same chord with another colour. A tap puts it in and plays it between its neighbours, another tap takes it out. Original and New let you compare.',
     },
     he: {
-      title: 'רה-הרמוניזציה',
-      body: 'לוקחים פרוגרסיה קיימת וה-AI מציע אקורדים עשירים או מפתיעים יותר — תחליפים, הרחבות ואקורדי מעבר — עם הסבר על הטכניקה. מכווננים את המתח והז׳אנר לפי הטעם.',
+      title: 'בשיר שלי',
+      body: 'כותבים את האקורדים של השיר ולוחצים על שם של אחד מהם. מקבלים אקורדים אחרים שיכולים לבוא במקומו, אקורדים שמובילים אליו רגע לפניו, ואותו אקורד בצבע אחר. לחיצה מכניסה ומשמיעה אותו בין השכנים שלו, ולחיצה נוספת מוציאה. עם מקור וחדש אפשר להשוות.',
+    },
+  },
+  'voicings:swapskey': {
+    en: {
+      title: 'By key',
+      body: 'No song yet? Pick a key and see its seven chords. Tap the name of one to hear what can replace it, lead into it or colour it.',
+    },
+    he: {
+      title: 'לפי סולם',
+      body: 'עוד אין שיר? בוחרים סולם ורואים את שבעת האקורדים שלו. לוחצים על שם של אקורד ושומעים מה יכול לבוא במקומו, להוביל אליו או לתת לו צבע אחר.',
     },
   },
 

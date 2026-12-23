@@ -11,15 +11,16 @@ import { prettyNote } from '../../utils/dotLabels';
 import { formatChordName } from '../../utils/chordIdentifier';
 import { useSetup } from '../../utils/setup';
 import {
-  arrange, chordsFor, decorationsFor, findKey, keyRoot, momentOf, notesAt, readPulse, spell, toTab,
-  KEY_ROOTS, type Extra, type Extras, type Key, type Moment,
+  arrange, chordsFor, decorationsFor, findKey, momentOf, notesAt, readPulse, spell, toTab,
+  type Extra, type Extras, type Key, type Moment,
 } from '../../utils/melodyChords';
-import { Chips, SoftButton, TextBtn, icon } from '../ChordBuilder/Stage';
+import { SoftButton, TextBtn, icon } from '../ChordBuilder/Stage';
 import { buildChromaColorMap } from '../ChordBuilder/chordColors';
 import { MiniFretboard } from '../Fretboard/MiniFretboard';
 import { SaveToLibraryButton } from '../Workspace/SaveToLibraryButton';
 import { Sheet } from '../Workspace/Sheet';
 import { StopActions } from '../Transit/StopActions';
+import { KeyName, KeySheet } from './KeySheet';
 import { TabKeypad } from '../Tabs/TabKeypad';
 import { TabNoteCell } from '../Tabs/TabNoteCell';
 import {
@@ -260,7 +261,7 @@ export function MelodyChords({ tuning, desktop }: { tuning: Tuning; desktop?: bo
 
   // ── Taking it away ───────────────────────────────────────────────────────
   const keyName = key ? `${key.root} ${key.minor ? 'minor' : 'major'}` : null;
-  const keyLabel = key ? <><bdi dir="ltr" className="gc-notation">{prettyNote(key.root)}</bdi> {he ? (key.minor ? 'מינור' : 'מז׳ור') : key.minor ? 'minor' : 'major'}</> : null;
+  const keyLabel = key ? <KeyName value={key} /> : null;
   const [busy, setBusy] = useState(false);
   const exportPdf = async () => {
     setBusy(true);
@@ -444,19 +445,13 @@ export function MelodyChords({ tuning, desktop }: { tuning: Tuning; desktop?: bo
       )}
 
       {keyOpen && key && (
-        <Sheet onClose={closeKey} maxWidth={440} title={he ? 'הסולם של המנגינה' : 'The melody’s key'}>
-          <Chips label={he ? 'צליל בסיס' : 'Root'} cols={6} value={String(KEY_ROOTS.findIndex(r => Note.chroma(r) === Note.chroma(key.root)))}
-            onChange={i => change(m => ({ ...m, key: { root: keyRoot(Number(i), key.minor), minor: key.minor } }))}
-            items={KEY_ROOTS.map((_, i) => ({ id: String(i), label: prettyNote(keyRoot(i, key.minor)) }))} />
-          <Chips label={he ? 'סוג' : 'Type'} cols={2} value={key.minor ? 'minor' : 'major'}
-            onChange={t => change(m => ({ ...m, key: { root: keyRoot(Note.chroma(key.root) ?? 0, t === 'minor'), minor: t === 'minor' } }))}
-            items={[{ id: 'major', label: he ? 'מז׳ור' : 'Major' }, { id: 'minor', label: he ? 'מינור' : 'Minor' }]} />
+        <KeySheet title={he ? 'הסולם של המנגינה' : 'The melody’s key'} value={key} onChange={k => change(m => ({ ...m, key: k }))} onClose={closeKey}>
           {melody.key && (
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: -10 }}>
               <TextBtn onClick={() => change(m => ({ ...m, key: null }))}>{he ? 'חזרה לזיהוי אוטומטי' : 'Back to automatic'}</TextBtn>
             </div>
           )}
-        </Sheet>
+        </KeySheet>
       )}
     </div>
   );

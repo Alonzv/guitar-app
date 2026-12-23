@@ -1,4 +1,4 @@
-import type { TabContent, HarmonizationMelody, ReharmData } from './types';
+import type { TabContent, HarmonizationMelody } from './types';
 
 // ── Tab Builder handoff ─────────────────────────────────────────────────────
 // Lets the Workspace "Open in Builder" action push a saved tab into the live
@@ -56,36 +56,4 @@ export function consumePendingHarmonization(): HarmonizationHandoff | null {
 export function subscribeHarmonizationHandoff(cb: Cb): () => void {
   harmSubs.add(cb);
   return () => { harmSubs.delete(cb); };
-}
-
-// ── VOICINGS handoff (Reharm) ────────────────────────────────────────────────
-// The Library's "Open in Reharm" pushes a payload here. App's subscription
-// navigates to VOICINGS → Reharm; VoicingsTab consumes it to restore the
-// progression, the neck filters and the saved AI result.
-
-export interface VoicingsHandoff {
-  sub: 'reharmonize';
-  chords: string[];
-  settings?: { mode?: string; stringGroup?: string };
-  /** The saved AI result + its inputs. */
-  reharm?: { result: ReharmData; genre?: string | null; tension?: number | null };
-}
-
-let pendingVoicings: VoicingsHandoff | null = null;
-const voicingsSubs = new Set<(h: VoicingsHandoff) => void>();
-
-export function requestOpenVoicings(h: VoicingsHandoff) {
-  pendingVoicings = h;
-  voicingsSubs.forEach(s => s(h));
-}
-
-export function consumePendingVoicings(): VoicingsHandoff | null {
-  const h = pendingVoicings;
-  pendingVoicings = null;
-  return h;
-}
-
-export function subscribeVoicingsHandoff(cb: (h: VoicingsHandoff) => void): () => void {
-  voicingsSubs.add(cb);
-  return () => { voicingsSubs.delete(cb); };
 }
