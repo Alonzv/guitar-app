@@ -94,11 +94,11 @@ export const HELP: Record<string, HelpEntry> = {
   'scales:triads': {
     en: {
       title: 'Triads',
-      body: 'A triad is a chord\'s three notes. Pick a chord and three strings to see every way to play it there, on one neck. Tap a shape to hear it and see its frets and inversion. Tap a dot in the chosen shape to switch between numbers and notes.',
+      body: 'A triad is a chord\'s three notes. Tap the chord\'s name to choose another, and pick three strings: you see every way to play it there, on one neck. Tap a shape to hear it and see its frets and inversion. Tap a dot in the chosen shape to switch between numbers and notes.',
     },
     he: {
       title: 'טריאדות',
-      body: 'טריאדה היא שלושת התווים של האקורד. בוחרים אקורד ושלושה מיתרים, ורואים על צוואר אחד את כל הדרכים לנגן אותו שם. לחיצה על צורה משמיעה אותה ופותחת חלון עם השריגים וההיפוך. לחיצה על נקודה בצורה שנבחרה מחליפה בין מספרים לתווים.',
+      body: 'טריאדה היא שלושת התווים של האקורד. הקישו על שם האקורד כדי לבחור אחר, ובחרו שלושה מיתרים: רואים על צוואר אחד את כל הדרכים לנגן אותו שם. לחיצה על צורה משמיעה אותה ופותחת חלון עם השריגים וההיפוך. לחיצה על נקודה בצורה שנבחרה מחליפה בין מספרים לתווים.',
     },
   },
   'scales:wheel': {

@@ -14,7 +14,7 @@ import { Sheet } from '../Workspace/Sheet';
 import { T } from '../../theme';
 
 // ── Triads ───────────────────────────────────────────────────────────────────
-// Pick a chord and three strings: every way to play it there, on one neck. Each
+// Tap the name to pick a chord, and pick three strings: every way to play it there, on one neck. Each
 // shape has its own outline; tapping one lights it, sounds it and opens a small
 // window with its frets and inversion. Play goes through them from the nut up.
 //
@@ -56,6 +56,7 @@ export function TriadsGenerator({ desktop }: { desktop?: boolean } = {}) {
   const setId = (sets.find(s => s.id === pickedSet) ?? sets[0]).id;
   const [pickedShape, setChosen] = useState(0);
   const [info, setInfo] = useState(false);   // the chosen shape's window
+  const [choosing, setChoosing] = useState(false);
 
   const type = TYPES.find(t => t.id === typeId)!;
   const strings = SETS.find(s => s.id === setId)!.strings;
@@ -123,19 +124,15 @@ export function TriadsGenerator({ desktop }: { desktop?: boolean } = {}) {
   }));
 
   return (
-    <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: desktop ? 30 : 12, width: '100%', maxWidth: 940, margin: '0 auto' }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: desktop ? 16 : 12 }}>
-        <Chips label={he ? 'אקורד' : 'Chord'} cols={desktop ? 12 : 6} value={root} onChange={r => change(r, typeId, setId)}
-          items={ROOTS.map(r => ({ id: r, label: prettyNote(r) }))} />
-        <div style={{ display: 'grid', gridTemplateColumns: desktop ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', gap: desktop ? '16px 28px' : 12 }}>
-          <Chips label={he ? 'סוג' : 'Type'} cols={4} value={typeId} onChange={t => change(root, t, setId)}
-            items={TYPES.map(t => ({ id: t.id, label: t.en }))} />
-          <Chips label={he ? 'שלושה מיתרים' : 'Three strings'} cols={sets.length} value={setId} onChange={s => change(root, typeId, s)}
-            items={sets.map(s => ({ id: s.id, label: s.label }))} />
-        </div>
-      </div>
+    <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: desktop ? 30 : 20, width: '100%', maxWidth: 940, margin: '0 auto' }}>
+      <ChordStage desktop={desktop} name={name} empty="" line={<span dir="ltr" className="gc-notation">{notes.join(' · ')}</span>}
+        choose={{ label: he ? 'בחירת אקורד' : 'Choose a chord', onClick: () => { stop(); setChoosing(true); } }} />
 
-      <ChordStage desktop={desktop} name={name} empty="" line={<span dir="ltr" className="gc-notation">{notes.join(' · ')}</span>} />
+      {/* The strings stay out: going between them is what the tool is for. */}
+      <div style={{ width: '100%', maxWidth: 520, margin: '0 auto' }}>
+        <Chips label={he ? 'שלושה מיתרים' : 'Three strings'} cols={sets.length} value={setId} onChange={s => change(root, typeId, s)}
+          items={sets.map(s => ({ id: s.id, label: s.label }))} />
+      </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
         <div ref={scroller} onScroll={onScroll} dir="ltr" className="gc-no-scrollbar"
@@ -150,6 +147,16 @@ export function TriadsGenerator({ desktop }: { desktop?: boolean } = {}) {
       <div style={{ display: 'flex', justifyContent: 'center' }}>
         <PlayButton onPlay={play} label={playing ? (he ? 'עצירה' : 'Stop') : (he ? 'נגנו לאורך הצוואר' : 'Play up the neck')} />
       </div>
+
+      {choosing && (
+        <Sheet onClose={() => setChoosing(false)} maxWidth={480} title={he ? 'בחירת אקורד' : 'Choose a chord'}>
+          {/* The note first; every choice is heard, and none closes the window. */}
+          <Chips label={he ? 'תו השורש' : 'Root note'} cols={6} value={root} onChange={r => change(r, typeId, setId)}
+            items={ROOTS.map(r => ({ id: r, label: prettyNote(r) }))} />
+          <Chips label={he ? 'סוג' : 'Quality'} value={typeId} onChange={t => change(root, t, setId)}
+            items={TYPES.map(t => ({ id: t.id, label: t.en }))} />
+        </Sheet>
+      )}
 
       {info && (
         <Sheet onClose={() => setInfo(false)} maxWidth={360} kicker={<bdi dir="ltr" className="gc-notation">{prettyNote(root) + type.suffix}</bdi>} title={inversion[lang]}>
