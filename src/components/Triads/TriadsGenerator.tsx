@@ -3,12 +3,13 @@ import { Chord, Note } from '@tonaljs/tonal';
 import { playChord, unlockAudio } from '../../utils/audioPlayback';
 import { previewVoicing } from '../../utils/previewSound';
 import { prettyNote } from '../../utils/dotLabels';
-import { triadShapes, type TriadNote, type TriadType } from '../../utils/triads';
+import { nameTriad, triadShapes, type TriadType } from '../../utils/triads';
 import { getPick } from '../../services/pick';
 import { useLang } from '../../contexts/LanguageContext';
 import { useSetup } from '../../utils/setup';
 import { BASS_TUNINGS, TUNINGS } from '../../utils/musicTheory';
 import { Chips, ChordStage, PlayButton } from '../ChordBuilder/Stage';
+import { TopActions, TopButton } from '../Voicings/ChordActions';
 import { Neck, type NeckDot, type NeckShape } from '../Fretboard/Neck';
 import { Sheet } from '../Workspace/Sheet';
 import { T } from '../../theme';
@@ -17,6 +18,9 @@ import { T } from '../../theme';
 // Tap the name to pick a chord, and pick three strings: every way to play it there, on one neck. Each
 // shape has its own outline; tapping one lights it, sounds it and opens a small
 // window with its frets and inversion. Play goes through them from the nut up.
+//
+// And the other way round: mark three notes on the empty neck, and the title says
+// which chord they are. As in Intervals, nothing sounds then until Play.
 //
 // Left out on purpose: filters, sorting, a colour legend.
 
@@ -34,6 +38,7 @@ const SETS = [
   { id: 'ead', label: 'E · A · D', strings: [0, 1, 2] },
 ];
 // By the note at the bottom of the shape: the root, the 3rd or the 5th.
+const SUS = { sus4: ['1', '4', '5'], sus2: ['1', '2', '5'] };
 const INVERSIONS = [
   { en: 'Root position', he: 'מצב יסוד', lowEn: 'the root', lowHe: 'השורש' },
   { en: 'First inversion', he: 'היפוך ראשון', lowEn: 'the 3rd', lowHe: 'השלישית' },
@@ -42,7 +47,7 @@ const INVERSIONS = [
 const STRING_NAMES = ['E', 'A', 'D', 'G', 'B', 'E'];
 const PHONE_NECK = 860;   // the neck's width on a phone, where it scrolls sideways
 
-const middle = (s: TriadNote[]) => s.reduce((sum, n) => sum + n.fret, 0) / s.length;
+const middle = (s: { fret: number }[]) => s.reduce((sum, n) => sum + n.fret, 0) / s.length;
 
 export function TriadsGenerator({ desktop }: { desktop?: boolean } = {}) {
   const { lang } = useLang();
@@ -57,6 +62,9 @@ export function TriadsGenerator({ desktop }: { desktop?: boolean } = {}) {
   const [pickedShape, setChosen] = useState(0);
   const [info, setInfo] = useState(false);   // the chosen shape's window
   const [choosing, setChoosing] = useState(false);
+  // The notes being marked on the neck; null while the chord's own shapes are shown.
+  const [marked, setMarked] = useState<{ string: number; fret: number }[] | null>(null);
+  if (marked?.some(p => p.string >= neck.length)) setMarked([]);   // from guitar to bass
 
   const type = TYPES.find(t => t.id === typeId)!;
   const strings = SETS.find(s => s.id === setId)!.strings;
@@ -81,13 +89,34 @@ export function TriadsGenerator({ desktop }: { desktop?: boolean } = {}) {
   const choose = (i: number) => { stop(); setChosen(i); previewVoicing(shapes[i], openFreqs); setInfo(true); };
 
   /** Another chord or other strings: the hand stays where it is on the neck. */
-  const change = (r: string, t: TriadType, set: string) => {
+  const change = (r: string, t: TriadType, set: string, sound = true) => {
     stop();
     const next = triadShapes(Note.chroma(r) ?? 0, t, SETS.find(s => s.id === set)!.strings, neck);
-    const here = middle(shapes[chosen]);
+    const here = middle(marked?.length ? marked : shapes[chosen]);
     const i = next.reduce((best, s, k) => (Math.abs(middle(s) - here) < Math.abs(middle(next[best]) - here) ? k : best), 0);
-    setRoot(r); setTypeId(t); setSetId(set); setChosen(i);
-    previewVoicing(next[i], openFreqs);
+    setRoot(r); setTypeId(t); setSetId(set); setChosen(i); setMarked(null);
+    if (sound) previewVoicing(next[i], openFreqs);
+  };
+
+  // ── Marking notes ────────────────────────────────────────────────────────
+  const midiAt = (p: { string: number; fret: number }) => neck[p.string] + p.fret;
+  const left = marked ? 3 - new Set(marked.map(p => midiAt(p) % 12)).size : 0;
+  const found = marked && left === 0 ? nameTriad(marked.map(midiAt)) : null;
+  const foundSuffix = found && (TYPES.find(t => t.id === found.type)?.suffix ?? found.type);
+  const foundName = found && ROOTS[found.root] + foundSuffix;
+  const foundNotes = foundName ? Chord.get(foundName).notes.map(prettyNote) : [];
+  const foundDegrees = found && (found.type === 'sus4' || found.type === 'sus2' ? SUS[found.type] : TYPES.find(t => t.id === found.type)!.degrees);
+  const lowest = found && marked ? found.tones.indexOf(Math.min(...marked.map(midiAt)) % 12) : 0;
+  /** One note on a string; once there are three, the next tap starts over. */
+  const mark = (p: { string: number; fret: number }) => {
+    stop();
+    setMarked(m => (!m || left === 0 ? [p] : [...m.filter(x => x.string !== p.string), p]));
+  };
+  /** Back to every shape: of the chord that was found, near where it was marked. */
+  const showAll = () => {
+    if (!found || !marked || found.type === 'sus4' || found.type === 'sus2') { setMarked(null); return; }
+    const on = marked.map(p => p.string).sort().join();
+    change(ROOTS[found.root], found.type, sets.find(s => s.strings.join() === on)?.id ?? setId, false);
   };
 
   // On a phone the neck is wider than the screen: bring the chosen shape to the middle.
@@ -113,24 +142,41 @@ export function TriadsGenerator({ desktop }: { desktop?: boolean } = {}) {
 
   // ── The neck ─────────────────────────────────────────────────────────────
   const key = `${name}-${setId}`;
-  const dots: NeckDot[] = shapes.flatMap((s, i) => s.map(n => ({
+  const dots: NeckDot[] = marked ? marked.map(p => {
+    const tone = found ? found.tones.indexOf(midiAt(p) % 12) : -1;
+    return {
+      ...p, id: `mark-${p.string}`, kind: tone === 0 ? 'root' : 'tone',
+      ...(tone >= 0 && { label: foundDegrees![tone], note: foundNotes[tone] }),
+      ...(left > 0 && { onTap: () => setMarked(marked.filter(x => x !== p)) }),   // a slip of the finger
+    };
+  }) : shapes.flatMap((s, i) => s.map(n => ({
     string: n.string, fret: n.fret, id: `${key}-${i}-${n.tone}`,
     label: type.degrees[n.tone], note: notes[n.tone], kind: n.tone === 0 ? 'root' as const : 'tone' as const,
     onChoose: i === chosen ? undefined : () => choose(i),
   })));
-  const outlines: NeckShape[] = shapes.map((s, i) => ({
+  const outlines: NeckShape[] = marked ? [] : shapes.map((s, i) => ({
     id: `${key}-${i}`, cells: s, chosen: i === chosen, onChoose: () => choose(i),
     label: he ? `צורה ${i + 1} מתוך ${shapes.length}, שריגים ${s.map(n => n.fret).join(' ')}` : `Shape ${i + 1} of ${shapes.length}, frets ${s.map(n => n.fret).join(' ')}`,
   }));
 
   return (
     <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: desktop ? 30 : 20, width: '100%', maxWidth: 940, margin: '0 auto' }}>
-      <ChordStage desktop={desktop} name={name} empty="" line={<span dir="ltr" className="gc-notation">{notes.join(' · ')}</span>}
+      <ChordStage desktop={desktop} name={marked ? foundName ?? '?' : name} empty="" line={marked ? (
+        <span aria-live="polite" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {found ? (<>
+            <bdi dir="ltr" className="gc-notation">{foundNotes.join(' · ')}</bdi>
+            {!(found.type in SUS) && <><span aria-hidden style={{ width: 1, height: 14, background: 'rgba(255,255,255,0.28)' }} />{INVERSIONS[lowest][lang]}</>}
+          </>) : left === 3 ? (he ? 'סמנו שלושה תווים על הצוואר' : 'Mark three notes on the neck')
+            : left === 2 ? (he ? 'עוד שני תווים' : 'Two more notes')
+            : left === 1 ? (he ? 'עוד תו אחד' : 'One more note')
+            : (he ? 'שלושת התווים האלה הם לא טריאדה' : 'These three notes are not a triad')}
+        </span>
+      ) : <span dir="ltr" className="gc-notation">{notes.join(' · ')}</span>}
         choose={{ label: he ? 'בחירת אקורד' : 'Choose a chord', onClick: () => { stop(); setChoosing(true); } }} />
 
       {/* The strings stay out: going between them is what the tool is for. */}
       <div style={{ width: '100%', maxWidth: 520, margin: '0 auto' }}>
-        <Chips label={he ? 'שלושה מיתרים' : 'Three strings'} cols={sets.length} value={setId} onChange={s => change(root, typeId, s)}
+        <Chips label={he ? 'שלושה מיתרים' : 'Three strings'} cols={sets.length} value={marked ? null : setId} onChange={s => change(root, typeId, s)}
           items={sets.map(s => ({ id: s.id, label: s.label }))} />
       </div>
 
@@ -138,15 +184,20 @@ export function TriadsGenerator({ desktop }: { desktop?: boolean } = {}) {
         <div ref={scroller} onScroll={onScroll} dir="ltr" className="gc-no-scrollbar"
           style={desktop ? undefined : { overflowX: 'auto', scrollbarWidth: 'none', margin: '0 -16px', padding: '8px 16px 0', maskImage: fade, WebkitMaskImage: fade }}>
           <div style={{ width: desktop ? '100%' : PHONE_NECK }}>
-            <Neck openMidi={neck} dots={dots} shapes={outlines} inUse={strings} label={he ? `הצורות של ${name} על הצוואר` : `${name} shapes on the neck`} />
+            <Neck openMidi={neck} dots={dots} shapes={outlines} inUse={marked ? neck.map((_, s) => s) : strings} onPlace={mark} silent={!!marked}
+              label={marked ? undefined : he ? `הצורות של ${name} על הצוואר` : `${name} shapes on the neck`} />
           </div>
         </div>
-        {!desktop && <span style={{ fontSize: 13, color: T.textMuted, textAlign: 'center' }}>{he ? 'גררו את הצוואר הצידה · הקישו על צורה' : 'Drag the neck sideways · Tap a shape'}</span>}
+        {!desktop && <span style={{ fontSize: 13, color: T.textMuted, textAlign: 'center' }}>{marked ? (he ? 'גררו את הצוואר הצידה · הקישו על תו' : 'Drag the neck sideways · Tap a note') : (he ? 'גררו את הצוואר הצידה · הקישו על צורה' : 'Drag the neck sideways · Tap a shape')}</span>}
       </div>
 
-      <div style={{ display: 'flex', justifyContent: 'center' }}>
-        <PlayButton onPlay={play} label={playing ? (he ? 'עצירה' : 'Stop') : (he ? 'נגנו לאורך הצוואר' : 'Play up the neck')} />
-      </div>
+      <TopActions>
+        <PlayButton onPlay={marked ? () => unlockAudio().then(() => playChord(marked, openFreqs)) : play} disabled={!!marked && left > 0}
+          label={playing ? (he ? 'עצירה' : 'Stop') : (he ? 'נגנו' : 'Play')} />
+        <TopButton minWidth={174} onClick={() => { stop(); if (marked) showAll(); else setMarked([]); }}>
+          {marked ? (he ? 'כל הצורות' : 'All shapes') : (he ? 'סימון על הצוואר' : 'Mark notes')}
+        </TopButton>
+      </TopActions>
 
       {choosing && (
         <Sheet onClose={() => setChoosing(false)} maxWidth={480} title={he ? 'בחירת אקורד' : 'Choose a chord'}>

@@ -34,3 +34,23 @@ export function triadShapes(rootPc: number, type: TriadType, strings: readonly n
   }
   return shapes.sort((a, b) => Math.min(...a.map(n => n.fret)) - Math.min(...b.map(n => n.fret)));
 }
+
+// ── Naming the notes someone marks ───────────────────────────────────────────
+
+const NAMED: { type: TriadType | 'sus4' | 'sus2'; steps: number[] }[] = [
+  ...(['major', 'minor', 'dim', 'aug'] as const).map(type => ({ type, steps: TRIAD_STEPS[type] as number[] })),
+  { type: 'sus4', steps: [0, 5, 7] },
+  { type: 'sus2', steps: [0, 2, 7] },
+];
+
+/** The three-note chord these notes make, if they make one. Where the same notes
+ *  have two names (aug, sus), the lowest note is taken for the root if it can be. */
+export function nameTriad(midis: readonly number[]) {
+  const low = Math.min(...midis) % 12;
+  const pcs = [...new Set(midis.map(m => m % 12))];
+  if (pcs.length !== 3) return null;
+  const fits = [low, ...pcs.filter(pc => pc !== low)].flatMap(root => NAMED
+    .filter(c => c.steps.every(s => pcs.includes((root + s) % 12)))
+    .map(c => ({ root, type: c.type, tones: c.steps.map(s => (root + s) % 12) })));
+  return fits[0] ?? null;
+}

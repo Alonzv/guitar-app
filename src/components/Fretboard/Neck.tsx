@@ -33,6 +33,8 @@ export interface NeckDot {
   id?: string;
   /** Part of a shape that is not the chosen one: dimmed, and a tap chooses it. */
   onChoose?: () => void;
+  /** A tap does this instead of flipping numbers and names. */
+  onTap?: () => void;
 }
 
 /** A group of dots wrapped in one outline, so it reads as a single shape. */
@@ -201,21 +203,12 @@ export function Neck({
         );
       })()}
 
-      {/* Shapes: the dots' hull, padded and rounded; the chosen one is outlined */}
-      {shapes?.map(sh => (
-        <g key={sh.id} role="button" tabIndex={0} aria-pressed={sh.chosen} aria-label={sh.label} className="su-neck-shape" style={{ cursor: 'pointer' }}
-          onClick={sh.onChoose} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sh.onChoose(); } }}>
-          <path d={outline(sh.cells.map(c => xy(fretMid(c.fret), strC(c.string))), R + 11)}
-            fill={T.text} fillOpacity={sh.chosen ? 0.18 : 0.1} stroke={sh.chosen ? T.text : 'none'} strokeWidth={2} />
-        </g>
-      ))}
-
       {linked && dots.length > 1 && (() => {
         const [p, q] = dots.map(d => xy(fretMid(d.fret), strC(d.string)));
         return <line x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={T.text} strokeWidth={2} />;
       })()}
 
-      {/* Empty spots, under the dots */}
+      {/* Empty spots, under the shapes and the dots */}
       {onPlace && Array.from({ length: strings }, (_, s) => Array.from({ length: to - from + 1 }, (_, i) => from + i).map(f => {
         const p = xy(fretMid(f), strC(s));
         const w = vertical ? SP_STR : f === 0 ? OPEN : SP_FRET, h = vertical ? (f === 0 ? OPEN : SP_FRET) : SP_STR;
@@ -226,6 +219,15 @@ export function Neck({
             onClick={press} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(); } }} />
         );
       }))}
+
+      {/* Shapes: the dots' hull, padded and rounded; the chosen one is outlined */}
+      {shapes?.map(sh => (
+        <g key={sh.id} role="button" tabIndex={0} aria-pressed={sh.chosen} aria-label={sh.label} className="su-neck-shape" style={{ cursor: 'pointer' }}
+          onClick={sh.onChoose} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sh.onChoose(); } }}>
+          <path d={outline(sh.cells.map(c => xy(fretMid(c.fret), strC(c.string))), R + 11)}
+            fill={T.text} fillOpacity={sh.chosen ? 0.18 : 0.1} stroke={sh.chosen ? T.text : 'none'} strokeWidth={2} />
+        </g>
+      ))}
 
       {/* Dots */}
       {dots.filter(d => d.fret >= from && d.fret <= to && d.string < strings).map(d => {
@@ -240,8 +242,8 @@ export function Neck({
           <g key={d.id ?? `${d.string}-${d.fret}`} role="button" tabIndex={kind === 'faded' || d.onChoose ? -1 : 0} aria-label={name}
             data-f={d.fret} className="su-neck-dot"
             style={{ cursor: 'pointer', opacity: kind === 'faded' ? 0.18 : d.onChoose ? 0.6 : 1, scale: kind === 'faded' ? '0.8' : '1' }}
-            onClick={() => (d.onChoose ?? (() => press(d)))()}
-            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(d); } }}>
+            onClick={() => (d.onChoose ?? d.onTap ?? (() => press(d)))()}
+            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (d.onTap ?? (() => press(d)))(); } }}>
             <Dot x={p.x} y={p.y} r={R} glow={!d.onChoose && sounding.midi(midiOf(d))} ringColor={T.primary}>
               <circle r={R} fill={fill} stroke={kind === 'ghost' ? T.textMuted : T.text} strokeWidth={isOpen || kind === 'ghost' ? 2 : 0} />
               <text y={3.6} textAnchor="middle" fontSize={text.length > 2 ? 8.5 : 10} fill={ink} fontWeight={700}
