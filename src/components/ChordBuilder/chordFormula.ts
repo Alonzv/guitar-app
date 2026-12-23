@@ -91,12 +91,12 @@ export function dotTexts(voicing: FretPosition[], name: string | null | undefine
 
 /** SHAPE / FRETS / NOTES for the meta row: "x32010", "0–3", "C E G". */
 export function shapeMeta(voicing: FretPosition[], tuning?: string[], capo = 0) {
-  const byString = Array.from({ length: 6 }, (_, s) => voicing.find(p => p.string === s));
+  const byString = Array.from({ length: tuning?.length ?? 6 }, (_, s) => voicing.filter(p => p.string === s));
   // "x32010"; with a two-digit fret anywhere, dashes keep it readable: "x-12-14-14-13-12".
-  const parts = byString.map(p => (p ? String(p.fret) : 'x'));
+  const parts = byString.map(ps => ps.map(p => p.fret).join('+') || 'x');
   const shape = parts.some(t => t.length > 1) ? parts.join('-') : parts.join('');
   const frets = voicing.map(p => p.fret);
   const lo = frets.length ? Math.min(...frets) : 0, hi = frets.length ? Math.max(...frets) : 0;
-  const notes = [...byString].filter((p): p is FretPosition => !!p).map(p => fretToNote(p.string, p.fret, tuning, capo));
+  const notes = byString.flat().map(p => fretToNote(p.string, p.fret, tuning, capo));
   return { shape, frets: lo === hi ? String(lo) : `${lo}–${hi}`, notes: [...new Set(notes)].join(' ') };
 }

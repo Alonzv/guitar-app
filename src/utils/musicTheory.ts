@@ -33,11 +33,16 @@ export const BASS_TUNINGS: Tuning[] = [
   { name: 'bassDStd',     label: 'D Standard (1↓)',    notes: ['D1','G1','C2','F2'],     openFreqs: [36.71, 49.0, 65.41, 87.31] },
 ];
 
+/** The tunings to choose from beside this one: a bass's or a guitar's. */
+export const tuningsLike = (t: Tuning) => (t.notes.length === 4 ? BASS_TUNINGS : TUNINGS);
+
 export const STANDARD_TUNING: Note[] = TUNINGS[0].notes;
 export const FRET_COUNT = 12;
 export const STRING_COUNT = 6;
 /** MIDI values for open strings in standard tuning (index 0 = low E2). */
 export const STANDARD_OPEN_MIDI = [40, 45, 50, 55, 59, 64] as const;
+/** The same on a four-string bass (index 0 = low E1). */
+export const BASS_OPEN_MIDI = [28, 33, 38, 43] as const;
 /** All 12 chromatic pitch classes using sharp notation. */
 export const ALL_NOTES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'] as const;
 

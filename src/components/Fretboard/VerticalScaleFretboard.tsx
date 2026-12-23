@@ -8,13 +8,15 @@ interface Props {
   root: string;          // scale root, e.g. "G"
   type: string;          // scale type, e.g. "major"
   tuning?: string[];
+  /** 4 for a bass: the four lower strings. */
+  strings?: number;
 }
 
 // Vertical neck: strings as columns (low E … high e, left→right),
 // frets as rows (0/open at top → 12 at bottom). Fits mobile portrait.
 const COL_STR = ['E', 'A', 'D', 'G', 'B', 'e'];
 
-export const VerticalScaleFretboard: React.FC<Props> = ({ root, type, tuning }) => {
+export const VerticalScaleFretboard: React.FC<Props> = ({ root, type, tuning, strings = STRING_COUNT }) => {
   const names = useDotNames();
   const scale = Scale.get(`${root} ${type}`);
   const scaleChromas = new Set(
@@ -27,7 +29,7 @@ export const VerticalScaleFretboard: React.FC<Props> = ({ root, type, tuning }) 
   const ROW_H = 26;
   const TOP = 22;        // room for open-string notes + string labels
   const LEFT = 16;
-  const W = LEFT * 2 + (STRING_COUNT - 1) * COL_W;
+  const W = LEFT * 2 + (strings - 1) * COL_W;
   const H = TOP + (FRET_COUNT + 0.5) * ROW_H + 6;
 
   const colX = (s: number) => LEFT + s * COL_W;
@@ -37,7 +39,7 @@ export const VerticalScaleFretboard: React.FC<Props> = ({ root, type, tuning }) 
     scaleChromas.has(TonalNote.chroma(fretToNote(s, f, tuning)) ?? -1);
 
   const dots: { s: number; f: number; note: string; isRoot: boolean }[] = [];
-  for (let s = 0; s < STRING_COUNT; s++) {
+  for (let s = 0; s < strings; s++) {
     for (let f = 0; f <= FRET_COUNT; f++) {
       if (inScale(s, f)) {
         const note = fretToNote(s, f, tuning);
@@ -49,11 +51,11 @@ export const VerticalScaleFretboard: React.FC<Props> = ({ root, type, tuning }) 
   const DOT_FRETS = [3, 5, 7, 9];
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', maxWidth: 280, display: 'block', margin: '0 auto' }}>
+    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', maxWidth: (280 * W) / 222, display: 'block', margin: '0 auto' }}>
 
       {/* Fretboard background */}
       <rect x={LEFT} y={TOP - 3}
-        width={(STRING_COUNT - 1) * COL_W} height={rowY(FRET_COUNT) - TOP + 3}
+        width={(strings - 1) * COL_W} height={rowY(FRET_COUNT) - TOP + 3}
         fill="var(--gc-fretboard-bg)" />
 
       {/* Inlay markers */}
@@ -66,22 +68,22 @@ export const VerticalScaleFretboard: React.FC<Props> = ({ root, type, tuning }) 
       {/* Fret lines (rows) */}
       {Array.from({ length: FRET_COUNT + 1 }).map((_, f) => (
         <line key={f}
-          x1={LEFT} y1={rowY(f)} x2={LEFT + (STRING_COUNT - 1) * COL_W} y2={rowY(f)}
+          x1={LEFT} y1={rowY(f)} x2={LEFT + (strings - 1) * COL_W} y2={rowY(f)}
           stroke="var(--gc-fretboard-fret)" strokeWidth={1.5} />
       ))}
 
       {/* Strings (columns) — thicker toward the low E */}
-      {Array.from({ length: STRING_COUNT }).map((_, s) => (
+      {Array.from({ length: strings }).map((_, s) => (
         <line key={s}
           x1={colX(s)} y1={TOP} x2={colX(s)} y2={rowY(FRET_COUNT)}
           stroke="var(--gc-fretboard-str)" strokeWidth={2.6 - s * 0.32} />
       ))}
 
       {/* Nut — drawn last to cover overlapping lines */}
-      <rect x={LEFT - 1} y={TOP - 4} width={(STRING_COUNT - 1) * COL_W + 2} height={7} fill="var(--gc-fretboard-nut)" />
+      <rect x={LEFT - 1} y={TOP - 4} width={(strings - 1) * COL_W + 2} height={7} fill="var(--gc-fretboard-nut)" />
 
       {/* String labels (top) */}
-      {COL_STR.map((lbl, s) => (
+      {COL_STR.slice(0, strings).map((lbl, s) => (
         <text key={s} x={colX(s)} y={11} textAnchor="middle" fontSize={9} fontWeight={700} fontFamily="var(--gc-mono)" fill={T.textMuted}>
           {lbl}
         </text>

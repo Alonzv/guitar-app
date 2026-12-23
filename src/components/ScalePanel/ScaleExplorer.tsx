@@ -5,7 +5,7 @@ import { Neck, type NeckDot } from '../Fretboard/Neck';
 import { prettyNote } from '../../utils/dotLabels';
 import { getScalePositions } from '../../utils/scaleUtils';
 import { scaleBoxes } from '../../utils/scaleBoxes';
-import { STANDARD_OPEN_MIDI } from '../../utils/musicTheory';
+import { useSetup } from '../../utils/setup';
 import { keyRoot } from '../../utils/melodyChords';
 import { playScale } from '../../utils/audioPlayback';
 import { T } from '../../theme';
@@ -83,6 +83,7 @@ function relativeOf(root: Note, type: string): { root: Note; type: string } | nu
 export function ScaleExplorer({ desktop }: { desktop?: boolean } = {}) {
   const { lang } = useLang();
   const he = lang === 'he';
+  const { bass, neck } = useSetup();
   // Opens on C major rather than an empty neck.
   const [root, setRoot] = useState<Note>('C');
   const [type, setType] = useState('major');
@@ -91,15 +92,15 @@ export function ScaleExplorer({ desktop }: { desktop?: boolean } = {}) {
   const [choosing, setChoosing] = useState(false);
 
   const scale = useMemo(() => spelled(root, type), [root, type]);
-  const boxes = useMemo(() => scaleBoxes(chroma(root), type), [root, type]);
+  const boxes = useMemo(() => scaleBoxes(chroma(root), type, neck), [root, type, neck]);
   const relative = relativeOf(root, type);
   const tonic = scale.notes[0];
 
   // The neck runs to fret 15; frets 13–15 repeat 1–3 an octave up.
   const everywhere = useMemo(() => {
-    const ps = getScalePositions(root, type);
+    const ps = getScalePositions(root, type).filter(p => p.string < neck.length);   // a bass is the four lower strings
     return [...ps, ...ps.filter(p => p.fret >= 1 && p.fret <= 3).map(p => ({ ...p, fret: p.fret + 12 }))];
-  }, [root, type]);
+  }, [root, type, neck]);
   const shown = pos === null ? everywhere : boxes[pos];
 
   // Each dot is named by its note's place in the scale and which one of them it
@@ -108,16 +109,16 @@ export function ScaleExplorer({ desktop }: { desktop?: boolean } = {}) {
   const dotIds = useMemo(() => {
     const ids = new Map<string, string>(), seen = new Map<string, number>();
     [...everywhere].sort((a, b) => a.string - b.string || a.fret - b.fret).forEach(p => {
-      const k = `${p.string}:${scale.notes.findIndex(n => chroma(n) === (STANDARD_OPEN_MIDI[p.string] + p.fret) % 12)}`;
+      const k = `${p.string}:${scale.notes.findIndex(n => chroma(n) === (neck[p.string] + p.fret) % 12)}`;
       const n = seen.get(k) ?? 0;
       seen.set(k, n + 1);
       ids.set(`${p.string}-${p.fret}`, `${k}:${n}`);
     });
     return ids;
-  }, [everywhere, scale]);
+  }, [everywhere, scale, neck]);
 
   const dots: NeckDot[] = shown.map(p => {
-    const i = scale.notes.findIndex(n => chroma(n) === (STANDARD_OPEN_MIDI[p.string] + p.fret) % 12);
+    const i = scale.notes.findIndex(n => chroma(n) === (neck[p.string] + p.fret) % 12);
     return {
       ...p, id: dotIds.get(`${p.string}-${p.fret}`),
       note: prettyNote(scale.notes[i]), label: DEGREE[scale.intervals[i]] ?? String(i + 1),
@@ -125,16 +126,19 @@ export function ScaleExplorer({ desktop }: { desktop?: boolean } = {}) {
     };
   });
 
+  /** Where a scale starts when it is played: on a bass, its lowest root. */
+  const lowRoot = (r: Note) => (bass ? 28 + ((chroma(r) - 4 + 12) % 12) : 48 + chroma(r));
   const octave = (r: Note, ty: string) => {
-    const base = 48 + chroma(r);
+    const base = lowRoot(r);
     return [...Scale.get(`C ${ty}`).notes.map(n => base + chroma(n)), base + 12];
   };
-  // A position is played as it lies, from its lowest root to its highest.
+  // A position is played as it lies, from its lowest root to its highest. With
+  // one root in it, as a bass's can be, all of it is played.
   const play = () => {
-    if (pos === null) { playScale(octave(root, type)); return; }
-    const midis = boxes[pos].map(p => STANDARD_OPEN_MIDI[p.string] + p.fret);
+    if (pos === null) { playScale(octave(root, type), bass); return; }
+    const midis = boxes[pos].map(p => neck[p.string] + p.fret);
     const roots = midis.filter(m => m % 12 === chroma(root));
-    playScale(midis.filter(m => m >= roots[0] && m <= roots[roots.length - 1]));
+    playScale(roots.length > 1 ? midis.filter(m => m >= roots[0] && m <= roots[roots.length - 1]) : midis, bass);
   };
   const go = (r: Note, ty: string) => { setRoot(r); setType(ty); setOnly(null); };
 
@@ -172,7 +176,7 @@ export function ScaleExplorer({ desktop }: { desktop?: boolean } = {}) {
           <div role="group" aria-label={he ? 'תווי הסולם' : 'The scale\u2019s notes'} style={{ display: 'flex' }}>
             {scale.notes.map((n, i) => (
               <button key={i} aria-pressed={only === i} className="gc-no-bar gc-notation"
-                onClick={() => { setOnly(only === i ? null : i); previewMidi(60 + ((chroma(n) - chroma(tonic) + 12) % 12) + chroma(tonic)); }}
+                onClick={() => { setOnly(only === i ? null : i); previewMidi(lowRoot(tonic) + ((chroma(n) - chroma(tonic) + 12) % 12) + (bass ? 0 : 12), 0.7, bass); }}
                 style={{ minWidth: desktop ? 40 : 30, height: 36, padding: '0 4px', borderRadius: 18, fontSize: 17, fontWeight: 600,
                   background: only === i ? T.text : 'transparent', color: only === i ? '#000' : T.text, opacity: only !== null && only !== i ? 0.5 : 1,
                   transition: 'opacity 200ms ease, background-color 200ms ease' }}>
@@ -195,8 +199,8 @@ export function ScaleExplorer({ desktop }: { desktop?: boolean } = {}) {
 
       {!desktop && controls}
       <div ref={neckRef} style={{ borderRadius: 26, background: T.bgCard, padding: desktop ? '20px 18px 14px' : '18px 12px 14px' }}>
-        <div dir="ltr" style={desktop ? undefined : { width: '100%', maxWidth: 230, margin: '0 auto' }}>
-          <Neck dots={dots} from={from} to={to} vertical={!desktop} label={`${tonic} ${labelOf(type)}`} />
+        <div dir="ltr" style={desktop ? undefined : { width: '100%', maxWidth: bass ? 166 : 230, margin: '0 auto' }}>
+          <Neck openMidi={neck} dots={dots} from={from} to={to} vertical={!desktop} label={`${tonic} ${labelOf(type)}`} />
         </div>
       </div>
 
@@ -204,14 +208,14 @@ export function ScaleExplorer({ desktop }: { desktop?: boolean } = {}) {
 
       {choosing && (
         <Sheet onClose={() => setChoosing(false)} maxWidth={480} title={he ? 'בחירת סולם' : 'Choose a scale'}>
+          {/* The note first, then the kind; both can be changed before closing. */}
+          <Chips label={he ? 'תו השורש' : 'Root note'} cols={6} value={root} onChange={n => { setRoot(n); setOnly(null); previewNote(n, bass ? 2 : 3, bass); }}
+            items={ALL_NOTES.map(n => ({ id: n, label: prettyNote(spelled(n, type).notes[0]) }))} />
           {SCALE_GROUPS.map(g => (
             <Chips key={g.label} label={he ? GROUP_HE[g.label] : g.label} value={type}
               onChange={id => { go(root, id); previewRun(octave(root, id)); }}
               items={g.scales.map(s => ({ id: s.id, label: s.label }))} />
           ))}
-          {/* Choosing the note closes the window, as in the Circle of Fifths. */}
-          <Chips label={he ? 'תו השורש' : 'Root note'} cols={6} value={root} onChange={n => { setRoot(n); previewNote(n); setChoosing(false); }}
-            items={ALL_NOTES.map(n => ({ id: n, label: prettyNote(spelled(n, type).notes[0]) }))} />
         </Sheet>
       )}
     </div>

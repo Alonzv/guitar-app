@@ -75,7 +75,7 @@ function ChordCard({ name, shape, note, lit, onOpen, openLabel }: {
       </button>
       <span style={{ height: 16, fontSize: 12, lineHeight: '16px', color: T.textMuted, textAlign: 'center', whiteSpace: 'nowrap' }}>{note}</span>
       <div style={{ width: '100%', maxWidth: 140, alignSelf: 'center' }}>
-        <ChordBox dots={dotsOf(shape, name, tuning.notes)} label={shown} />
+        <ChordBox strings={tuning.notes.length} dots={dotsOf(shape, name, tuning.notes)} label={shown} />
       </div>
     </>
   );
@@ -88,7 +88,7 @@ const nowOf = (c: ChordInProgression) => c.swap ?? c.chord.name;
 function InSong() {
   const { lang } = useLang();
   const he = lang === 'he';
-  const { bpm, tuning } = useSetup();
+  const { bpm, tuning, guitarTuning } = useSetup();
   const list = useChordList(swappedChords);
   const { hear, stop: quiet } = useSequence();
   const [side, setSide] = useState<'before' | 'after'>('after');
@@ -164,14 +164,14 @@ function InSong() {
     moved.splice(to, 0, ...moved.splice(from, 1));
     swappedChords.set(moved);
   });
-  const add = (name: string) => { stop(); swappedChords.setNames([...names, name], tuning.notes); };
+  const add = (name: string) => { stop(); swappedChords.setNames([...names, name], guitarTuning.notes); };
 
   if (!list.length) {
     return (
       <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 22, width: '100%', maxWidth: 640, margin: '0 auto' }}>
         <span className="su-sub">{he ? 'הוסיפו את האקורדים של השיר, או התחילו ממהלך מוכר.' : 'Add the chords of your song, or start from a familiar progression.'}</span>
         <AddChord onAdd={add} />
-        <ExampleChips onPick={n => swappedChords.setNames(n, tuning.notes)} title={he ? 'מהלכים מוכרים' : 'Familiar progressions'} />
+        <ExampleChips onPick={n => swappedChords.setNames(n, guitarTuning.notes)} title={he ? 'מהלכים מוכרים' : 'Familiar progressions'} />
       </div>
     );
   }

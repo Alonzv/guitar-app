@@ -257,14 +257,15 @@ function synthesizeScaleNote(ctx: AudioContext, freq: number, startTime: number)
 export interface FretPos { string: number; fret: number; }
 
 /** Play scale notes sequentially. Call from a user-gesture handler. */
-export function playScale(midiNotes: number[]): void {
+export function playScale(midiNotes: number[], bass = false): void {
   if (midiNotes.length === 0) return;
   unlockAudio().then(() => {
     const ctx = getSharedContext();
     // Use 0.3s start offset to give the context time to start after unlock
     midiNotes.forEach((midi, i) => {
       const freq = 440 * Math.pow(2, (midi - 69) / 12);
-      synthesizeScaleNote(ctx, freq, ctx.currentTime + 0.3 + i * 0.35);
+      if (bass) synthesizeBassNote(ctx, midi, ctx.currentTime + 0.3 + i * 0.35, 0.33, getOutputNode());
+      else synthesizeScaleNote(ctx, freq, ctx.currentTime + 0.3 + i * 0.35);
     });
     emitNotes(midiNotes.map((midi, i) => ({ midi, delayMs: 300 + i * 350, durMs: 340 })));
     // Dismiss Now Playing after last note finishes: 0.3 + n*0.35 + 0.4s
@@ -315,18 +316,20 @@ export function playInterval(
   midiA: number,
   midiB: number,
   mode: IntervalPlayMode = 'melodic',
+  bass = false,
 ): void {
   unlockAudio().then(() => {
     const ctx = getSharedContext();
     const t0 = ctx.currentTime + 0.12;
+    const note = bass ? (m: number, t: number, d: number) => synthesizeBassNote(ctx, m, t, d, getOutputNode()) : (m: number, t: number, d: number) => synthesizeIntervalNote(ctx, m, t, d);
     if (mode === 'harmonic') {
-      synthesizeIntervalNote(ctx, midiA, t0, 1.5);
-      synthesizeIntervalNote(ctx, midiB, t0, 1.5);
+      note(midiA, t0, 1.5);
+      note(midiB, t0, 1.5);
       emitNotes([{ midi: midiA, delayMs: 120, durMs: 900 }, { midi: midiB, delayMs: 120, durMs: 900 }]);
       suppressNowPlaying(2200);
     } else {
-      synthesizeIntervalNote(ctx, midiA, t0, 0.7);
-      synthesizeIntervalNote(ctx, midiB, t0 + 0.62, 1.1);
+      note(midiA, t0, 0.7);
+      note(midiB, t0 + 0.62, 1.1);
       emitNotes([{ midi: midiA, delayMs: 120, durMs: 560 }, { midi: midiB, delayMs: 740, durMs: 700 }]);
       suppressNowPlaying(2400);
     }
@@ -334,14 +337,15 @@ export function playInterval(
 }
 
 /** Two notes one after the other, then together. */
-export function playIntervalTwice(low: number, high: number): void {
+export function playIntervalTwice(low: number, high: number, bass = false): void {
   unlockAudio().then(() => {
     const ctx = getSharedContext();
     const t0 = ctx.currentTime + 0.12;
-    synthesizeIntervalNote(ctx, low, t0, 0.7);
-    synthesizeIntervalNote(ctx, high, t0 + 0.62, 0.9);
-    synthesizeIntervalNote(ctx, low, t0 + 1.6, 1.5);
-    synthesizeIntervalNote(ctx, high, t0 + 1.6, 1.5);
+    const note = bass ? (m: number, t: number, d: number) => synthesizeBassNote(ctx, m, t, d, getOutputNode()) : (m: number, t: number, d: number) => synthesizeIntervalNote(ctx, m, t, d);
+    note(low, t0, 0.7);
+    note(high, t0 + 0.62, 0.9);
+    note(low, t0 + 1.6, 1.5);
+    note(high, t0 + 1.6, 1.5);
     emitNotes([
       { midi: low, delayMs: 120, durMs: 560 }, { midi: high, delayMs: 740, durMs: 700 },
       { midi: low, delayMs: 1720, durMs: 900 }, { midi: high, delayMs: 1720, durMs: 900 },

@@ -5,6 +5,8 @@ import { previewVoicing } from '../../utils/previewSound';
 import { prettyNote } from '../../utils/dotLabels';
 import { triadShapes, type TriadNote, type TriadType } from '../../utils/triads';
 import { useLang } from '../../contexts/LanguageContext';
+import { useSetup } from '../../utils/setup';
+import { BASS_TUNINGS, TUNINGS } from '../../utils/musicTheory';
 import { Chips, ChordStage, PlayButton } from '../ChordBuilder/Stage';
 import { Neck, type NeckDot, type NeckShape } from '../Fretboard/Neck';
 import { Sheet } from '../Workspace/Sheet';
@@ -46,15 +48,20 @@ export function TriadsGenerator({ desktop }: { desktop?: boolean } = {}) {
   const he = lang === 'he';
   const [root, setRoot] = useState('C');
   const [typeId, setTypeId] = useState<TriadType>('major');
-  const [setId, setSetId] = useState('gbe');
-  const [chosen, setChosen] = useState(0);
+  const { bass, neck } = useSetup();
+  const openFreqs = (bass ? BASS_TUNINGS : TUNINGS)[0].openFreqs;
+  const sets = SETS.filter(s => s.strings[2] < neck.length);   // a bass has the four lower strings
+  const [pickedSet, setSetId] = useState('gbe');
+  const setId = (sets.find(s => s.id === pickedSet) ?? sets[0]).id;
+  const [pickedShape, setChosen] = useState(0);
   const [info, setInfo] = useState(false);   // the chosen shape's window
 
   const type = TYPES.find(t => t.id === typeId)!;
   const strings = SETS.find(s => s.id === setId)!.strings;
   const name = root + type.suffix;
   const notes = Chord.get(name).notes.map(prettyNote);
-  const shapes = useMemo(() => triadShapes(Note.chroma(root) ?? 0, typeId, strings), [root, typeId, strings]);
+  const shapes = useMemo(() => triadShapes(Note.chroma(root) ?? 0, typeId, strings, neck), [root, typeId, strings, neck]);
+  const chosen = Math.min(pickedShape, shapes.length - 1);
 
   // ── Playing ──────────────────────────────────────────────────────────────
   const [playing, setPlaying] = useState(false);
@@ -65,20 +72,20 @@ export function TriadsGenerator({ desktop }: { desktop?: boolean } = {}) {
     if (playing) { stop(); return; }
     unlockAudio().then(() => {
       setPlaying(true);
-      shapes.forEach((s, i) => timers.current.push(setTimeout(() => { setChosen(i); playChord(s); }, i * 1000)));
+      shapes.forEach((s, i) => timers.current.push(setTimeout(() => { setChosen(i); playChord(s, openFreqs); }, i * 1000)));
       timers.current.push(setTimeout(() => setPlaying(false), shapes.length * 1000));
     });
   };
-  const choose = (i: number) => { stop(); setChosen(i); previewVoicing(shapes[i]); setInfo(true); };
+  const choose = (i: number) => { stop(); setChosen(i); previewVoicing(shapes[i], openFreqs); setInfo(true); };
 
   /** Another chord or other strings: the hand stays where it is on the neck. */
   const change = (r: string, t: TriadType, set: string) => {
     stop();
-    const next = triadShapes(Note.chroma(r) ?? 0, t, SETS.find(s => s.id === set)!.strings);
+    const next = triadShapes(Note.chroma(r) ?? 0, t, SETS.find(s => s.id === set)!.strings, neck);
     const here = middle(shapes[chosen]);
     const i = next.reduce((best, s, k) => (Math.abs(middle(s) - here) < Math.abs(middle(next[best]) - here) ? k : best), 0);
     setRoot(r); setTypeId(t); setSetId(set); setChosen(i);
-    previewVoicing(next[i]);
+    previewVoicing(next[i], openFreqs);
   };
 
   // On a phone the neck is wider than the screen: bring the chosen shape to the middle.
@@ -122,8 +129,8 @@ export function TriadsGenerator({ desktop }: { desktop?: boolean } = {}) {
         <div style={{ display: 'grid', gridTemplateColumns: desktop ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', gap: desktop ? '16px 28px' : 12 }}>
           <Chips label={he ? 'סוג' : 'Type'} cols={4} value={typeId} onChange={t => change(root, t, setId)}
             items={TYPES.map(t => ({ id: t.id, label: t[lang] }))} />
-          <Chips label={he ? 'שלושה מיתרים' : 'Three strings'} cols={4} value={setId} onChange={s => change(root, typeId, s)}
-            items={SETS.map(s => ({ id: s.id, label: s.label }))} />
+          <Chips label={he ? 'שלושה מיתרים' : 'Three strings'} cols={sets.length} value={setId} onChange={s => change(root, typeId, s)}
+            items={sets.map(s => ({ id: s.id, label: s.label }))} />
         </div>
       </div>
 
@@ -133,7 +140,7 @@ export function TriadsGenerator({ desktop }: { desktop?: boolean } = {}) {
         <div ref={scroller} onScroll={onScroll} dir="ltr" className="gc-no-scrollbar"
           style={desktop ? undefined : { overflowX: 'auto', scrollbarWidth: 'none', margin: '0 -16px', padding: '8px 16px 0', maskImage: fade, WebkitMaskImage: fade }}>
           <div style={{ width: desktop ? '100%' : PHONE_NECK }}>
-            <Neck dots={dots} shapes={outlines} inUse={strings} label={he ? `הצורות של ${name} על הצוואר` : `${name} shapes on the neck`} />
+            <Neck openMidi={neck} dots={dots} shapes={outlines} inUse={strings} label={he ? `הצורות של ${name} על הצוואר` : `${name} shapes on the neck`} />
           </div>
         </div>
         {!desktop && <span style={{ fontSize: 13, color: T.textMuted, textAlign: 'center' }}>{he ? 'גררו את הצוואר הצידה · הקישו על צורה' : 'Drag the neck sideways · Tap a shape'}</span>}
@@ -161,7 +168,7 @@ export function TriadsGenerator({ desktop }: { desktop?: boolean } = {}) {
             ))}
           </div>
           <div style={{ display: 'flex', justifyContent: 'center' }}>
-            <PlayButton onPlay={() => unlockAudio().then(() => playChord(shape))} label={he ? 'נגנו' : 'Play'} />
+            <PlayButton onPlay={() => unlockAudio().then(() => playChord(shape, openFreqs))} label={he ? 'נגנו' : 'Play'} />
           </div>
         </Sheet>
       )}

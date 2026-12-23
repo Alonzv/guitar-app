@@ -207,7 +207,7 @@ export function identifyChord(
   if (positions.length < 2) return [];
 
   // Sort by string index: string 0 = low E = bass
-  const sorted    = [...positions].sort((a, b) => a.string - b.string);
+  const sorted    = [...positions].sort((a, b) => a.string - b.string || a.fret - b.fret);
   const bassNote  = fretToNote(sorted[0].string, sorted[0].fret, tuning, capo);
 
   // Build note list bass-first (preserves string order for Tonal.js)

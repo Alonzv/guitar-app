@@ -2,15 +2,12 @@
 // Everything here works in ABSOLUTE MIDI, never in raw fret coordinates. That
 // is what lets answers validate by pitch (an octave found on an open string is
 // as correct as the one five frets up) and it makes the G→B string half-step
-// shift fall out for free — the shift lives in OPEN_MIDI, so any shape derived
+// shift fall out for free — the shift lives in the open strings, so any shape derived
 // from these numbers is already B-string-aware.
 
 import { INTERVAL_ORDER, SEMITONES } from './data';
 import type { IntervalId } from './data';
 
-/** Standard tuning open-string MIDI, index 0 = low E (E2). */
-export const OPEN_MIDI = [40, 45, 50, 55, 59, 64] as const;
-export const N_STRINGS = 6;
 export const FRET_MAX = 12;          // hard ceiling — nothing is ever placed past fret 12
 export const WINDOW = 5;             // frets shown in the dynamic (windowed) view
 
@@ -18,7 +15,6 @@ const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 
 
 export interface Pos { string: number; fret: number }
 
-export const midiAt = (string: number, fret: number): number => OPEN_MIDI[string] + fret;
 export const noteName = (midi: number): string => NOTE_NAMES[((midi % 12) + 12) % 12];
 export const noteWithOctave = (midi: number): string => `${noteName(midi)}${Math.floor(midi / 12) - 1}`;
 
@@ -43,10 +39,10 @@ function rnd(n: number): number {
 }
 
 /** All board positions (fret 0-12) whose pitch equals `midi`. */
-function positionsForMidi(midi: number): Pos[] {
+function positionsForMidi(midi: number, open: readonly number[]): Pos[] {
   const out: Pos[] = [];
-  for (let s = 0; s < N_STRINGS; s++) {
-    const f = midi - OPEN_MIDI[s];
+  for (let s = 0; s < open.length; s++) {
+    const f = midi - open[s];
     if (f >= 0 && f <= FRET_MAX) out.push({ string: s, fret: f });
   }
   return out;
@@ -61,18 +57,19 @@ export function makeExercise(
   interval: IntervalId,
   direction: Direction,
   mode: PlayMode,
+  open: readonly number[],
 ): Exercise {
   const semitones = SEMITONES[interval];
   const dirSign = direction === 'asc' ? 1 : -1;
   const maxStart = FRET_MAX - WINDOW + 1; // 8
 
   for (let attempt = 0; attempt < 600; attempt++) {
-    const rootString = rnd(N_STRINGS);
+    const rootString = rnd(open.length);
     const rootFret = rnd(FRET_MAX + 1);
-    const rootMidi = midiAt(rootString, rootFret);
+    const rootMidi = open[rootString] + rootFret;
     const targetMidi = rootMidi + dirSign * semitones;
 
-    const targets = positionsForMidi(targetMidi);
+    const targets = positionsForMidi(targetMidi, open);
     if (targets.length === 0) continue;
 
     // Windows (5 frets) that include the root fret AND at least one target fret.
@@ -97,9 +94,9 @@ export function makeExercise(
   }
 
   // Extremely unlikely fallback: a low root on the A string always works.
-  const rootMidi = midiAt(1, 3);
+  const rootMidi = open[1] + 3;
   const targetMidi = rootMidi + dirSign * semitones;
-  const targets = positionsForMidi(targetMidi);
+  const targets = positionsForMidi(targetMidi, open);
   const winStart = Math.max(0, Math.min(maxStart, 3 - 2));
   const winEnd = winStart + WINDOW - 1;
   return {

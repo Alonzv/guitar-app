@@ -5,11 +5,12 @@ import { ChordStructure } from './ChordStructure';
 import { ChordStage, BigShape, PlayButton, TextBtn, ShapeStrip, GlassSelect } from './Stage';
 import { StopActions } from '../Transit/StopActions';
 import { identifyChord, formatChordName } from '../../utils/chordIdentifier';
-import { findChordVoicings } from '../../utils/chordVoicings';
+import { useSetup } from '../../utils/setup';
+import { familiarShape, findChordVoicings } from '../../utils/chordVoicings';
 import { SaveToLibraryButton } from '../Workspace/SaveToLibraryButton';
 import { T } from '../../theme';
 import { Chord, Note } from '@tonaljs/tonal';
-import { fretToNote, TUNINGS } from '../../utils/musicTheory';
+import { fretToNote, tuningsLike } from '../../utils/musicTheory';
 import { useLang } from '../../contexts/LanguageContext';
 import { playChord, unlockAudio } from '../../utils/audioPlayback';
 import { dotTexts } from './chordFormula';
@@ -26,7 +27,11 @@ interface Props {
 export function ChordBuilderTab({
   tuning, onTuningChange, capo, onCapoChange, desktop,
 }: Props) {
+  const { bass, guitarTuning } = useSetup();
   const [activeDots, setActiveDots] = useState<FretPosition[]>([]);
+  // From guitar to bass and back: the notes that neck has stay.
+  const [on, setOn] = useState(bass);
+  if (on !== bass) { setOn(bass); setActiveDots(activeDots.filter(d => d.string < 4)); }
   const [showVariations, setShowVariations] = useState(false);
   const [selectedVariationIndex, setSelectedVariationIndex] = useState<number | undefined>(undefined);
 
@@ -38,7 +43,8 @@ export function ChordBuilderTab({
     setActiveDots(prev => {
       const exists = prev.findIndex(d => d.string === pos.string && d.fret === pos.fret);
       if (exists !== -1) return prev.filter((_, i) => i !== exists);
-      return [...prev.filter(d => d.string !== pos.string), pos];
+      // A bass plays one note after another, so a string can hold more than one.
+      return [...prev.filter(d => bass || d.string !== pos.string), pos];
     });
     setShowVariations(false);
     setSelectedVariationIndex(undefined);
@@ -76,14 +82,14 @@ export function ChordBuilderTab({
   const toolbar = (
     <StopActions>
       <GlassSelect label={he ? 'כיוון' : 'Tuning'} text={tuning.label ?? tuning.name} value={tuning.name}
-        onChange={v => { const t = TUNINGS.find(x => x.name === v); if (t) onTuningChange(t); }}>
-        {TUNINGS.map(t => <option key={t.name} value={t.name}>{t.label ?? t.name}</option>)}
+        onChange={v => { const t = tuningsLike(tuning).find(x => x.name === v); if (t) onTuningChange(t); }}>
+        {tuningsLike(tuning).map(t => <option key={t.name} value={t.name}>{t.label ?? t.name}</option>)}
       </GlassSelect>
-      <GlassSelect label={he ? 'קאפו' : 'Capo'} text={capo ? (he ? `קאפו ${capo}` : `Capo ${capo}`) : (he ? 'בלי קאפו' : 'No capo')} value={capo} onChange={v => onCapoChange(Number(v))}>
+      {!bass && <GlassSelect label={he ? 'קאפו' : 'Capo'} text={capo ? (he ? `קאפו ${capo}` : `Capo ${capo}`) : (he ? 'בלי קאפו' : 'No capo')} value={capo} onChange={v => onCapoChange(Number(v))}>
         {Array.from({ length: 12 }, (_, n) => (
           <option key={n} value={n}>{n === 0 ? (he ? 'בלי קאפו' : 'No capo') : `${he ? 'שריג' : 'Fret'} ${n}`}</option>
         ))}
-      </GlassSelect>
+      </GlassSelect>}
     </StopActions>
   );
 
@@ -112,7 +118,7 @@ export function ChordBuilderTab({
             style={{ height: 40, padding: '0 14px', borderRadius: 20, fontSize: 15, fontWeight: 500, color: T.tintLabel, background: 'transparent', border: 'none' }}
             getPayload={() => ({
               kind: 'progression', name: chords[0].name,
-              chords: [{ id: `chord-${Date.now()}`, chord: chords[0], fretPositions: [...activeDots] }],
+              chords: [{ id: `chord-${Date.now()}`, chord: chords[0], fretPositions: bass ? familiarShape(chords[0].name, guitarTuning.notes) : [...activeDots] }],
             })} />
         )}
       </div>

@@ -50,7 +50,9 @@ export const MiniFretboard: React.FC<Props> = ({
   const fretCount = displayMax - displayMin;
 
   // Room under the strings for fret numbers, so a low-E dot never covers one.
-  const W = 200, H = position ? 116 : showFretNumbers ? 100 : 90;
+  const count = tuning?.length ?? STRING_COUNT, strSp = 14;
+  const board = (count - 1) * strSp;
+  const W = 200, H = board + (position ? 46 : showFretNumbers ? 30 : 20);
   const strLabelW = showStringLabels ? 14 : 0;
   const NUT_W = 6;
 
@@ -61,14 +63,13 @@ export const MiniFretboard: React.FC<Props> = ({
   const openRoom = showStringLabels && displayMin === 0 && hasOpen ? 14 : 0;
   const LEFT = Math.max(displayMin === 0 ? 16 : 24, minLeftForOpen) + strLabelW + openRoom;
   const fretSp = (W - LEFT - 8) / Math.max(fretCount, 1);
-  const strSp = (90 - 20) / (STRING_COUNT - 1);
   const topY = 8;
-  const botY = topY + (STRING_COUNT - 1) * strSp;
+  const botY = topY + board;
   const midY = (topY + botY) / 2;
 
   const fretX = (f: number) =>
     f === 0 ? LEFT - fretSp * 0.5 : LEFT + (f - displayMin - 0.5) * fretSp;
-  const strY = (s: number) => topY + (STRING_COUNT - 1 - s) * strSp;
+  const strY = (s: number) => topY + board - s * strSp;
 
   // String thickness: high-e thin → low-E thick
   const strW = (s: number) => 1.9 + s * 0.25;
@@ -78,7 +79,7 @@ export const MiniFretboard: React.FC<Props> = ({
 
       {/* Fretboard background */}
       <rect x={LEFT} y={topY - 8}
-        width={fretCount * fretSp} height={(STRING_COUNT - 1) * strSp + 16}
+        width={fretCount * fretSp} height={board + 16}
         fill="var(--gc-fretboard-bg)" />
 
       {/* Fret lines */}
@@ -107,7 +108,7 @@ export const MiniFretboard: React.FC<Props> = ({
       })}
 
       {/* String lines — graduating thickness */}
-      {Array.from({ length: STRING_COUNT }).map((_, s) => (
+      {Array.from({ length: count }).map((_, s) => (
         <line key={s}
           x1={LEFT} y1={strY(s)}
           x2={LEFT + fretCount * fretSp} y2={strY(s)}
@@ -118,18 +119,18 @@ export const MiniFretboard: React.FC<Props> = ({
       {/* Nut — drawn last to cover overlapping lines */}
       {displayMin === 0 && (
         <rect x={LEFT - 1} y={topY - 8}
-          width={NUT_W} height={(STRING_COUNT - 1) * strSp + 16}
+          width={NUT_W} height={board + 16}
           fill="var(--gc-fretboard-nut)" />
       )}
 
       {/* Fret position label (top-left, when not hidden) */}
       {displayMin > 0 && !plain && !hideFretLabel && !showFretNumbers && (
-        <text x={LEFT - strLabelW - 4} y={topY + (STRING_COUNT - 1) * strSp / 2 + 4}
+        <text x={LEFT - strLabelW - 4} y={topY + board / 2 + 4}
           textAnchor="end" fontSize={7} fill={T.textMuted} fontFamily="var(--gc-mono)">{displayMin + 1}fr</text>
       )}
 
       {/* String name labels on the left */}
-      {showStringLabels && Array.from({ length: STRING_COUNT }).map((_, s) => (
+      {showStringLabels && Array.from({ length: count }).map((_, s) => (
         <text key={`sl-${s}`}
           x={openRoom ? LEFT - fretSp * 0.5 - 13 : LEFT - strLabelW / 2 - 1}
           y={strY(s) + 2.5}

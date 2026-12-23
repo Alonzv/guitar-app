@@ -1,6 +1,7 @@
 // ── Pitch detection ──────────────────────────────────────────────────────────
 // Shared by the Tuner and by practice answers played on the guitar. maxFreq
-// is 400 Hz for tuning open strings; melody notes go higher.
+// is 400 Hz for tuning open strings; melody notes go higher. A bass goes down
+// to 30 Hz, and its long waves need a longer look.
 
 export interface PitchResult { freq: number; confidence: number }
 
@@ -10,8 +11,8 @@ export interface PitchResult { freq: number; confidence: number }
  * Fixes the normalisation bug in the old autocorrelation approach that caused
  * it to systematically prefer higher-frequency (wrong) readings.
  */
-export function detectPitch(buf: Float32Array, sampleRate: number, maxFreq = 400): PitchResult {
-  const W = 1024; // analysis window — ~2 periods of low-E at 82 Hz
+export function detectPitch(buf: Float32Array, sampleRate: number, maxFreq = 400, minFreq = 55): PitchResult {
+  const W = minFreq < 55 ? 2048 : 1024; // analysis window — ~2 periods of low-E at 82 Hz
 
   // RMS silence gate
   let rms = 0;
@@ -22,7 +23,7 @@ export function detectPitch(buf: Float32Array, sampleRate: number, maxFreq = 400
   // Guitar range: 55 Hz (A1, below drop-D) → 400 Hz (above high-E)
   const tauMin = Math.floor(sampleRate / maxFreq);
   const tauMax = Math.min(
-    Math.ceil(sampleRate / 55),
+    Math.ceil(sampleRate / minFreq),
     buf.length - W - 1,
   );
   if (tauMin >= tauMax) return { freq: -1, confidence: 0 };

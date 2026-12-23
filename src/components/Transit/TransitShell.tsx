@@ -13,6 +13,8 @@ import { useWindowSize } from '../../hooks/useIsDesktop';
 import { useFit } from './useFit';
 import { SoundToggle } from '../SoundToggle';
 import { LangToggle } from '../LangToggle';
+import { InstrumentToggle } from '../InstrumentToggle';
+import { useSetup } from '../../utils/setup';
 
 // ── Shell (Liquid Glass) ─────────────────────────────────────────────────────
 // Glass is the navigation layer only; the tools underneath stay flat.
@@ -101,6 +103,9 @@ function StopTitle({ text }: { text: string }) {
   return <h1 className="su-title gc-notation">{text}</h1>;
 }
 
+/** On a phone these tools have a header with room for the guitar / bass switch. */
+const SWITCH_ON_TOP = new Set(['scales', 'intervals']);
+
 // ── Mobile ───────────────────────────────────────────────────────────────────
 
 function MobileTransit({ stop: stopId, sub, onGo, onSub, onHome, lastStop, userMenu, sharedBanner, ownPoster, children }: Props) {
@@ -132,6 +137,8 @@ function MobileTransit({ stop: stopId, sub, onGo, onSub, onHome, lastStop, userM
             <StopSearch value={q} onChange={setQ} onSubmit={() => { if (results[0]) onGo(results[0].id); }} />
           </div>
 
+          {!q && <div style={{ display: 'flex', justifyContent: 'center', marginTop: -20 }}><InstrumentToggle /></div>}
+
           {!q && <HomeHero lastStop={lastStop} onGo={onGo} />}
 
           <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -160,11 +167,15 @@ function MobileTransit({ stop: stopId, sub, onGo, onSub, onHome, lastStop, userM
         </button>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 'none', pointerEvents: 'auto' }}>
           <div ref={setActionsSlot} style={{ display: 'flex', alignItems: 'center', gap: 8 }} />
+          {!stop.noNeck && SWITCH_ON_TOP.has(stop.id) && <InstrumentToggle />}
           {topic && <HelpButton topic={topic} />}
         </div>
       </header>
       <main style={{ flex: 1, padding: '4px 16px 32px', display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
-        {!ownPoster && <StopTitle text={stop.name[lang]} />}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: ownPoster ? 'center' : 'space-between', gap: '8px 12px', flexWrap: 'wrap' }}>
+          {!ownPoster && <StopTitle text={stop.name[lang]} />}
+          {!stop.noNeck && !SWITCH_ON_TOP.has(stop.id) && <InstrumentToggle />}
+        </div>
         <SubPills stop={stop} sub={sub} onSub={onSub} />
         {children}
       </main>
@@ -209,7 +220,8 @@ function DesktopTransit({ stop: stopId, sub, onGo, onSub, userMenu, sharedBanner
   const sideZ = Math.min(1, need ? (h - 20) / need : 1, (w - 20) / sideW);
 
   const frame = useRef<HTMLDivElement>(null), page = useRef<HTMLElement>(null), scroller = useRef<HTMLDivElement>(null), content = useRef<HTMLDivElement>(null);
-  useFit(frame, page, scroller, content, { view: `${stop.id}:${sub}:${lang}`, endless: ENDLESS.has(stop.id), lines: LINES_BY_WIDTH.has(stop.id) });
+  const { instrument } = useSetup();
+  useFit(frame, page, scroller, content, { view: `${stop.id}:${sub}:${lang}:${instrument}`, endless: ENDLESS.has(stop.id), lines: LINES_BY_WIDTH.has(stop.id) });
 
   // ⌘K / Ctrl+K (or "/") focuses the search from anywhere.
   useEffect(() => {
@@ -273,6 +285,7 @@ function DesktopTransit({ stop: stopId, sub, onGo, onSub, userMenu, sharedBanner
               {topic && <HelpButton topic={topic} />}
               {/* App-wide controls sit with the rest, so the sidebar keeps its room for tools. */}
               <span aria-hidden style={{ width: 1, height: 24, background: 'rgba(255,255,255,0.14)', margin: '0 4px' }} />
+              {!stop.noNeck && <InstrumentToggle />}
               <SoundToggle compact /><LangToggle compact />{userMenu}
             </div>
           </div>

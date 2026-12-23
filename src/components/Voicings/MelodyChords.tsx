@@ -81,7 +81,7 @@ function load(): Melody {
 export function MelodyChords({ tuning, desktop }: { tuning: Tuning; desktop?: boolean }) {
   const { lang } = useLang();
   const he = lang === 'he';
-  const { bpm, capo, meter } = useSetup();
+  const { bpm, guitarCapo: capo, meter } = useSetup();
   const [melody, setMelody] = useState<Melody>(load);
   const [sel, setSel] = useState<[number, number] | null>(null);
   const [hov, setHov] = useState<[number, number] | null>(null);

@@ -7,7 +7,8 @@ import { useFitDialog } from '../Transit/useFit';
 // ── Sheet ────────────────────────────────────────────────────────────────────
 // The Transit modal: a paper sheet in a 2px ink frame over a dimmed page, a
 // mono kicker, a poster heading and one round close pill. No shadow, no
-// rounded corners. Esc and a tap outside close it.
+// rounded corners. Esc closes it, and so does a tap anywhere that is not
+// something to press, inside or out. A window you type in closes only from outside.
 
 interface Props {
   onClose: () => void;
@@ -22,6 +23,9 @@ interface Props {
   titleSize?: number;
   children: ReactNode;
 }
+
+/** Something that answers a tap of its own. */
+const pressable = (el: Element) => !!el.closest('button, a, input, select, textarea, label, [role="button"]') || getComputedStyle(el).cursor === 'pointer';
 
 export function Sheet({ onClose, title, kicker, maxWidth = 440, zIndex = 9000, dir, titleSize = 48, children }: Props) {
   const { lang, rtl } = useLang();
@@ -39,7 +43,11 @@ export function Sheet({ onClose, title, kicker, maxWidth = 440, zIndex = 9000, d
       background: 'rgba(0,0,0,0.55)',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
     }}>
-      <div ref={dialog} role="dialog" aria-modal="true" onClick={e => e.stopPropagation()} dir={dir ?? (rtl ? 'rtl' : 'ltr')} className="lg su-in" style={{
+      <div ref={dialog} role="dialog" aria-modal="true" onClick={e => {
+        e.stopPropagation();
+        const typed = dialog.current?.querySelector('input, textarea'), selecting = !!window.getSelection()?.toString();
+        if (!typed && !selecting && !pressable(e.target as Element)) onClose();
+      }} dir={dir ?? (rtl ? 'rtl' : 'ltr')} className="lg su-in" style={{
         width: '100%', maxWidth, maxHeight: '90vh', overflowY: 'auto', scrollbarWidth: 'none', boxSizing: 'border-box',
         background: 'rgba(36,36,40,0.78)', color: T.text, borderRadius: 32,
         padding: '18px 22px 24px', fontFamily: 'var(--gc-font)',

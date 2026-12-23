@@ -30,6 +30,8 @@ export interface Stop {
   subs?: Sub[];
   /** Help topic when the stop has no subs. */
   help?: string;
+  /** No neck in it, or always the same one: the guitar / bass switch stays out. */
+  noNeck?: boolean;
   /** Opens from somewhere else, so the menu and its search leave it out. */
   offMenu?: boolean;
 }
@@ -59,7 +61,7 @@ export const STOPS: Stop[] = [
     name: { en: 'Voice Leading', he: 'הולכת קולות' },
     meta: { en: '1 · 3 · 5 of every chord', he: '1 · 3 · 5 של כל אקורד' },
     ask: ['progression', 'my chords', 'מהלך', 'פרוגרסיה', 'smooth', 'transitions', 'voice leading', '1 3 5', 'thirds', 'מעברים', 'שלישיות', 'הולכת קולות'], help: 'voicings:voiceleading' },
-  { id: 'the-bass', line: 'L1',
+  { id: 'the-bass', line: 'L1', noNeck: true,
     name: { en: 'The Bass', he: 'The Bass' },
     meta: { en: 'a bass line for your chords', he: 'ליין בס לאקורדים שלך' },
     ask: ['bass', 'bass line', 'bassline', 'walking bass', 'groove', '4 strings', 'בס', 'ליין', 'ליין בס', 'באס', 'גיטרת בס', 'גרוב'],
@@ -91,7 +93,7 @@ export const STOPS: Stop[] = [
     name: { en: 'Intervals', he: 'אינטרוולים' },
     meta: { en: 'name · neck · sound', he: 'שם · צוואר · צליל' },
     ask: ['interval', 'distance', 'third', 'fifth', 'minor 3rd', 'major 3rd', 'tritone', 'octave', 'how far', 'measure', 'אינטרוול', 'מרווח', 'מרחק', 'מדידה', 'טרצה', 'קווינטה'], help: 'intervals:explore' },
-  { id: 'chord-wheel', line: 'L2',
+  { id: 'chord-wheel', line: 'L2', noNeck: true,
     name: { en: 'Circle of Fifths', he: 'מעגל החמישיות' },
     meta: { en: 'keys · chord wheel', he: 'סולמות · גלגל' },
     ask: ['circle of fifths', 'wheel', 'key', 'chords that go together', 'progression', 'מעגל החמישיות', 'גלגל', 'מהלך'],
@@ -105,7 +107,7 @@ export const STOPS: Stop[] = [
   // Audio → Tab is shelved (Dec 2026): it was not accurate enough. The code stays
   // in Tools/AudioToTab.tsx; docs/app-book.md says how to bring it back.
   // The Library opens from the account menu.
-  { id: 'library', line: 'L3', offMenu: true,
+  { id: 'library', line: 'L3', noNeck: true, offMenu: true,
     name: { en: 'Library', he: 'ספרייה' },
     meta: { en: 'your saved work', he: 'מה ששמרתם' },
     ask: ['library', 'saved', 'workspace', 'my tabs', 'my progressions', 'ספרייה', 'שמורים', 'אזור אישי'] },
@@ -113,15 +115,15 @@ export const STOPS: Stop[] = [
     name: { en: 'Tuner', he: 'טיונר' },
     meta: { en: 'chromatic', he: 'כרומטי' },
     ask: ['tune', 'tuning', 'out of tune', 'לכוון', 'כיוון', 'מזויף'], help: 'tools:tuner' },
-  { id: 'metronome', line: 'L3',
+  { id: 'metronome', line: 'L3', noNeck: true,
     name: { en: 'Metronome', he: 'מטרונום' },
     meta: { en: 'tap · trainer', he: 'טאפ · מאמן מהירות' },
     ask: ['tempo', 'bpm', 'click', 'beat', 'time', 'טמפו', 'קצב', 'קליק'], help: 'tools:metronome' },
-  { id: 'chord-practice', line: 'L3',
+  { id: 'chord-practice', line: 'L3', noNeck: true,
     name: { en: 'Chord Training', he: 'אימון אקורדים' },
     meta: { en: 'spell · hear', he: 'איות · שמיעה' },
     ask: ['quiz', 'train', 'exercise', 'practice', 'spell chords', 'חידון', 'תרגול אקורדים'], help: 'chords:practice' },
-  { id: 'scale-practice', line: 'L3',
+  { id: 'scale-practice', line: 'L3', noNeck: true,
     name: { en: 'Scale Training', he: 'אימון סולמות' },
     meta: { en: 'spell · hear', he: 'איות · שמיעה' },
     ask: ['quiz', 'train', 'practice', 'spell scales', 'חידון', 'תרגול סולמות'], help: 'scales:practice' },

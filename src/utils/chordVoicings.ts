@@ -1,4 +1,4 @@
-import { Chord as TonalChord, Note as TonalNote } from '@tonaljs/tonal';
+import { Chord as TonalChord, Interval, Note as TonalNote } from '@tonaljs/tonal';
 import type { FretPosition } from '../types/music';
 import { STRING_COUNT, TUNINGS } from './musicTheory';
 
@@ -203,12 +203,55 @@ function workOut(name: string, tuning: string[]): FretPosition[][] {
   return [...areas.entries()].sort((a, b) => a[0] - b[0]).map(([, x]) => x.v);
 }
 
+/** On a bass a chord is played one note after another: from the lowest note up,
+ *  all in one hand position, sometimes two on a string. One shape from every
+ *  place on the three lower strings where that lowest note is. */
+function bassShapes(name: string, tuning: string[]): FretPosition[][] {
+  const info = parse(name);
+  if (!info) return [];
+  const slash = bassOf(name);
+  const low = slash ? pc(slash) : info.root;
+  const open = tuning.map(midi);
+  const big = info.data.intervals.length > 4;   // a 9 or more: the 5 is the one to spare
+  const steps = info.data.intervals.filter(iv => !(big && iv === '5P')).map(iv => Interval.semitones(iv) ?? 0);
+  const above = (n: number) => (((info.root + n - low) % 12) + 12) % 12;
+  // The 9 where it belongs, over the octave, if the hand gets there; else beside the 1.
+  const ways = [slash ? steps.map(above) : steps, steps.map(above)].map(w => [...new Set([0, ...w])].sort((a, b) => a - b));
+  const out: FretPosition[][] = [];
+  for (let s = 0; s < tuning.length - 1; s++) for (let f = 0; f < 12; f++) {
+    if ((open[s] + f) % 12 !== low) continue;
+    let best: { v: FretPosition[]; cost: number } | null = null;
+    const climb = (way: number[], i: number, v: FretPosition[]) => {
+      const frets = v.map(p => p.fret), reach = Math.max(...frets) - Math.min(...frets);
+      if (reach > 4) return;
+      if (i === way.length) {
+        const cost = reach + v.filter((p, k) => k && p.string === v[k - 1].string).length * 0.4;
+        if (!best || cost < best.cost) best = { v, cost };
+        return;
+      }
+      for (let t = v[i - 1].string; t < tuning.length; t++) {
+        const fret = open[s] + f + way[i] - open[t];
+        if (fret >= 0) climb(way, i + 1, [...v, { string: t, fret }]);
+      }
+    };
+    for (const way of ways) if (!best) climb(way, 1, [{ string: s, fret: f }]);
+    if (best) out.push((best as { v: FretPosition[] }).v);
+  }
+  // Lowest on the neck first; a wide stretch waits for the easier ones.
+  const place = (v: FretPosition[]) => {
+    const frets = v.map(p => p.fret);
+    return frets.reduce((a, b) => a + b, 0) / v.length + (Math.max(...frets) - Math.min(...frets) > 3 ? 5 : 0);
+  };
+  return out.sort((a, b) => place(a) - place(b));
+}
+
 const cache = new Map<string, FretPosition[][]>();
 
 /** Shapes for a chord, the most familiar first, then up the neck. */
 export function findChordVoicings(name: string, count = 6, tuning: string[] = STANDARD): FretPosition[][] {
   const id = `${name}|${tuning.join()}`;
   let shapes = cache.get(id);
+  if (!shapes && tuning.length === 4) cache.set(id, shapes = bassShapes(name, tuning));
   if (!shapes) {
     const info = parse(name);
     const slash = bassOf(name);

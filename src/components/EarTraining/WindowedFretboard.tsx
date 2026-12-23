@@ -1,12 +1,14 @@
 import React from 'react';
 import { T, onFill } from '../../theme';
-import { OPEN_MIDI, N_STRINGS, WINDOW, midiAt, noteName } from './engine';
+import { WINDOW, noteName } from './engine';
 import type { Pos } from './engine';
 import { degreeOfSemis, flipDotLabels, useDotNames } from '../../utils/dotLabels';
 
 export interface Feedback { picked: Pos; correct: boolean }
 
 interface Props {
+  /** The open strings, lowest first. */
+  open: readonly number[];
   winStart: number;
   root: Pos;
   targetPositions: Pos[];
@@ -24,20 +26,21 @@ interface Props {
 const FRET_SP = 112;
 const STR_GAP = 30;
 const TOP_Y = 18;
-const BOARD_H = (N_STRINGS - 1) * STR_GAP;
 const OPEN_OFF = 26;   // how far left of the nut open-string dots sit
 const LABEL_W = 20;    // string-name label gutter
 const DOT_R = 13;
 const NUT_W = 6;
 const MARKERS = [3, 5, 7, 9, 12];
 
-const strY = (s: number) => TOP_Y + (N_STRINGS - 1 - s) * STR_GAP;
 const strW = (s: number) => 2.0 + s * 0.4; // low E thick → high e thin
 
 export const WindowedFretboard: React.FC<Props> = ({
-  winStart, root, targetPositions, feedback, showAnswer, disabled, onPick,
+  open, winStart, root, targetPositions, feedback, showAnswer, disabled, onPick,
 }) => {
   const names = useDotNames();
+  const BOARD_H = (open.length - 1) * STR_GAP;
+  const strY = (s: number) => TOP_Y + BOARD_H - s * STR_GAP;
+  const midiAt = (s: number, f: number) => open[s] + f;
   const winEnd = winStart + WINDOW - 1;
   const displayMin = Math.max(0, winStart - 1); // fret index at the left edge
   const showNut = displayMin === 0;             // nut = boundary before fret 1
@@ -76,7 +79,7 @@ export const WindowedFretboard: React.FC<Props> = ({
       {MARKERS.filter(f => f > displayMin && f <= winEnd).map(f => (
         f === 12 ? (
           <g key={`m${f}`}>
-            <circle cx={LEFT + (f - displayMin - 0.5) * FRET_SP} cy={strY(4)} r={5} fill="var(--gc-fretboard-pos)" />
+            <circle cx={LEFT + (f - displayMin - 0.5) * FRET_SP} cy={strY(open.length - 2)} r={5} fill="var(--gc-fretboard-pos)" />
             <circle cx={LEFT + (f - displayMin - 0.5) * FRET_SP} cy={strY(1)} r={5} fill="var(--gc-fretboard-pos)" />
           </g>
         ) : (
@@ -93,7 +96,7 @@ export const WindowedFretboard: React.FC<Props> = ({
       ))}
 
       {/* strings */}
-      {Array.from({ length: N_STRINGS }).map((_, s) => (
+      {Array.from({ length: open.length }).map((_, s) => (
         <line key={`s${s}`} x1={LEFT} y1={strY(s)} x2={boardRight} y2={strY(s)}
           stroke="var(--gc-fretboard-str)" strokeWidth={strW(s)} />
       ))}
@@ -117,16 +120,16 @@ export const WindowedFretboard: React.FC<Props> = ({
       })}
 
       {/* string name labels + open-string 'O' when at the nut */}
-      {Array.from({ length: N_STRINGS }).map((_, s) => (
+      {Array.from({ length: open.length }).map((_, s) => (
         <g key={`sl${s}`}>
           <text x={LABEL_W / 2} y={strY(s) + 4} textAnchor="middle" fontSize={11} fill={T.textMuted} fontFamily="var(--gc-mono)">
-            {noteName(OPEN_MIDI[s])}
+            {noteName(open[s])}
           </text>
         </g>
       ))}
 
       {/* interactive cells + dots */}
-      {Array.from({ length: N_STRINGS }).map((_, s) =>
+      {Array.from({ length: open.length }).map((_, s) =>
         cellFrets.map(f => {
           const cx = fretX(f);
           const cy = strY(s);

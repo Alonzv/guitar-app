@@ -2,7 +2,7 @@ import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { riseIn, breathe, useOnChange } from '../../utils/motion';
 import { T } from '../../theme';
 import type { Tuning } from '../../types/music';
-import { TUNINGS } from '../../utils/musicTheory';
+import { TUNINGS, tuningsLike } from '../../utils/musicTheory';
 import { useLang } from '../../contexts/LanguageContext';
 import { useIsDesktop } from '../../hooks/useIsDesktop';
 import { StopActions } from '../Transit/StopActions';
@@ -30,9 +30,6 @@ function findClosest(freq: number, strings: { name: string; freq: number }[]) {
 const MEDIAN_BUF    = 10;
 const OUTLIER_CENTS = 50;
 
-// Standard tuning string labels and open frequencies (low to high)
-const STRING_LABELS = ['E', 'A', 'D', 'G', 'B', 'e'];
-
 export const Tuner: React.FC<Props> = ({ tuning = TUNINGS[0], onTuningChange }) => {
   const { lang } = useLang();
   const he = lang === 'he';
@@ -40,6 +37,9 @@ export const Tuner: React.FC<Props> = ({ tuning = TUNINGS[0], onTuningChange }) 
   const stringsRef = useRef(
     tuning.notes.map((note, i) => ({ name: note, freq: tuning.openFreqs[i] }))
   );
+  const bass = tuning.notes.length === 4;
+  // The strings by name; a guitar's thin E is a small e.
+  const labels = tuning.notes.map((n, i) => (i === 5 && noteName(n) === 'E' ? 'e' : noteName(n)));
   useEffect(() => {
     stringsRef.current = tuning.notes.map((note, i) => ({ name: note, freq: tuning.openFreqs[i] }));
   }, [tuning]);
@@ -75,7 +75,7 @@ export const Tuner: React.FC<Props> = ({ tuning = TUNINGS[0], onTuningChange }) 
 
     const buf = new Float32Array(analyserRef.current.fftSize);
     analyserRef.current.getFloatTimeDomainData(buf);
-    const result = detectPitch(buf, ctxRef.current.sampleRate);
+    const result = detectPitch(buf, ctxRef.current.sampleRate, 400, stringsRef.current.length === 4 ? 30 : 55);
 
     if (result.freq > 0) {
       setLoudnessHint(false);
@@ -189,7 +189,7 @@ export const Tuner: React.FC<Props> = ({ tuning = TUNINGS[0], onTuningChange }) 
   const absCents = Math.abs(cents);
 
   // The lowest string not yet in tune — the one to play next.
-  const nextString = [0, 1, 2, 3, 4, 5].find(i => !tuned.has(i)) ?? -1;
+  const nextString = tuning.notes.findIndex((_, i) => !tuned.has(i));
 
   // Detect which string is currently active (note match)
   const activeStringIdx = display
@@ -200,7 +200,7 @@ export const Tuner: React.FC<Props> = ({ tuning = TUNINGS[0], onTuningChange }) 
   // In tune within ±5 cents: the note, the ring and the bead turn green.
   const inTune = !!display && absCents <= 5;
   // Idle, the letter shows the string to play next, dimmed.
-  const letter = display ? display.note : noteName(tuning.notes[shownIdx] ?? STRING_LABELS[shownIdx]);
+  const letter = display ? display.note : noteName(tuning.notes[shownIdx]);
   const octave = (tuning.notes[shownIdx] ?? '').replace(/\D/g, '');
   // A new string: the letter rises from below. Landing in tune on the same
   // string: it breathes once.
@@ -211,16 +211,16 @@ export const Tuner: React.FC<Props> = ({ tuning = TUNINGS[0], onTuningChange }) 
     else if (pt === 'false' && nt === 'true') breathe(letterRef.current);
   });
 
-  const allDone = tuned.size === 6;
+  const allDone = tuned.size === tuning.notes.length;
   const status = !listening
     ? (he ? 'מוכנים לכוון' : 'Ready to tune')
     : !display ? (loudnessHint ? (he ? 'קצת יותר חזק' : 'A little louder') : (he ? 'מקשיבים…' : 'Listening…'))
     : inTune ? (he ? 'מכוון' : 'In tune')
     : he ? `${cents > 0 ? '+' : '−'}${absCents} סנט` : `${cents > 0 ? '+' : '−'}${absCents} cents`;
   const advice = allDone
-    ? (he ? 'כל שישת המיתרים מכוונים.' : 'All six strings are in tune.')
+    ? (he ? `כל ${bass ? 'ארבעת' : 'ששת'} המיתרים מכוונים.` : `All ${bass ? 'four' : 'six'} strings are in tune.`)
     : !display
-      ? (he ? `נגנו את מיתר ${STRING_LABELS[shownIdx]} הפתוח.` : `Play the open ${STRING_LABELS[shownIdx]} string.`)
+      ? (he ? `נגנו את מיתר ${labels[shownIdx]} הפתוח.` : `Play the open ${labels[shownIdx]} string.`)
       : inTune ? (he ? 'עוברים למיתר הבא.' : 'Pluck the next string.')
       : cents > 0 ? (he ? 'קצת גבוה. משחררים מעט.' : 'A little sharp. Loosen slightly.')
       : (he ? 'קצת נמוך. מותחים מעט.' : 'A little flat. Tighten slightly.');
@@ -242,12 +242,12 @@ export const Tuner: React.FC<Props> = ({ tuning = TUNINGS[0], onTuningChange }) 
       <StopActions>
         {onTuningChange ? (
           <label className="lg" style={{ height: 44, borderRadius: 22, display: 'flex', alignItems: 'center', gap: 6, padding: '0 14px 0 16px', fontSize: 14, fontWeight: 600, position: 'relative' }}>
-            <span>{tuning.label ?? tuning.name} · 440 Hz</span>
+            <span>{tuning.label ?? tuning.name}{desktop && ' · 440 Hz'}</span>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m6 9 6 6 6-6" /></svg>
             <select aria-label={he ? 'כיוון' : 'Tuning'} value={tuning.name}
-              onChange={e => { const t = TUNINGS.find(x => x.name === e.target.value); if (t) { onTuningChange(t); tunedRef.current = new Set(); setTuned(new Set()); } }}
+              onChange={e => { const t = tuningsLike(tuning).find(x => x.name === e.target.value); if (t) { onTuningChange(t); tunedRef.current = new Set(); setTuned(new Set()); } }}
               style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer', width: '100%' }}>
-              {TUNINGS.map(t => <option key={t.name} value={t.name}>{t.label ?? t.name}</option>)}
+              {tuningsLike(tuning).map(t => <option key={t.name} value={t.name}>{t.label ?? t.name}</option>)}
             </select>
           </label>
         ) : null}
@@ -293,8 +293,8 @@ export const Tuner: React.FC<Props> = ({ tuning = TUNINGS[0], onTuningChange }) 
 
       {/* Strings — tap one to hear its reference pitch */}
       <div role="group" aria-label={he ? 'מיתרים' : 'Strings'} dir="ltr"
-        style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 8, width: '100%', maxWidth: 420 }}>
-        {STRING_LABELS.map((label, i) => {
+        style={{ display: 'grid', gridTemplateColumns: `repeat(${labels.length}, minmax(0, 1fr))`, gap: 8, width: '100%', maxWidth: 420 }}>
+        {labels.map((label, i) => {
           const on = i === activeStringIdx || (!display && listening && i === nextString);
           const done = tuned.has(i);
           return (

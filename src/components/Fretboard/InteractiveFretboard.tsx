@@ -19,23 +19,24 @@ interface Props {
 }
 
 const SVG_W  = 680;
-const SVG_H  = 168;
 const NUT_X  = 60;
 const PAD_L  = 14;   // room to tap a string's name
 const FRET_SP = (SVG_W - NUT_X - 14) / FRET_COUNT;
-const STR_SP  = (SVG_H - 36) / (STRING_COUNT - 1);
+const STR_SP  = 26.4;
 const TOP_Y   = 14;
 const DOT_R   = 11;
 const NUT_W   = 7;
 
 const fretX = (f: number) => f === 0 ? NUT_X - FRET_SP * 0.5 : NUT_X + (f - 0.5) * FRET_SP;
-const strY  = (s: number) => TOP_Y + (STRING_COUNT - 1 - s) * STR_SP;
 
 // String thickness: high-e thin → low-E thick
 const strW = (s: number) => 2.0 + s * 0.40;
 
 export const InteractiveFretboard: React.FC<Props> = ({ activeDots, onToggle, readonly, tuning, capo = 0, textFor, isRoot }) => {
   const names = useDotNames();
+  const count = tuning?.length ?? STRING_COUNT;
+  const board = (count - 1) * STR_SP, SVG_H = board + 36;
+  const strY = (s: number) => TOP_Y + board - s * STR_SP;
   const placed = (s: number, f: number) => activeDots.some(d => d.string === s && d.fret === f);
   const hasAnyDot = activeDots.length > 0;
   const sounding = useSounding();
@@ -47,14 +48,14 @@ export const InteractiveFretboard: React.FC<Props> = ({ activeDots, onToggle, re
 
         {/* Fretboard background */}
         <rect x={NUT_X - FRET_SP * 0.5} y={TOP_Y - 13}
-          width={FRET_COUNT * FRET_SP + FRET_SP * 0.5 + 8} height={(STRING_COUNT - 1) * STR_SP + 26}
+          width={FRET_COUNT * FRET_SP + FRET_SP * 0.5 + 8} height={board + 26}
           fill="var(--gc-fretboard-bg)" />
 
         {/* Fret lines */}
         {Array.from({ length: FRET_COUNT + 1 }).map((_, i) => (
           <line key={i}
             x1={NUT_X + i * FRET_SP} y1={TOP_Y}
-            x2={NUT_X + i * FRET_SP} y2={TOP_Y + (STRING_COUNT - 1) * STR_SP}
+            x2={NUT_X + i * FRET_SP} y2={TOP_Y + board}
             stroke="var(--gc-fretboard-fret)"
             strokeWidth={2}
           />
@@ -66,10 +67,10 @@ export const InteractiveFretboard: React.FC<Props> = ({ activeDots, onToggle, re
             r={5} fill="var(--gc-fretboard-pos)" />
         ))}
         <circle cx={NUT_X + 11.5 * FRET_SP} cy={TOP_Y + STR_SP}     r={4.5} fill="var(--gc-fretboard-pos)" />
-        <circle cx={NUT_X + 11.5 * FRET_SP} cy={TOP_Y + 4 * STR_SP} r={4.5} fill="var(--gc-fretboard-pos)" />
+        <circle cx={NUT_X + 11.5 * FRET_SP} cy={TOP_Y + board - STR_SP} r={4.5} fill="var(--gc-fretboard-pos)" />
 
         {/* String lines — graduating thickness */}
-        {Array.from({ length: STRING_COUNT }).map((_, s) => (
+        {Array.from({ length: count }).map((_, s) => (
           <line key={s}
             x1={NUT_X} y1={strY(s)}
             x2={NUT_X + FRET_COUNT * FRET_SP} y2={strY(s)}
@@ -79,7 +80,7 @@ export const InteractiveFretboard: React.FC<Props> = ({ activeDots, onToggle, re
 
         {/* Nut — drawn last so it covers overlapping fret/string lines */}
         <rect x={NUT_X - 1} y={TOP_Y - 13}
-          width={NUT_W} height={(STRING_COUNT - 1) * STR_SP + 26}
+          width={NUT_W} height={board + 26}
           fill="var(--gc-fretboard-nut)" />
 
         {/* Fret number labels — all 1-12 */}
@@ -91,7 +92,7 @@ export const InteractiveFretboard: React.FC<Props> = ({ activeDots, onToggle, re
         ))}
 
         {/* String labels (open note) + mute × */}
-        {Array.from({ length: STRING_COUNT }).map((_, s) => {
+        {Array.from({ length: count }).map((_, s) => {
           const stringHasDot = activeDots.some(d => d.string === s);
           const muted = hasAnyDot && !stringHasDot;
           return (
@@ -131,14 +132,14 @@ export const InteractiveFretboard: React.FC<Props> = ({ activeDots, onToggle, re
 
         {/* A string's name takes its note off again. */}
         {!readonly && activeDots.map(d => (
-          <rect key={`off-${d.string}`} onClick={() => onToggle(d)} style={{ cursor: 'pointer' }} role="button"
+          <rect key={`off-${d.string}-${d.fret}`} onClick={() => onToggle(d)} style={{ cursor: 'pointer' }} role="button"
             aria-label={`${fretToNote(d.string, 0, tuning, capo)} ×`}
             x={-PAD_L} y={strY(d.string) - STR_SP / 2} width={NUT_X - 40 + PAD_L} height={STR_SP} fill="transparent" />
         ))}
 
         {/* Clickable areas: an empty spot places a note, a placed one switches
             the labels between numbers and notes. */}
-        {Array.from({ length: STRING_COUNT }).map((_, s) =>
+        {Array.from({ length: count }).map((_, s) =>
           Array.from({ length: FRET_COUNT + 1 }).map((_, f) => {
             const cx = fretX(f);
             const cy = strY(s);

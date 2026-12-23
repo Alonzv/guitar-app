@@ -138,11 +138,11 @@ export function ChordWheel({ desktop }: { desktop?: boolean }) {
 
       {choosing && (
         <Sheet onClose={() => setChoosing(false)} maxWidth={400} title={he ? 'בחירת סולם' : 'Choose a key'}>
+          {/* The note first, as in Scales. */}
+          <Chips label={he ? 'תו השורש' : 'Root note'} cols={6} value={String(chroma)} onChange={i => goKey(Number(i), minor)}
+            items={KEY_ROOTS.map((_, i) => ({ id: String(i), label: prettyNote(keyRoot(i, minor)) }))} />
           <Chips label={he ? 'סוג' : 'Type'} cols={2} value={minor ? 'minor' : 'major'} onChange={m => goKey(chroma, m === 'minor')}
             items={[{ id: 'major', label: he ? 'מז׳ור' : 'Major' }, { id: 'minor', label: he ? 'מינור' : 'Minor' }]} />
-          {/* Choosing the note closes the window, so the turn is seen. */}
-          <Chips label={he ? 'תו השורש' : 'Root note'} cols={6} value={String(chroma)} onChange={i => { goKey(Number(i), minor); setChoosing(false); }}
-            items={KEY_ROOTS.map((_, i) => ({ id: String(i), label: prettyNote(keyRoot(i, minor)) }))} />
         </Sheet>
       )}
     </div>

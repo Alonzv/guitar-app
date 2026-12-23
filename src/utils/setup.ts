@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { Tuning } from '../types/music';
-import { BASS_TUNINGS, TUNINGS } from './musicTheory';
+import { BASS_OPEN_MIDI, BASS_TUNINGS, STANDARD_OPEN_MIDI, TUNINGS } from './musicTheory';
 
 // ── The player's setup ───────────────────────────────────────────────────────
 // Guitar or bass, how it is tuned, where the capo sits, and the metronome's tempo and
@@ -39,11 +39,13 @@ const subscribe = (cb: () => void) => { subs.add(cb); return () => { subs.delete
 const bassTuningOf = (s: Setup) => BASS_TUNINGS.find(t => t.name === s.bassTuningName) ?? BASS_TUNINGS[0];
 const tuningOf = (s: Setup) => (s.instrument === 'bass' ? bassTuningOf(s) : TUNINGS.find(t => t.name === s.tuningName) ?? TUNINGS[0]);
 
-/** `tuning` and `capo` are the chosen instrument's (nobody puts a capo on a bass). */
-export function useSetup(): Setup & { tuning: Tuning; bassTuning: Tuning; bass: boolean } {
+/** `tuning` and `capo` are the chosen instrument's (nobody puts a capo on a bass);
+ *  a tool that is always a guitar or always a bass asks for that one's. `neck` is
+ *  its open strings in standard tuning, for the tools that teach the neck itself. */
+export function useSetup(): Setup & { tuning: Tuning; guitarTuning: Tuning; guitarCapo: number; bassTuning: Tuning; bass: boolean; neck: readonly number[] } {
   const s = useSyncExternalStore(subscribe, () => setup);
   const bass = s.instrument === 'bass';
-  return { ...s, bass, capo: bass ? 0 : s.capo, tuning: tuningOf(s), bassTuning: bassTuningOf(s) };
+  return { ...s, bass, neck: bass ? BASS_OPEN_MIDI : STANDARD_OPEN_MIDI, capo: bass ? 0 : s.capo, tuning: tuningOf(s), guitarTuning: tuningOf({ ...s, instrument: 'guitar' }), guitarCapo: s.capo, bassTuning: bassTuningOf(s) };
 }
 
 /** Retunes the chosen instrument. */

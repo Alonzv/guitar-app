@@ -17,6 +17,9 @@ export interface TabCell { fret: string; tech?: Tech }
 
 /** Display order, high e first — row 0 is the top line of a tab. */
 export const STR_ROWS: string[] = ['e', 'B', 'G', 'D', 'A', 'E'];
+export const BASS_ROWS: string[] = ['G', 'D', 'A', 'E'];
+/** The names of a saved tab's lines: four are a bass. */
+export const rowsOf = (grid: unknown[]) => (grid.length === 4 ? BASS_ROWS : STR_ROWS);
 
 /** Cell metrics at 100%. Tab Builder scales these by its zoom. */
 export const BASE_CW = 28;
@@ -24,8 +27,8 @@ export const BASE_CH = 30;
 export const BASE_FS = 13;
 export const circleDiameter = (ch: number) => Math.round(ch * 0.72);
 
-export function emptyGrid<C extends TabCell>(cols: number, make: () => C): C[][] {
-  return STR_ROWS.map(() => Array.from({ length: cols }, make));
+export function emptyGrid<C extends TabCell>(cols: number, make: () => C, rows = STR_ROWS): C[][] {
+  return rows.map(() => Array.from({ length: cols }, make));
 }
 
 /**
@@ -47,6 +50,8 @@ export interface TabEditingOptions {
   sel: [number, number] | null;
   setSel: (s: [number, number] | null) => void;
   numCols: number;
+  /** How many strings the tab has (6 unless told). */
+  rows?: number;
   applyDigit: (digit: string) => void;
   /** Empty the selected cell — each tool clears its own extra fields. */
   clearCell: (s: number, c: number) => void;
@@ -74,7 +79,7 @@ interface EditKeyEvent {
  */
 export function useTabEditing(o: TabEditingOptions) {
   const {
-    sel, setSel, numCols, applyDigit, clearCell, applyTech,
+    sel, setSel, numCols, rows = STR_ROWS.length, applyDigit, clearCell, applyTech,
     toggleBar, undo, onEscape, extraKeys,
   } = o;
 
@@ -96,7 +101,7 @@ export function useTabEditing(o: TabEditingOptions) {
       if (c > 0) setSel([s, c - 1]);
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
-      if (s < STR_ROWS.length - 1) setSel([s + 1, c]);
+      if (s < rows - 1) setSel([s + 1, c]);
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       if (s > 0) setSel([s - 1, c]);
@@ -116,7 +121,7 @@ export function useTabEditing(o: TabEditingOptions) {
       e.preventDefault();
       extraKeys[e.key.toLowerCase()]();
     }
-  }, [sel, setSel, numCols, applyDigit, clearCell, applyTech, toggleBar, undo, onEscape, extraKeys]);
+  }, [sel, setSel, numCols, rows, applyDigit, clearCell, applyTech, toggleBar, undo, onEscape, extraKeys]);
 }
 
 /**
@@ -144,7 +149,7 @@ export function useKeypad(o: {
   })();
   const empty = { fret: '', tech: undefined };
   return {
-    where: sel ? `${STR_ROWS[sel[0]]} · ${sel[1] + 1}` : null,
+    where: sel ? `${rowsOf(grid)[sel[0]]} · ${sel[1] + 1}` : null,
     prefix,
     /** The column the marks go to. */
     markCol: target ? target[1] : null,
@@ -174,7 +179,7 @@ export function useKeypad(o: {
     onString: (dir: -1 | 1) => {
       if (!sel) return;
       const n = sel[0] + dir;
-      if (n >= 0 && n < STR_ROWS.length) setSel([n, sel[1]]);
+      if (n >= 0 && n < grid.length) setSel([n, sel[1]]);
     },
   };
 }

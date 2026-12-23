@@ -3,9 +3,6 @@ import { AI_MODEL } from './aiModels';
 import { Scale, Note as TonalNote } from '@tonaljs/tonal';
 import { fretToNote, CHROMATIC } from './musicTheory';
 
-// TabBuilder rows: index 0 = high e, 5 = low E. musicTheory expects 0 = low E.
-const TAB_ROW_TO_STRING = [5, 4, 3, 2, 1, 0];
-
 const SHARP_TO_FLAT: Record<string, string> = { 'A#': 'Bb', 'D#': 'Eb', 'G#': 'Ab' };
 
 const SCALE_TYPES = [
@@ -32,12 +29,13 @@ export function extractTabNotes(
   const ordered: string[] = [];
 
   for (let c = 0; c < numCols; c++) {
+    // The top line is the thinnest string; musicTheory counts from the thickest.
     for (let row = 0; row < grid.length; row++) {
       const fret = grid[row]?.[c]?.fret;
       if (fret !== undefined && fret !== '') {
         const f = parseInt(fret, 10);
         if (!Number.isNaN(f)) {
-          ordered.push(fretToNote(TAB_ROW_TO_STRING[row], f, tuning));
+          ordered.push(fretToNote(grid.length - 1 - row, f, tuning));
         }
       }
     }

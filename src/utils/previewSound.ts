@@ -1,5 +1,5 @@
 import { Note as TonalNote, Chord as TonalChord } from '@tonaljs/tonal';
-import { playChord, playMidi, unlockAudio, getSharedContext, getOutputNode, emitNotes } from './audioPlayback';
+import { playBass, playChord, playMidi, unlockAudio, getSharedContext, getOutputNode, emitNotes } from './audioPlayback';
 import type { FretPosition } from '../types/music';
 
 // ── Selection sounds ─────────────────────────────────────────────────────────
@@ -32,15 +32,15 @@ export function pcToMidi(pc: string, octave = 3): number | null {
 }
 
 /** A single note by name — the root you just tapped. */
-export function previewNote(pc: string, octave = 3) {
+export function previewNote(pc: string, octave = 3, bass = false) {
   if (!enabled) return;
   const m = pcToMidi(pc, octave);
-  if (m != null) playMidi(m, 0.7);
+  if (m != null) (bass ? playBass : playMidi)(m, 0.7);
 }
 
 /** A single note by MIDI. */
-export function previewMidi(midi: number, dur = 0.7) {
-  if (enabled) playMidi(midi, dur);
+export function previewMidi(midi: number, dur = 0.7, bass = false) {
+  if (enabled) (bass ? playBass : playMidi)(midi, dur);
 }
 
 /** A fretted note — the dot you just placed on the neck. */

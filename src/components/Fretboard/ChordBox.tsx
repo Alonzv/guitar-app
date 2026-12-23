@@ -16,7 +16,7 @@ export interface BoxDot extends FretPosition {
   faded?: boolean;
 }
 
-export function ChordBox({ dots, label }: { dots: BoxDot[]; label: string }) {
+export function ChordBox({ dots, label, strings = STRING_COUNT }: { dots: BoxDot[]; label: string; strings?: number }) {
   const names = useDotNames();
   const SP = 17, FRET = 23, TOP = 22, R = 8.6;
   const fretted = dots.map(d => d.fret).filter(f => f > 0);
@@ -25,7 +25,7 @@ export function ChordBox({ dots, label }: { dots: BoxDot[]; label: string }) {
   const lowest = fretted.length ? Math.min(...fretted) : null;
   const LEFT = 28;   // room for the fret number
   const rows = Math.max(4, highest - first + 1);
-  const across = SP * (STRING_COUNT - 1), down = FRET * rows;
+  const across = SP * (strings - 1), down = FRET * rows;
   const x = (s: number) => LEFT + s * SP;
   const y = (f: number) => (f === 0 ? TOP - 10 : TOP + (f - first + 0.5) * FRET);
 
@@ -36,7 +36,7 @@ export function ChordBox({ dots, label }: { dots: BoxDot[]; label: string }) {
         <line key={`f${i}`} x1={LEFT} x2={LEFT + across} y1={TOP + i * FRET} y2={TOP + i * FRET}
           stroke={i === 0 && first === 1 ? 'var(--gc-fretboard-nut)' : 'var(--gc-fretboard-fret)'} strokeWidth={i === 0 && first === 1 ? 3 : 1} />
       ))}
-      {Array.from({ length: STRING_COUNT }, (_, s) => (
+      {Array.from({ length: strings }, (_, s) => (
         <line key={`s${s}`} x1={x(s)} x2={x(s)} y1={TOP} y2={TOP + down} stroke="var(--gc-fretboard-str)" strokeWidth={1.6 - s * 0.14} />
       ))}
       {lowest != null && (

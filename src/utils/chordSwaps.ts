@@ -72,7 +72,7 @@ const height = (v: FretPosition[]) => { const f = v.map(p => p.fret).filter(x =>
 
 /** A familiar shape for the chord that keeps the hand near `near`. */
 export function closestShape(name: string, near: FretPosition[] | null, tuning: string[]): FretPosition[] {
-  const shapes = findChordVoicings(name, 6, tuning).filter(v => isPlayable(v, { minNotes: 3 }));
+  const shapes = findChordVoicings(name, 6, tuning).filter(v => tuning.length === 4 || isPlayable(v, { minNotes: 3 }));
   if (!near?.length) return shapes[0] ?? [];
   const at = height(near);
   const cost = (v: FretPosition[], i: number) => i * 1.2 + Math.abs(height(v) - at) + (v.length < 4 ? 1 : 0);

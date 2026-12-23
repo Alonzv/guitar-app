@@ -8,7 +8,7 @@ import { useLang } from '../../contexts/LanguageContext';
 import { playChord, unlockAudio } from '../../utils/audioPlayback';
 import { findChordVoicings } from '../../utils/chordVoicings';
 import { T } from '../../theme';
-import { TUNINGS } from '../../utils/musicTheory';
+import { TUNINGS, tuningsLike } from '../../utils/musicTheory';
 import { previewNote, previewVoicing } from '../../utils/previewSound';
 import { pickOne } from '../../utils/random';
 
@@ -108,7 +108,7 @@ export function ChordPickerTab({
   }, [chordName, tuning]);
 
   const handleTuningChange = (name: string) => {
-    const t = TUNINGS.find(x => x.name === name);
+    const t = tuningsLike(tuningObj).find(x => x.name === name);
     if (t) onTuningChange?.(t);
     setShown(0);
   };
@@ -153,7 +153,7 @@ export function ChordPickerTab({
     <StopActions>
       {onTuningChange && (
         <GlassSelect label={he ? 'כיוון' : 'Tuning'} text={tuningObj.label ?? tuningObj.name} value={tuningName} onChange={handleTuningChange}>
-          {TUNINGS.map(t => <option key={t.name} value={t.name}>{t.label ?? t.name}</option>)}
+          {tuningsLike(tuningObj).map(t => <option key={t.name} value={t.name}>{t.label ?? t.name}</option>)}
         </GlassSelect>
       )}
       <button onClick={roll} className="lg lg-circle gc-no-bar" aria-label={he ? 'אקורד אקראי' : 'Random chord'} style={{ color: T.text }}>

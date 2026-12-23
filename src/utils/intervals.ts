@@ -51,17 +51,16 @@ export function spellInterval(lowMidi: number, semis: number): [string, string] 
 }
 
 export interface Place { string: number; fret: number }
-const midiAt = (p: Place) => STANDARD_OPEN_MIDI[p.string] + p.fret;
 
 /** Where one hand can play the two notes together: each low note once, with the
  *  upper note wherever it is closest. Lowest string first, then up the neck. */
-export function intervalPlaces(semis: number, lastFret: number): [Place, Place][] {
+export function intervalPlaces(semis: number, lastFret: number, open: readonly number[] = STANDARD_OPEN_MIDI): [Place, Place][] {
   const reach = semis === 0 ? 5 : 4;
   const out: [Place, Place][] = [];
-  for (let s = 0; s < 6; s++) for (let f = 1; f <= lastFret; f++) {
+  for (let s = 0; s < open.length; s++) for (let f = 1; f <= lastFret; f++) {
     let best: Place | null = null;
-    for (let t = s + 1; t < 6; t++) {
-      const fret = midiAt({ string: s, fret: f }) + semis - STANDARD_OPEN_MIDI[t];
+    for (let t = s + 1; t < open.length; t++) {
+      const fret = open[s] + f + semis - open[t];
       if (fret < 1 || fret > lastFret || Math.abs(fret - f) > reach) continue;
       if (!best || Math.abs(fret - f) < Math.abs(best.fret - f)) best = { string: t, fret };
     }

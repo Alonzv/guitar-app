@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { savedTabs } from '../../services/workspace';
 import type { SavedTab, TabContent } from '../../services/types';
 import { ItemMenu } from './ItemMenu';
+import { rowsOf } from '../Tabs/tabEditing';
 import { EmptyState, Loading, RenameDialog, Tile, Tag } from './shared';
 import { matches, formatDate, libWords, TILE_GRID, TILE_GRID_DESKTOP } from './library';
 
@@ -68,7 +69,7 @@ export const MyTabs: React.FC<Props> = ({ onOpenInBuilder, desktop, query, onCou
     const { exportTabPDF } = await import('../../utils/pdfExport');
     await exportTabPDF(
       c.title || it.name, c.subtitle || '',
-      c.grid ?? [], c.bars ?? [], ['e','B','G','D','A','E'], 0,
+      c.grid ?? [], c.bars ?? [], rowsOf(c.grid ?? []), 0,
     );
   };
 
@@ -89,8 +90,9 @@ export const MyTabs: React.FC<Props> = ({ onOpenInBuilder, desktop, query, onCou
             { label: w.midi,     onClick: async () => { const { exportTabMidi } = await import('../../utils/midiExport'); exportTabMidi(it.content.grid ?? [], it.name); } },
             { label: w.del,          onClick: () => remove(it), danger: true },
           ]} />}>
-          {(it.music_key || it.tempo) ? (
+          {(it.music_key || it.tempo || it.content.grid?.length === 4) ? (
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {it.content.grid?.length === 4 && <Tag>{he ? 'בס' : 'Bass'}</Tag>}
               {it.music_key && <Tag>{it.music_key}</Tag>}
               {it.tempo ? <Tag>{it.tempo} BPM</Tag> : null}
             </div>

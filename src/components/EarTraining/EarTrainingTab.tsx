@@ -5,7 +5,8 @@ import { legendDot, Segment } from '../ChordBuilder/Stage';
 import { PracticeColumn, StartPanel, Ask, AnswerTile, Status, Card, WhiteButton, playGlyph } from '../Practice/kit';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLang } from '../../contexts/LanguageContext';
-import { playInterval, playMidi } from '../../utils/audioPlayback';
+import { playBass, playInterval, playMidi } from '../../utils/audioPlayback';
+import { useSetup } from '../../utils/setup';
 import { answeredRight, answeredWrong } from '../../practice/feedback';
 import { StreakBoard } from '../Practice/StreakBoard';
 import { PlayToAnswer } from '../Practice/PlayToAnswer';
@@ -57,6 +58,7 @@ export const EarTrainingTab: React.FC<Props> = ({ desktop }) => {
     return () => clearTimeout(h);
   }, [data, user]);
 
+  const { bass } = useSetup();
   const setPrefs = useCallback((patch: Partial<EarTrainingData['prefs']>) => {
     setData(d => ({ ...d, prefs: { ...d.prefs, ...patch } }));
   }, []);
@@ -93,8 +95,8 @@ export const EarTrainingTab: React.FC<Props> = ({ desktop }) => {
     // descending is carried by where the target pitch sits (see engine).
     const pb = data.prefs.playback;
     const mode = pb === 'mixed' ? ex.mode : pb;
-    playInterval(ex.rootMidi, ex.targetMidi, mode === 'harmonic' ? 'harmonic' : 'melodic');
-  }, [data.prefs.playback]);
+    playInterval(ex.rootMidi, ex.targetMidi, mode === 'harmonic' ? 'harmonic' : 'melodic', bass);
+  }, [data.prefs.playback, bass]);
 
   return (
     <>
@@ -134,6 +136,7 @@ const BASIC_IVS: IntervalId[] = ['m3', 'M3', 'P4', 'P5', 'M6', 'P8'];
 const PracticeMode: React.FC<PracticeProps> = ({
   lang, data, setPrefs, recordResult, playExercise, onNewBest, signedIn, desktop, rtl,
 }) => {
+  const { bass, neck } = useSetup();
   const t = UI[lang];
   const { playback, direction } = data.prefs;
 
@@ -162,12 +165,12 @@ const PracticeMode: React.FC<PracticeProps> = ({
     const interval = pickWeightedInterval(p, data.stats);
     const mode = resolveMode();
     const dir = resolveDirection(mode);
-    const ex = makeExercise(interval, dir, mode);
+    const ex = makeExercise(interval, dir, mode, neck);
     setExercise(ex);
     setWrongPicks(new Set());
     setAnswered(null);
     playExercise(ex);
-  }, [pool, data.stats, resolveMode, resolveDirection, playExercise]);
+  }, [pool, data.stats, resolveMode, resolveDirection, playExercise, neck]);
 
   useEffect(() => () => { if (advanceRef.current) clearTimeout(advanceRef.current); }, []);
 
@@ -288,7 +291,7 @@ const PracticeMode: React.FC<PracticeProps> = ({
             line={revealed ? ivName(exercise.interval) : <>{he ? 'התו הראשון:' : 'First note:'} <bdi dir="ltr">{noteName(exercise.rootMidi)}</bdi></>} />
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
             <WhiteButton onClick={() => playExercise(exercise)} icon={playGlyph}>{he ? 'השמעה שוב' : 'Play again'}</WhiteButton>
-            <SoftButton onClick={() => playMidi(exercise.rootMidi)}>{he ? 'רק התו הראשון' : 'First note only'}</SoftButton>
+            <SoftButton onClick={() => (bass ? playBass : playMidi)(exercise.rootMidi)}>{he ? 'רק התו הראשון' : 'First note only'}</SoftButton>
           </div>
 
           <Card ref={answerArea} title={he ? 'מה המרחק?' : 'What\u2019s the distance?'}>
@@ -310,7 +313,7 @@ const PracticeMode: React.FC<PracticeProps> = ({
               {revealed && legendDot(T.primary, he ? 'התשובה' : 'Answer')}
             </div>}>
             <div dir="ltr">
-              <WindowedFretboard winStart={exercise.winStart} root={exercise.root} targetPositions={exercise.targetPositions}
+              <WindowedFretboard open={neck} winStart={exercise.winStart} root={exercise.root} targetPositions={exercise.targetPositions}
                 feedback={null} showAnswer={revealed} disabled onPick={() => {}} />
             </div>
           </Card>

@@ -8,8 +8,9 @@ import type { FretPosition } from '../../types/music';
 import { toDisplayChord } from '../../utils/chordName';
 import { fretToNote } from '../../utils/musicTheory';
 import { familiarShape } from '../../utils/chordVoicings';
+import { shapesThrough } from '../../utils/chordSwaps';
 import { tonesOf, type Tone } from '../../utils/chordTones';
-import { playChord, playMidi, unlockAudio } from '../../utils/audioPlayback';
+import { playBass, playChord, playMidi, unlockAudio } from '../../utils/audioPlayback';
 import { useDragOrder } from '../../motion/useDragOrder';
 import { ExampleChips } from '../ExampleChips';
 import { ChordBox, type BoxDot } from '../Fretboard/ChordBox';
@@ -31,16 +32,18 @@ export function VoiceLeading() {
   const { lang } = useLang();
   const he = lang === 'he';
   const progression = useChordList(voiceLeadingChords);
-  const { bpm, capo, tuning } = useSetup();
-  const setNames = (names: string[]) => voiceLeadingChords.setNames(names, tuning.notes);
+  const { bpm, capo, tuning, guitarTuning, bass } = useSetup();
+  const setNames = (names: string[]) => voiceLeadingChords.setNames(names, guitarTuning.notes);
 
   const [off, setOff] = useState<number[]>([]);
   const [lit, setLit] = useState<number | null>(null);   // a tapped note, by pitch class
   const [adding, setAdding] = useState(false);
 
-  const chords = progression.map(c => {
+  // The list keeps guitar shapes; on a bass each chord is played near the one before it.
+  const onBass = bass ? shapesThrough(progression.map(c => c.chord.name), tuning.notes) : null;
+  const chords = progression.map((c, i) => {
     const tones = tonesOf(c.chord.name);
-    const shape = c.fretPositions.length ? c.fretPositions : familiarShape(c.chord.name, tuning.notes);
+    const shape = onBass ? onBass[i] : c.fretPositions.length ? c.fretPositions : familiarShape(c.chord.name, tuning.notes);
     return { id: c.id, name: c.chord.name, tones, shape };
   });
 
@@ -66,13 +69,14 @@ export function VoiceLeading() {
 
   /** One number on its own is a tune: each note in the octave nearest the last. */
   const line = (num: number) => {
-    let last = 60;
+    const mid = bass ? 40 : 60;
+    let last = mid;
     return chords.map(c => {
       const tone = c.tones.find(t => t.num === num);
       if (!tone) return null;
       const up = ((tone.pc - last) % 12 + 12) % 12;
       last += up > 6 ? up - 12 : up;
-      if (last < 52) last += 12; else if (last > 76) last -= 12;
+      if (last < mid - 8) last += 12; else if (last > mid + 16) last -= 12;
       return last + capo;
     });
   };
@@ -90,7 +94,7 @@ export function VoiceLeading() {
         setPlaying(i);
         row.current?.children[i]?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
         if (!tune) sound(i);
-        else if (tune[i] != null) playMidi(tune[i]!, 1.2);
+        else if (tune[i] != null) (bass ? playBass : playMidi)(tune[i]!, 1.2);
       }, i * gap)));
       timers.current.push(setTimeout(() => setPlaying(null), chords.length * gap));
     });
@@ -98,7 +102,8 @@ export function VoiceLeading() {
   const tap = (t: Tone) => {
     stop();
     setLit(lit === t.pc ? null : t.pc);
-    playMidi(57 + ((t.pc - 57) % 12 + 12) % 12 + capo);
+    if (bass) playBass(33 + ((t.pc - 33) % 12 + 12) % 12);
+    else playMidi(57 + ((t.pc - 57) % 12 + 12) % 12 + capo);
   };
 
   // ── Changing the chords ──────────────────────────────────────────────────
@@ -183,7 +188,7 @@ export function VoiceLeading() {
                 );
               })}
               <div style={{ padding: '6px 0 2px', width: '100%', maxWidth: 150, alignSelf: 'center' }}>
-                <ChordBox dots={dots} label={he ? `הצורה של ${toDisplayChord(c.name)}` : `${toDisplayChord(c.name)} shape`} />
+                <ChordBox strings={tuning.notes.length} dots={dots} label={he ? `הצורה של ${toDisplayChord(c.name)}` : `${toDisplayChord(c.name)} shape`} />
               </div>
             </section>
           );

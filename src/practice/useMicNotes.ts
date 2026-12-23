@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSharedContext, unlockAudio, setMicSession, clearMicSession } from '../utils/audioPlayback';
 import { detectPitch } from '../utils/pitch';
+import { useSetup } from '../utils/setup';
 
 // ── Notes played on the guitar ───────────────────────────────────────────────
 // Listens to the microphone (the Tuner's YIN detector) and reports each note
@@ -33,6 +34,11 @@ export function useMicNotes(onNote: (midi: number) => void) {
     setListening(false); setHeard(null);
   }, []);
 
+  // A bass goes lower than the usual listening range.
+  const { bass } = useSetup();
+  const lowest = useRef(55);
+  useEffect(() => { lowest.current = bass ? 30 : 55; }, [bass]);
+
   const start = useCallback(async () => {
     setError('');
     try {
@@ -58,7 +64,7 @@ export function useMicNotes(onNote: (midi: number) => void) {
         if (!r.analyser) return;
         const buf = new Float32Array(r.analyser.fftSize);
         r.analyser.getFloatTimeDomainData(buf);
-        const { freq } = detectPitch(buf, getSharedContext().sampleRate, 1100);
+        const { freq } = detectPitch(buf, getSharedContext().sampleRate, 1100, lowest.current);
         if (freq > 0) {
           const midi = Math.round(69 + 12 * Math.log2(freq / 440));
           r.silent = 0;

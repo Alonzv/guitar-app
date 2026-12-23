@@ -84,7 +84,7 @@ export default function App() {
   }, [darkMode]);
 
   // ── The guitar ────────────────────────────────────────────────────────────
-  const { tuning, capo } = useSetup();
+  const { tuning, capo, instrument, bass, guitarTuning } = useSetup();
   const setTuning = (t: Tuning) => setTuningName(t.name);
   const setCapo = (c: number) => updateSetup({ capo: c });
 
@@ -158,6 +158,8 @@ export default function App() {
     go('voice-leading');
   };
   const handleOpenTab = (content: TabContent) => {
+    // A saved tab says what it is for: four lines are a bass.
+    if (content.grid) updateSetup({ instrument: content.grid.length === 4 ? 'bass' : 'guitar' });
     requestOpenTabInBuilder(content);
     go('tab-writer');
   };
@@ -187,18 +189,21 @@ export default function App() {
       case 'triads':        return <TriadsGenerator desktop={d} />;
       case 'voice-leading': return <VoiceLeading />;
       case 'the-bass':      return <TheBass view={bassView} onView={setBassView} />;
-      case 'harmonize':  return <MelodyChords tuning={tuning} desktop={d} />;
+      case 'harmonize':  return <>
+        {bass && <span className="su-sub">{he ? 'הכלי הזה מנגן מנגינה ואקורדים ביחד, ולכן הוא נשאר על גיטרה.' : 'This tool plays a melody and chords together, so it stays on a guitar.'}</span>}
+        <MelodyChords tuning={guitarTuning} desktop={d} />
+      </>;
       case 'chord-variations': return <ChordVariations sub={variationView} />;
       case 'scales':        return <ScaleExplorer desktop={d} />;
       case 'intervals':     return <IntervalFinder desktop={d} />;
       case 'chord-wheel':   return <ChordWheel desktop={d} />;
-      case 'tab-writer':    return <TabBuilder desktop={d} />;
+      case 'tab-writer':    return <TabBuilder key={instrument} desktop={d} />;
       case 'library':       return <WorkspacePanel desktop={d} onOpenTabInBuilder={handleOpenTab} onOpenProgressionInBuilder={handleOpenProgression} />;
-      case 'tuner':         return <Tuner tuning={tuning} onTuningChange={setTuning} />;
+      case 'tuner':         return <Tuner key={instrument} tuning={tuning} onTuningChange={setTuning} />;
       case 'metronome':     return <Metronome />;
       case 'chord-practice': return <ChordsPracticeTab desktop={d} />;
       case 'scale-practice': return <ScalesPracticeTab desktop={d} />;
-      case 'ear-training':  return <EarTrainingTab desktop={d} />;
+      case 'ear-training':  return <EarTrainingTab key={instrument} desktop={d} />;
       default:              return null;
     }
   };

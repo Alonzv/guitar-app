@@ -18,10 +18,11 @@ import { TabNoteCell } from '../Tabs/TabNoteCell';
 import { appear, land, useOnChange } from '../../utils/motion';
 import {
   useTabEditing, useKeypad, emptyGrid as baseEmptyGrid, nextFret, circleDiameter,
-  STR_ROWS, BASE_CW, BASE_CH, BASE_FS,
+  BASS_ROWS, STR_ROWS, BASE_CW, BASE_CH, BASE_FS,
   type Tech, type TabCell,
 } from '../Tabs/tabEditing';
 import { useSetup } from '../../utils/setup';
+import { TUNINGS } from '../../utils/musicTheory';
 import { Pill, Cta } from '../Transit/parts';
 import { StopActions } from '../Transit/StopActions';
 import { Sheet } from '../Workspace/Sheet';
@@ -65,17 +66,15 @@ interface TabState {
   bars: number[];
 }
 
-const STRS = STR_ROWS;
 const COLS_PER_LINE = 32;
 
-const emptyGrid = (cols: number): Cell[][] => baseEmptyGrid<Cell>(cols, () => ({ fret: '' }));
 
 // Coerce a stored TabContent (loose `tech?: string`) into the builder's TabState.
 function normalizeTabContent(c: TabContent): TabState {
   return {
     title: c.title ?? '',
     subtitle: c.subtitle ?? '',
-    grid: (c.grid ?? emptyGrid(COLS_PER_LINE * 3)).map(row =>
+    grid: (c.grid ?? baseEmptyGrid<Cell>(COLS_PER_LINE * 3, () => ({ fret: '' }))).map(row =>
       row.map(cell => ({ fret: cell.fret ?? '', tech: cell.tech as Tech | undefined }))
     ),
     bars: c.bars ?? [],
@@ -83,24 +82,28 @@ function normalizeTabContent(c: TabContent): TabState {
 }
 
 // ── Backup helpers ────────────────────────────────────────────────────────────
-const BACKUP_KEY  = 'scaleup_tab_backups';
+// A bass tab is kept apart from the guitar's: its own draft, backups and analysis.
+const keysFor = (bass: boolean) => {
+  const end = bass ? '_bass' : '';
+  return { draft: `scaleup_tab${end}`, backups: `scaleup_tab_backups${end}`, analysis: `scaleup_tab_analysis${end}` };
+};
 const MAX_BACKUPS = 5;
 
 interface TabBackup { ts: number; tab: TabState }
 
-function loadBackups(): TabBackup[] {
-  try { return JSON.parse(localStorage.getItem(BACKUP_KEY) || '[]'); } catch { return []; }
+function loadBackups(key: string): TabBackup[] {
+  try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; }
 }
 
-function saveBackup(tab: TabState) {
+function saveBackup(key: string, tab: TabState) {
   const hasContent = tab.grid.some(row => row.some(c => c.fret));
   if (!hasContent) return;
   try {
-    const prev = loadBackups();
+    const prev = loadBackups(key);
     // Deduplicate: skip if identical to the most recent backup
     if (prev.length && JSON.stringify(prev[prev.length - 1].tab) === JSON.stringify(tab)) return;
     const next: TabBackup[] = [...prev.slice(-(MAX_BACKUPS - 1)), { ts: Date.now(), tab }];
-    localStorage.setItem(BACKUP_KEY, JSON.stringify(next));
+    localStorage.setItem(key, JSON.stringify(next));
   } catch { /* ignore */ }
 }
 
@@ -109,13 +112,17 @@ function tabHasContent(tab: TabState) {
 }
 
 export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
-  const { bpm, meter, capo, tuning } = useSetup();
+  // Guitar or bass is settled when the tool opens; the toggle opens it afresh.
+  const { bpm, meter, capo, tuning, bass } = useSetup();
+  const KEYS = keysFor(bass), STRS = bass ? BASS_ROWS : STR_ROWS;
+  const shapeTuning = bass ? tuning : TUNINGS[0];
+  const emptyGrid = (cols: number) => baseEmptyGrid<Cell>(cols, () => ({ fret: '' }), STRS);
   const [tab, setTab] = useState<TabState>(() => {
     // A pending "Open in Builder" handoff wins over the autosaved draft.
     const pending = consumePendingTab();
     if (pending) return normalizeTabContent(pending);
     try {
-      const s = localStorage.getItem('scaleup_tab');
+      const s = localStorage.getItem(KEYS.draft);
       if (s) return JSON.parse(s);
     } catch { /* no saved draft */ }
     return { title: '', subtitle: '', grid: emptyGrid(COLS_PER_LINE * 3), bars: [] };
@@ -133,7 +140,7 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
   const [busy, setBusy]       = useState(false);
   const [canUndo, setCanUndo] = useState(false);
   const [recoverOpen, setRecoverOpen] = useState(false);
-  const [backups, setBackups]         = useState<TabBackup[]>(() => loadBackups());
+  const [backups, setBackups]         = useState<TabBackup[]>(() => loadBackups(KEYS.backups));
 
   // Analyze panel
   const [analyzeOpen, setAnalyzeOpen]     = useState(false);
@@ -148,14 +155,14 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
   // Restore a previous analysis so it can be reopened after closing
   useEffect(() => {
     try {
-      const s = localStorage.getItem('scaleup_tab_analysis');
+      const s = localStorage.getItem(KEYS.analysis);
       if (s) {
         const a = JSON.parse(s);
         if (a.scale) setAnalyzeScale(a.scale);
         if (a.progs) setAnalyzeProgs(a.progs);
       }
     } catch { /* ignore */ }
-  }, []);
+  }, [KEYS.analysis]);
 
   const t = L[lang];
 
@@ -174,22 +181,22 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
   // (guards against any accidental state reset, e.g. mid-resize or mid-export).
   useEffect(() => {
     try {
-      const prev = localStorage.getItem('scaleup_tab');
+      const prev = localStorage.getItem(KEYS.draft);
       const prevHasContent = prev ? JSON.parse(prev).grid?.some((r: {fret:string}[]) => r.some(c => c.fret)) : false;
       if (prevHasContent && !tabHasContent(tab)) return; // never wipe with empty
-      localStorage.setItem('scaleup_tab', JSON.stringify(tab));
+      localStorage.setItem(KEYS.draft, JSON.stringify(tab));
       // Rotating backup — only when content exists
-      saveBackup(tab);
-      setBackups(loadBackups());
+      saveBackup(KEYS.backups, tab);
+      setBackups(loadBackups(KEYS.backups));
     } catch { /* ignore */ }
-  }, [tab]);
+  }, [tab, KEYS.draft, KEYS.backups]);
 
   const { title, subtitle, grid, bars } = tab;
   const numCols = grid[0]?.length ?? 0;
 
   // ── Play the tab ────────────────────────────────────────────────────────
   // Column by column — one eighth note each at the metronome's tempo, in
-  // the guitar's tuning — with the column that is sounding lit as a playhead.
+  // the instrument's tuning — with the column that is sounding lit as a playhead.
   const [playCol, setPlayCol] = useState<number | null>(null);
   const playTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => () => playTimers.current.forEach(clearTimeout), []);
@@ -205,7 +212,7 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
       for (let c = 0; c <= last; c++) {
         playTimers.current.push(setTimeout(() => {
           setPlayCol(c);
-          const positions = g.map((row, r) => ({ string: 5 - r, fret: parseInt(row[c]?.fret ?? '', 10) }))
+          const positions = g.map((row, r) => ({ string: g.length - 1 - r, fret: parseInt(row[c]?.fret ?? '', 10) }))
             .filter(p => !isNaN(p.fret));
           if (positions.length) playChord(positions, tuning.openFreqs, capo);
         }, c * stepMs));
@@ -300,7 +307,7 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
   };
 
   const handleEditKey = useTabEditing({
-    sel, setSel, numCols, applyDigit, clearCell, undo,
+    sel, setSel, numCols, rows: STRS.length, applyDigit, clearCell, undo,
     applyTech, toggleBar: () => toggleBar(),
     onEscape: () => fretInputRef.current?.blur(),
   });
@@ -333,9 +340,12 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
     }));
   };
 
-  // An A minor pentatonic run in 5th position — up the top four strings and back.
+  // An A minor pentatonic run in 5th position — up four strings and back.
   const loadExample = () => {
-    const run: [number, number][] = [   // [row (0 = high e), fret]
+    const run: [number, number][] = bass ? [   // [row (0 = the top line), fret]
+      [3, 5], [3, 8], [2, 5], [2, 7], [1, 5], [1, 7], [0, 5], [0, 7],
+      [0, 5], [1, 7], [1, 5], [2, 7], [2, 5], [3, 8], [3, 5],
+    ] : [
       [3, 5], [3, 7], [2, 5], [2, 7], [1, 5], [1, 8], [0, 5], [0, 8],
       [0, 5], [1, 8], [1, 5], [2, 7], [2, 5], [3, 7], [3, 5],
     ];
@@ -358,7 +368,7 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
 
   const persistAnalysis = (scale: TabScaleResult | null, progs: ProgressionSuggestion[] | null) => {
     try {
-      localStorage.setItem('scaleup_tab_analysis', JSON.stringify({ scale, progs }));
+      localStorage.setItem(KEYS.analysis, JSON.stringify({ scale, progs }));
     } catch { /* ignore */ }
   };
 
@@ -404,8 +414,8 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
     unlockAudio();
     chords.forEach((name, i) => {
       setTimeout(() => {
-        const v = findChordVoicings(name, 1)[0];
-        if (v && v.length) playChord(v.map(p => ({ string: p.string, fret: p.fret })));
+        const v = findChordVoicings(name, 1, shapeTuning.notes)[0];
+        if (v && v.length) playChord(v, shapeTuning.openFreqs);
       }, i * 950);
     });
   };
@@ -413,7 +423,7 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
   const handleExport = async () => {
     setBusy(true);
     // Auto-save before export
-    localStorage.setItem('scaleup_tab', JSON.stringify(tab));
+    localStorage.setItem(KEYS.draft, JSON.stringify(tab));
 
     // Bundle the analysis (if any) into the PDF, in the chosen language
     const pdfAnalysis = analyzeScale ? {
@@ -686,16 +696,16 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
 
       {/* ── Chord diagram ─────────────────────────────── */}
       {chordModal && (() => {
-        const voicing = findChordVoicings(chordModal, 1)[0] ?? [];
+        const voicing = findChordVoicings(chordModal, 1, shapeTuning.notes)[0] ?? [];
         return (
           <Sheet onClose={() => setChordModal(null)} title={chordModal} maxWidth={320} zIndex={9100}>
             <div style={{ padding: '0 12px' }}>
               {voicing.length > 0
-                ? <MiniFretboard voicing={voicing} chord={chordModal} showStringLabels showFretNumbers />
+                ? <MiniFretboard voicing={voicing} tuning={shapeTuning.notes} chord={chordModal} showStringLabels showFretNumbers />
                 : <div style={{ textAlign: 'center', color: T.textMuted, fontSize: 13, padding: '12px 0' }}>—</div>}
             </div>
             {voicing.length > 0 && (
-              <Cta onClick={() => { unlockAudio(); playChord(voicing.map(p => ({ string: p.string, fret: p.fret }))); }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>{playGlyph}{t.play}</span></Cta>
+              <Cta onClick={() => { unlockAudio(); playChord(voicing, shapeTuning.openFreqs); }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>{playGlyph}{t.play}</span></Cta>
             )}
           </Sheet>
         );
@@ -704,7 +714,7 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
       {/* ── The scale on the neck (vertical) ──────────── */}
       {scaleModal && analyzeScale && (
         <Sheet onClose={() => setScaleModal(false)} title={analyzeScale.name} titleSize={36} maxWidth={340} zIndex={9100}>
-          <VerticalScaleFretboard root={analyzeScale.root} type={analyzeScale.type} />
+          <VerticalScaleFretboard root={analyzeScale.root} type={analyzeScale.type} strings={STRS.length} />
           <div style={{ display: 'flex', justifyContent: 'center', gap: 16 }}>
             <span className="su-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 10, height: 10, borderRadius: '50%', background: T.primary }} />{he ? 'שורש' : 'root'}</span>
             <span className="su-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 10, height: 10, borderRadius: '50%', background: T.secondary }} />{he ? 'סולם' : 'scale'}</span>

@@ -17,7 +17,7 @@ export const ReharmsSection: React.FC<{ desktop?: boolean; query?: string; onCou
   const { lang } = useLang();
   const he = lang === 'he';
   const w = libWords(he);
-  const { tuning } = useSetup();
+  const { guitarTuning: tuning } = useSetup();
   const [items, setItems]       = useState<SavedReharm[]>([]);
   const [loading, setLoading]   = useState(true);
   const [renaming, setRenaming] = useState<SavedReharm | null>(null);

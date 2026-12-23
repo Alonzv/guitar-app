@@ -117,7 +117,7 @@ export function getScalePositions(root: Note, scaleType: string, tuning?: string
   const pitches = new Set(scale.notes.map(n => TonalNote.chroma(n)));
   const positions: FretPosition[] = [];
 
-  for (let s = 0; s < STRING_COUNT; s++) {
+  for (let s = 0; s < (tuning?.length ?? STRING_COUNT); s++) {
     for (let f = 0; f <= FRET_COUNT; f++) {
       if (pitches.has(TonalNote.chroma(fretToNote(s, f, tuning)))) positions.push({ string: s, fret: f });
     }

@@ -3,7 +3,7 @@ import { Neck, type NeckDot } from '../Fretboard/Neck';
 import { Chips, PlayButton, icon } from '../ChordBuilder/Stage';
 import { Sheet } from '../Workspace/Sheet';
 import { useLang } from '../../contexts/LanguageContext';
-import { STANDARD_OPEN_MIDI } from '../../utils/musicTheory';
+import { useSetup } from '../../utils/setup';
 import { playIntervalTwice } from '../../utils/audioPlayback';
 import { prettyNote } from '../../utils/dotLabels';
 import { INTERVALS, describeInterval, intervalPlaces, spellInterval, type Place } from '../../utils/intervals';
@@ -14,16 +14,30 @@ import { T } from '../../theme';
 // starts from, and see it on the neck. Saw two notes in a lick? Tap them, and the title says what they are.
 // Nothing sounds until Play.
 
-const midiAt = (p: Place) => STANDARD_OPEN_MIDI[p.string] + p.fret;
 const same = (a: Place, b: Place) => a.string === b.string && a.fret === b.fret;
 
 export function IntervalFinder({ desktop }: { desktop?: boolean }) {
   const { lang } = useLang();
   const he = lang === 'he';
+  const { bass, neck } = useSetup();
+  const midiAt = (p: Place) => neck[p.string] + p.fret;
   const lastFret = desktop ? 15 : 12;
   // Opens on a minor 3rd from D. One note while the second is still to be tapped.
   const [notes, setNotes] = useState<Place[]>(() => [{ string: 1, fret: 5 }, { string: 2, fret: 3 }]);
   const [choosing, setChoosing] = useState(false);
+
+  // From guitar to bass and back: the same interval from the same note, where that neck has it.
+  const [on, setOn] = useState(neck);
+  if (on !== neck) {
+    setOn(neck);
+    if (notes.some(p => p.string >= neck.length) || (notes.length === 2 && on[notes[1].string] - on[notes[0].string] !== neck[notes[1].string] - neck[notes[0].string])) {
+      const midis = notes.map(p => on[p.string] + p.fret);
+      const n = midis.length === 2 ? Math.abs(midis[1] - midis[0]) : 3, note = Math.min(...midis) % 12;
+      const fits = (d: number) => intervalPlaces(d, lastFret, neck).filter(([a]) => (neck[a.string] + a.fret) % 12 === note);
+      const list = fits(n).length ? fits(n) : fits(n % 12 || 12);
+      setNotes(list[0] ?? [{ string: 1, fret: 5 }, { string: 2, fret: 3 }]);
+    }
+  }
 
   const pair = notes.length === 2;
   const [low, high] = pair && midiAt(notes[1]) < midiAt(notes[0]) ? [notes[1], notes[0]] : notes;
@@ -32,7 +46,7 @@ export function IntervalFinder({ desktop }: { desktop?: boolean }) {
   const spelled = pair ? spellInterval(midiAt(low), semis).map(prettyNote) : [];
 
   /** The places where the interval starts from this note (0 = C). */
-  const placesFrom = (note: number, n: number) => intervalPlaces(n, lastFret).filter(([a]) => midiAt(a) % 12 === note);
+  const placesFrom = (note: number, n: number) => intervalPlaces(n, lastFret, neck).filter(([a]) => midiAt(a) % 12 === note);
   const from = midiAt(low) % 12;
   // The arrows keep the two notes and move the hand.
   const places = pair ? placesFrom(from, semis) : [];
@@ -67,7 +81,7 @@ export function IntervalFinder({ desktop }: { desktop?: boolean }) {
   const controls = (
     <div dir="ltr" style={{ display: 'flex', gap: 14, alignItems: 'center', justifyContent: 'center' }}>
       {arrow(-1, he ? 'המקום הקודם על הצוואר' : 'Previous place on the neck')}
-      <PlayButton onPlay={() => playIntervalTwice(midiAt(low), midiAt(high))} disabled={!pair} label={he ? 'נגנו' : 'Play'} />
+      <PlayButton onPlay={() => playIntervalTwice(midiAt(low), midiAt(high), bass)} disabled={!pair} label={he ? 'נגנו' : 'Play'} />
       {arrow(1, he ? 'המקום הבא על הצוואר' : 'Next place on the neck')}
     </div>
   );
@@ -101,8 +115,8 @@ export function IntervalFinder({ desktop }: { desktop?: boolean }) {
 
       {!desktop && controls}
       <div style={{ borderRadius: 26, background: T.bgCard, padding: desktop ? '20px 18px 14px' : '14px 12px 10px' }}>
-        <div dir="ltr" style={desktop ? undefined : { width: '100%', maxWidth: 230, margin: '0 auto' }}>
-          <Neck dots={dots} silent from={0} to={Math.max(lastFret, ...notes.map(p => p.fret))} vertical={!desktop} short={!desktop} linked={pair}
+        <div dir="ltr" style={desktop ? undefined : { width: '100%', maxWidth: bass ? 166 : 230, margin: '0 auto' }}>
+          <Neck openMidi={neck} dots={dots} silent from={0} to={Math.max(lastFret, ...notes.map(p => p.fret))} vertical={!desktop} short={!desktop} linked={pair}
             onPlace={place} />
         </div>
       </div>
@@ -110,6 +124,10 @@ export function IntervalFinder({ desktop }: { desktop?: boolean }) {
 
       {choosing && (
         <Sheet onClose={() => setChoosing(false)} maxWidth={480} title={he ? 'בחירת אינטרוול' : 'Choose an interval'}>
+          {/* The note first, as in Scales. */}
+          <Chips label={he ? 'מאיזה תו' : 'From which note'} cols={6} value={String(from)}
+            onChange={v => { choose(Number(v), pair ? semis : 3); }}
+            items={Array.from({ length: 12 }, (_, n) => ({ id: String(n), label: prettyNote(spellInterval(48 + n, pair ? semis : 3)[0]) }))} />
           <div role="radiogroup" aria-label={he ? 'אינטרוול' : 'Interval'} dir="ltr" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
             {INTERVALS.slice(1).map((v, i) => {
               const on = pair && semis === i + 1;
@@ -123,10 +141,6 @@ export function IntervalFinder({ desktop }: { desktop?: boolean }) {
               );
             })}
           </div>
-          {/* Choosing the note closes the window, as in Scales. */}
-          <Chips label={he ? 'מאיזה תו' : 'From which note'} cols={6} value={String(from)}
-            onChange={v => { choose(Number(v), pair ? semis : 3); setChoosing(false); }}
-            items={Array.from({ length: 12 }, (_, n) => ({ id: String(n), label: prettyNote(spellInterval(48 + n, pair ? semis : 3)[0]) }))} />
         </Sheet>
       )}
     </div>
