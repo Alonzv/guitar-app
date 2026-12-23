@@ -28,7 +28,7 @@ export function PosterInput({ value, onChange, placeholder, max = 120, min = 32,
     const b = box.current, t = twin.current;
     if (!b || !t) return;
     const fit = () => {
-      const w = t.getBoundingClientRect().width;     // measured at `max`
+      const w = t.offsetWidth;     // measured at `max`
       const avail = b.clientWidth - 4;
       setSize(w > avail && w > 0 ? Math.max(min, Math.floor(max * avail / w)) : max);
     };

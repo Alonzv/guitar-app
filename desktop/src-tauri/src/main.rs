@@ -30,7 +30,7 @@ fn main() {
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(APP_URL.parse().unwrap()))
                 .title("ScaleUp")
                 .inner_size(1360.0, 880.0)
-                .min_inner_size(960.0, 640.0)
+                .min_inner_size(420.0, 380.0)
                 .center()
                 // The title bar takes the app's black instead of the light
                 // system grey, so the window reads as one dark surface.

@@ -195,7 +195,7 @@ function InSong() {
 
       <span className="su-sub" style={{ textAlign: 'center' }}>{he ? 'הקישו על שם של אקורד כדי לשמוע אותו בגוונים נוספים.' : 'Tap a chord’s name to hear it in other colours.'}</span>
 
-      <div ref={row} dir="ltr" className="gc-no-scrollbar" style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
+      <div ref={row} dir="ltr" className="gc-no-scrollbar su-chord-row" style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
         {list.map((c, i) => {
           const now = showNew ? nowOf(c) : c.chord.name;
           const { style: moved, ...handlers } = card(i);

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from 'react';
+import { drawnAt } from '../components/Transit/useFit';
 
 // ── Drag to reorder ──────────────────────────────────────────────────────────
 // A row of equal cards, moved by dragging. A mouse picks a card up as soon as
@@ -23,7 +24,7 @@ export function useDragOrder(row: RefObject<HTMLElement | null>, count: number, 
     if (!el || count < 2 || e.button !== 0 || !e.isPrimary || finish.current) return;
     swallowClick.current = false;
     const touch = e.pointerType !== 'mouse';
-    const id = e.pointerId, x0 = e.clientX, y0 = e.clientY, scroll0 = el.scrollLeft;
+    const id = e.pointerId, x0 = e.clientX, y0 = e.clientY, scroll0 = el.scrollLeft, drawn = drawnAt(el);
     const cards = el.children;
     const step = (cards[1] as HTMLElement).offsetLeft - (cards[0] as HTMLElement).offsetLeft;
     let x = x0, live = false, frame = 0;
@@ -31,7 +32,7 @@ export function useDragOrder(row: RefObject<HTMLElement | null>, count: number, 
 
     const update = () => {
       const lo = -from * step, hi = (count - 1 - from) * step;
-      const dx = Math.max(lo, Math.min(hi, x - x0 + el.scrollLeft - scroll0));
+      const dx = Math.max(lo, Math.min(hi, (x - x0) / drawn + el.scrollLeft - scroll0));
       now = { from, to: from + Math.round(dx / step), dx, step };
       setDrag(now);
     };

@@ -1,4 +1,6 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { fitLines } from '../Tabs/fitLines';
+import { useLineWidth } from '../Transit/useFit';
+import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import { T } from '../../theme';
 import { useLang } from '../../contexts/LanguageContext';
 import {
@@ -162,17 +164,7 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
   const tabRef  = useRef<TabState>(tab);
 
   // Fit columns to container width — no horizontal scrolling, ever
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const [wrapW, setWrapW] = useState(900);
-  useEffect(() => {
-    const el = wrapRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(entries => {
-      for (const e of entries) setWrapW(e.contentRect.width);
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const [wrapW, wrapRef] = useLineWidth(900);
 
   // Keep tabRef current so withHistory always captures the latest state
   useEffect(() => { tabRef.current = tab; }, [tab]);
@@ -228,27 +220,16 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
   const circleD = circleDiameter(ch);
   const colsPerLine = Math.max(8, Math.floor((wrapW - 36) / cw));
   const numSys = Math.ceil(numCols / colsPerLine);
+  // The cursor's column may have been a blank one that the new width took away.
+  if (sel && sel[1] >= numCols) setSel(null);
 
-  // Default = exactly 3 systems. Resize without pushing to undo history.
-  // NEVER shrink: only add columns. Trimming could destroy user data if the
-  // container width changes momentarily (e.g. during PDF export or scroll).
-  useEffect(() => {
-    setTab(p => {
-      const cols = p.grid[0]?.length ?? 0;
-      let lastUsed = -1;
-      for (const row of p.grid)
-        for (let c = cols - 1; c > lastUsed; c--)
-          if (row[c].fret) { lastUsed = c; break; }
-      const want = Math.max(3, Math.ceil((lastUsed + 1) / colsPerLine)) * colsPerLine;
-      // Only grow — never trim
-      if (want <= cols) return p;
-      const grid = p.grid.map(row => [
-        ...row,
-        ...Array.from({ length: want - cols }, () => ({ fret: '' })),
-      ]);
-      return { ...p, grid };
-    });
-  }, [colsPerLine]);
+  // Three lines on a page that scrolls, two in a window that shows them whole;
+  // "+ line" asks for more. Resizing is not an undo step.
+  const minLines = useRef(desktop ? 2 : 3);
+  const cursor = sel?.[1] ?? -1;
+  useLayoutEffect(() => {
+    setTab(p => { const grid = fitLines(p.grid, [...p.bars, cursor], colsPerLine, minLines.current); return grid === p.grid ? p : { ...p, grid }; });
+  }, [colsPerLine, cursor]);
 
   // Push current state to history, then apply updater
   const withHistory = useCallback((fn: (p: TabState) => TabState) => {
@@ -342,6 +323,7 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
 
 
   const addLine = () => {
+    minLines.current = numSys + 1;
     withHistory(p => ({
       ...p,
       grid: p.grid.map(r => [
@@ -600,30 +582,26 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
 
       {header}
 
-      {desktop ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 300px', gap: 32, alignItems: 'start' }}>
-          {tabGrid}
+      {/* The tab keeps its place in both layouts, so resizing never rebuilds it. */}
+      <div style={desktop ? { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 300px', gap: 32, alignItems: 'start' } : undefined}>
+        {tabGrid}
+        {desktop ? (
           <div style={{ position: 'sticky', top: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
             {keypad()}
             <span className="su-label" style={{ lineHeight: 1.7 }}>
               {he ? 'מקלדת: 0–9 · חצים · h / b ~ | · ⌫ · Esc' : 'Keys: 0–9 · arrows · h / b ~ | · ⌫ · Esc'}
             </span>
           </div>
-        </div>
-      ) : (
-        <>
-          {tabGrid}
-          {/* Docked keypad, floating at the bottom while a cell is being edited. */}
-          {sel && (
+        ) : sel && (
             <>
+              {/* Docked keypad, floating at the bottom while a cell is being edited. */}
               <div aria-hidden style={{ height: 250 }} />
               <div style={{ position: 'fixed', insetInline: 0, bottom: 0, zIndex: 60, padding: '0 8px calc(8px + env(safe-area-inset-bottom))' }}>
                 {keypad(() => { setSel(null); pad.onPrefix(null); })}
               </div>
             </>
-          )}
-        </>
-      )}
+        )}
+      </div>
 
       {/* ── Recover ─────────────────────────────────────── */}
       {recoverOpen && (

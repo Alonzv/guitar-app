@@ -1,3 +1,4 @@
+import { drawnAt } from './useFit';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { T } from '../../theme';
 import { useLang } from '../../contexts/LanguageContext';
@@ -174,7 +175,7 @@ export function PickerPill({ label, value, align = 'start', width = 312, valueCa
     let dx = 0;
     if (r.right > W - edge) dx = W - edge - r.right;
     if (r.left + dx < edge) dx = edge - r.left;
-    el.style.translate = `${dx}px 0`;
+    el.style.translate = `${dx / drawnAt(el)}px 0`;
   }, [open]);
   return (
     <div ref={wrap} style={{ position: 'relative', flex: 'none' }}>

@@ -1,3 +1,4 @@
+import { windowShell } from '../../hooks/useIsDesktop';
 import { useState, useMemo } from 'react';
 import type { FretPosition } from '../../types/music';
 import { fretToNote } from '../../utils/musicTheory';
@@ -128,7 +129,7 @@ export function IntervalPlayground({ desktop }: { desktop?: boolean }) {
       </div>
       <div dir="ltr" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
         {/* Wider than a phone so each fret is a comfortable target; it scrolls. */}
-        <IntervalNeck showOpenNotes width={desktop ? '100%' : '140%'} minWidth={460} height={FB_H + 40}>
+        <IntervalNeck showOpenNotes width={desktop || windowShell() ? '100%' : '140%'} minWidth={460} height={FB_H + 40}>
           {a && b && (
             <line x1={noteX(a.fret)} y1={strY(a.string)} x2={noteX(b.fret)} y2={strY(b.string)}
               stroke={T.text} strokeWidth={1.5} strokeDasharray="5 3" opacity={0.5} />

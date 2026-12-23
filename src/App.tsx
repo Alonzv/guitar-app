@@ -40,7 +40,7 @@ import { ErrorBoundary }       from './components/ErrorBoundary';
 import { DEFAULT_STOP, stopById } from './data/tools';
 
 // ── Hooks ──────────────────────────────────────────────────────────────────
-import { useIsDesktop }        from './hooks/useIsDesktop';
+import { useIsDesktop, useWindowShell }        from './hooks/useIsDesktop';
 
 // ── Services ───────────────────────────────────────────────────────────────
 import { subscribeHandoff, requestOpenTabInBuilder, subscribeHarmonizationHandoff } from './services/handoff';
@@ -90,7 +90,8 @@ export default function App() {
   const setTuning = (t: Tuning) => updateSetup({ tuningName: t.name });
   const setCapo = (c: number) => updateSetup({ capo: c });
 
-  const isDesktop = useIsDesktop();
+  const isDesktop = useWindowShell();
+  const wide = useIsDesktop();
 
   // ── Where we are: a stop on the network map ──────────────────────────────
   // Mobile opens on the map ('home'); desktop always shows a stop, the last
@@ -184,7 +185,7 @@ export default function App() {
   ) : null;
 
   // ── The stop itself ────────────────────────────────────────────────────────
-  const d = isDesktop || undefined;
+  const d = wide || undefined;
   const renderStop = (id: string): ReactNode => {
     switch (id) {
       case 'chord-builder': return chordView === 'ear'

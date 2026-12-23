@@ -9,6 +9,8 @@ import { StopSearch } from './StopSearch';
 import { setActionsSlot } from './actionsSlot';
 import { Wordmark } from '../Wordmark';
 import { HelpButton } from '../HelpButton';
+import { useWindowSize } from '../../hooks/useIsDesktop';
+import { useFit } from './useFit';
 import { SoundToggle } from '../SoundToggle';
 import { LangToggle } from '../LangToggle';
 
@@ -172,8 +174,15 @@ function MobileTransit({ stop: stopId, sub, onGo, onSub, onHome, lastStop, userM
 
 // ── Desktop ──────────────────────────────────────────────────────────────────
 
+const SIDE = 260, SHORT = 560;
+/** Tools that are as long as what is written in them. */
+const ENDLESS = new Set(['library', 'tab-writer', 'harmonize', 'audio-tab']);
+const LINES_BY_WIDTH = new Set(['tab-writer', 'harmonize']);
+
 function DesktopTransit({ stop: stopId, sub, onGo, onSub, userMenu, sharedBanner, ownPoster, children }: Props) {
   const { lang, rtl } = useLang();
+  const he = lang === 'he';
+  const { w, h } = useWindowSize();
   const [q, setQ] = useState('');
   const results = searchStops(q);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -181,17 +190,40 @@ function DesktopTransit({ stop: stopId, sub, onGo, onSub, userMenu, sharedBanner
   const topic = helpTopic(stop, sub);
   const isElectron = typeof navigator !== 'undefined' && /Electron|Tauri/.test(navigator.userAgent);
 
+  // In a small window the tools step behind a button and the tool gets it all.
+  const small = w < 980 || h < SHORT;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menu = !small || menuOpen;
+  const columns = small && h < SHORT ? 2 : 1;
+
+  // The sidebar shows every tool at any height.
+  const list = useRef<HTMLDivElement>(null);
+  const side = useRef<HTMLDivElement>(null);
+  const [need, setNeed] = useState(0);
+  useLayoutEffect(() => {
+    const l = list.current, s = side.current;
+    if (!menu || q || !l || !s) return;
+    setNeed(s.offsetHeight - l.clientHeight + (l.firstElementChild as HTMLElement).offsetHeight + 8);
+  }, [menu, q, lang, columns, h, w]);
+  const sideW = SIDE * columns;
+  const sideZ = Math.min(1, need ? (h - 20) / need : 1, (w - 20) / sideW);
+
+  const frame = useRef<HTMLDivElement>(null), page = useRef<HTMLElement>(null), scroller = useRef<HTMLDivElement>(null), content = useRef<HTMLDivElement>(null);
+  useFit(frame, page, scroller, content, { view: `${stop.id}:${sub}:${lang}`, endless: ENDLESS.has(stop.id), lines: LINES_BY_WIDTH.has(stop.id) });
+
   // ⌘K / Ctrl+K (or "/") focuses the search from anywhere.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
       if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !typing)) {
-        e.preventDefault(); searchRef.current?.focus(); searchRef.current?.select();
-      }
+        e.preventDefault(); setMenuOpen(true);
+        requestAnimationFrame(() => { searchRef.current?.focus(); searchRef.current?.select(); });
+      } else if (e.key === 'Escape') setMenuOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+  const pick = (id: string) => { onGo(id); setQ(''); setMenuOpen(false); };
 
   return (
     <div dir={rtl ? 'rtl' : 'ltr'} style={{ height: '100vh', position: 'relative', background: T.bgDeep, color: T.text, fontFamily: 'var(--gc-font)', overflow: 'hidden', isolation: 'isolate' }}>
@@ -199,45 +231,67 @@ function DesktopTransit({ stop: stopId, sub, onGo, onSub, userMenu, sharedBanner
       <div className="su-ambient" aria-hidden />
 
       {/* The floating glass sidebar */}
-      <aside className="lg lg-bar" style={{
-        position: 'absolute', insetInlineStart: 10, top: 10, bottom: 10, width: 260, zIndex: 30,
-        borderRadius: 26, display: 'flex', flexDirection: 'column', minHeight: 0,
-        padding: `${isElectron ? 46 : 18}px 12px 12px`,
-      }}>
-        <div style={{ position: 'absolute', insetInline: 0, top: 0, height: 40, WebkitAppRegion: 'drag' } as React.CSSProperties} />
-        <button onClick={() => onGo(DEFAULT_STOP)} className="gc-no-bar" aria-label="ScaleUp"
-          style={{ padding: '4px 12px 14px', textAlign: 'start', color: T.text, alignSelf: 'stretch' }}>
-          <Wordmark size={26} />
-        </button>
-        <div style={{ margin: '0 4px 16px' }}>
-          <StopSearch ref={searchRef} value={q} onChange={setQ} shortcut
-            onSubmit={() => { if (results[0]) { onGo(results[0].id); setQ(''); } }} />
-        </div>
-        <div style={{ flex: 1, overflowY: 'auto', padding: '0 0 8px', scrollbarWidth: 'none' }}>
-          <StopList stops={results} current={stop.id} onGo={id => { onGo(id); setQ(''); }} dense />
-        </div>
-      </aside>
+      {small && menuOpen && <div onClick={() => setMenuOpen(false)} style={{ position: 'absolute', inset: 0, zIndex: 70, background: 'rgba(0,0,0,0.55)' }} />}
+      {menu && (
+        <aside className={`lg lg-bar${small ? ' su-in' : ''}`} style={{
+          position: 'absolute', insetInlineStart: 10, top: 10, height: h - 20, width: sideW * sideZ, zIndex: small ? 80 : 30,
+          borderRadius: 26 * sideZ, overflow: 'hidden', ...(small ? { background: 'rgba(30,30,34,0.94)' } : null),
+        }}>
+          <div ref={side} style={{
+            position: 'absolute', top: 0, left: 0, width: sideW, height: (h - 20) / sideZ, transform: sideZ < 1 ? `scale(${sideZ})` : undefined, transformOrigin: '0 0',
+            boxSizing: 'border-box', display: 'flex', flexDirection: 'column', padding: `${isElectron ? 46 : 18}px 12px 12px`,
+          }}>
+            <div style={{ position: 'absolute', insetInline: 0, top: 0, height: 40, WebkitAppRegion: 'drag' } as React.CSSProperties} />
+            <button onClick={() => pick(DEFAULT_STOP)} className="gc-no-bar" aria-label="ScaleUp"
+              style={{ padding: '4px 12px 14px', textAlign: 'start', color: T.text, alignSelf: 'stretch' }}>
+              <Wordmark size={26} />
+            </button>
+            <div style={{ margin: '0 4px 16px' }}>
+              <StopSearch ref={searchRef} value={q} onChange={setQ} shortcut
+                onSubmit={() => { if (results[0]) pick(results[0].id); }} />
+            </div>
+            <div ref={list} style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+              <StopList stops={results} current={stop.id} onGo={pick} dense columns={columns} />
+            </div>
+          </div>
+        </aside>
+      )}
 
-      {/* The tool */}
-      <main style={{ position: 'absolute', inset: 0, paddingInlineStart: 280, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-        <div style={{ height: 64, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, padding: '0 28px', WebkitAppRegion: 'drag' } as React.CSSProperties}>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
-            <div ref={setActionsSlot} style={{ display: 'flex', alignItems: 'center', gap: 8 }} />
-            {topic && <HelpButton topic={topic} />}
-            {/* App-wide controls sit with the rest, so the sidebar keeps its room for tools. */}
-            <span aria-hidden style={{ width: 1, height: 24, background: 'rgba(255,255,255,0.14)', margin: '0 4px' }} />
-            <SoundToggle compact /><LangToggle compact />{userMenu}
+      {/* The tool, fitted to the room beside it */}
+      <div ref={frame} style={{ position: 'absolute', top: 0, bottom: 0, insetInlineEnd: 0, insetInlineStart: small ? 0 : sideW * sideZ + 20, overflow: 'hidden' }}>
+        <main ref={page} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', transformOrigin: '0 0', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ height: 64, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: small ? '0 20px' : '0 28px', WebkitAppRegion: 'drag' } as React.CSSProperties}>
+            <div style={{ flex: 'none', WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
+              {small && (
+                <button onClick={() => setMenuOpen(true)} className="lg lg-circle gc-no-bar" aria-label={he ? 'כל הכלים' : 'All tools'} aria-expanded={menuOpen} style={{ color: T.text }}>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+                </button>
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flex: 'none', WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
+              <div ref={setActionsSlot} style={{ display: 'flex', alignItems: 'center', gap: 8 }} />
+              {topic && <HelpButton topic={topic} />}
+              {/* App-wide controls sit with the rest, so the sidebar keeps its room for tools. */}
+              <span aria-hidden style={{ width: 1, height: 24, background: 'rgba(255,255,255,0.14)', margin: '0 4px' }} />
+              <SoundToggle compact /><LangToggle compact />{userMenu}
+            </div>
           </div>
-        </div>
-        <div style={{ flex: 1, overflowY: 'auto', minHeight: 0 }}>
-          {sharedBanner}
-          <div style={{ padding: '4px 40px 48px', display: 'flex', flexDirection: 'column', gap: 22, maxWidth: 1080, margin: '0 auto' }}>
-            {!ownPoster && <StopTitle text={stop.name[lang]} />}
-            <SubPills stop={stop} sub={sub} onSub={onSub} />
-            {children}
+          <div ref={scroller} style={{ flex: 1, overflowY: 'auto', minHeight: 0, scrollbarWidth: 'none', position: 'relative' }}>
+            <div ref={content} style={{ display: 'flow-root' }}>
+              {sharedBanner}
+              <div style={{ padding: small ? '0 20px 24px' : '4px 40px 28px', display: 'flex', flexDirection: 'column', gap: 22, maxWidth: LINES_BY_WIDTH.has(stop.id) ? undefined : 1080, margin: '0 auto' }}>
+                {(!ownPoster || stop.subs) && (
+                  <div style={{ display: 'flex', gap: h < 720 ? '12px 22px' : 22, ...(h < 720 ? { alignItems: 'center', flexWrap: 'wrap' } : { flexDirection: 'column' }) }}>
+                    {!ownPoster && <StopTitle text={stop.name[lang]} />}
+                    <SubPills stop={stop} sub={sub} onSub={onSub} />
+                  </div>
+                )}
+                {children}
+              </div>
+            </div>
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   );
 }

@@ -1,7 +1,8 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { T } from '../../theme';
 import { useLang } from '../../contexts/LanguageContext';
+import { useFitDialog } from '../Transit/useFit';
 
 // ── Sheet ────────────────────────────────────────────────────────────────────
 // The Transit modal: a paper sheet in a 2px ink frame over a dimmed page, a
@@ -24,6 +25,8 @@ interface Props {
 
 export function Sheet({ onClose, title, kicker, maxWidth = 440, zIndex = 9000, dir, titleSize = 48, children }: Props) {
   const { lang, rtl } = useLang();
+  const dialog = useRef<HTMLDivElement>(null);
+  useFitDialog(dialog, maxWidth);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -36,8 +39,8 @@ export function Sheet({ onClose, title, kicker, maxWidth = 440, zIndex = 9000, d
       background: 'rgba(0,0,0,0.55)',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
     }}>
-      <div role="dialog" aria-modal="true" onClick={e => e.stopPropagation()} dir={dir ?? (rtl ? 'rtl' : 'ltr')} className="lg su-in" style={{
-        width: '100%', maxWidth, maxHeight: '90vh', overflowY: 'auto', boxSizing: 'border-box',
+      <div ref={dialog} role="dialog" aria-modal="true" onClick={e => e.stopPropagation()} dir={dir ?? (rtl ? 'rtl' : 'ltr')} className="lg su-in" style={{
+        width: '100%', maxWidth, maxHeight: '90vh', overflowY: 'auto', scrollbarWidth: 'none', boxSizing: 'border-box',
         background: 'rgba(36,36,40,0.78)', color: T.text, borderRadius: 32,
         padding: '18px 22px 24px', fontFamily: 'var(--gc-font)',
         display: 'flex', flexDirection: 'column', gap: 14,

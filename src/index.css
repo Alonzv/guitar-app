@@ -858,3 +858,8 @@ input, textarea { color: var(--gc-text); }
 .su-fold[data-open] .su-fold-body { grid-template-rows: 1fr; opacity: 1; }
 .su-fold-chev { transition: transform 300ms cubic-bezier(.2,.8,.2,1); }
 .su-fold[data-open] .su-fold-chev { transform: rotate(180deg); }
+
+/* A row of chord cards: in a window every card stays in view, however many. */
+@media (hover: hover) and (pointer: fine) {
+  .su-chord-row > * { flex-shrink: 1 !important; min-width: 56px; }
+}

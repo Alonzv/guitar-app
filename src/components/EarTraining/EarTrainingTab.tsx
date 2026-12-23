@@ -249,10 +249,32 @@ const PracticeMode: React.FC<PracticeProps> = ({
     </Fold>
   );
 
+  const side = !!desktop && !!exercise;
+  const hard = weak.length > 0 && (
+      <Card title={he ? 'מה עוד קשה' : 'Still tricky'}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {weak.map(w => (
+            <div key={w.id} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <span style={{ display: 'flex', flexDirection: 'column', width: desktop ? 150 : 110, flex: 'none', minWidth: 0 }}>
+                <span className="gc-notation" style={{ fontSize: 15, fontWeight: 700 }}>{w.id}</span>
+                <span style={{ fontSize: 13, color: T.textMuted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ivName(w.id)}</span>
+              </span>
+              <div style={{ flex: 1, height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.1)', position: 'relative', overflow: 'hidden' }}>
+                <div style={{ position: 'absolute', insetInlineStart: 0, top: 0, bottom: 0, borderRadius: 3, width: `${Math.round(w.acc * 100)}%`, background: T.text }} />
+              </div>
+              <span dir="ltr" style={{ width: 44, textAlign: 'end', fontSize: 14, fontWeight: 600, color: T.textMuted }}>{Math.round(w.acc * 100)}%</span>
+            </div>
+          ))}
+        </div>
+      </Card>
+    );
+
   return (
-    <PracticeColumn desktop={desktop} rtl={rtl}>
+    <PracticeColumn desktop={desktop} rtl={rtl} side={side} top={<>
       {settings}
       <StreakBoard streak={streak} best={data.bestStreak} lang={lang} flush />
+      {side && hard}
+    </>}>
 
       {!exercise ? (
         <StartPanel glyph={earGlyph} title={he ? 'אינטרוולים בשמיעה' : 'Intervals by ear'}
@@ -297,24 +319,7 @@ const PracticeMode: React.FC<PracticeProps> = ({
         </>
       )}
 
-      {weak.length > 0 && (
-        <Card title={he ? 'מה עוד קשה' : 'Still tricky'}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {weak.map(w => (
-              <div key={w.id} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span style={{ display: 'flex', flexDirection: 'column', width: desktop ? 150 : 110, flex: 'none', minWidth: 0 }}>
-                  <span className="gc-notation" style={{ fontSize: 15, fontWeight: 700 }}>{w.id}</span>
-                  <span style={{ fontSize: 13, color: T.textMuted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ivName(w.id)}</span>
-                </span>
-                <div style={{ flex: 1, height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.1)', position: 'relative', overflow: 'hidden' }}>
-                  <div style={{ position: 'absolute', insetInlineStart: 0, top: 0, bottom: 0, borderRadius: 3, width: `${Math.round(w.acc * 100)}%`, background: T.text }} />
-                </div>
-                <span dir="ltr" style={{ width: 44, textAlign: 'end', fontSize: 14, fontWeight: 600, color: T.textMuted }}>{Math.round(w.acc * 100)}%</span>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
+      {!side && hard}
     </PracticeColumn>
   );
 };

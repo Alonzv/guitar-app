@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { T } from '../theme';
 import { useLang } from '../contexts/LanguageContext';
 import { HELP } from '../content/helpContent';
+import { useFitDialog } from './Transit/useFit';
 
 /**
  * A small "?" button that opens a floating explanation of the current sub-tab.
@@ -12,6 +13,8 @@ import { HELP } from '../content/helpContent';
 export function HelpButton({ topic }: { topic: string }) {
   const [open, setOpen] = useState(false);
   const { lang, rtl } = useLang();
+  const dialog = useRef<HTMLDivElement>(null);
+  useFitDialog(dialog, 440, open);
 
   const entry = HELP[topic];
   if (!entry) return null;
@@ -45,6 +48,7 @@ export function HelpButton({ topic }: { topic: string }) {
           <style>{`@keyframes gcHelpFade { from { opacity: 0 } to { opacity: 1 } }
             @keyframes gcHelpPop { 0% { opacity: 0; transform: translateY(10px) scale(0.96) } 100% { opacity: 1; transform: none } }`}</style>
           <div
+            ref={dialog}
             onClick={e => e.stopPropagation()}
             style={{
               width: '100%', maxWidth: 440, background: T.bgCard, color: T.text,

@@ -7,13 +7,19 @@ import { T } from '../../theme';
 // one white action, and a right answer lit in the success colour.
 
 /** The page column every practice tool sits in. */
-export function PracticeColumn({ desktop, rtl, children }: { desktop?: boolean; rtl?: boolean; children: ReactNode }) {
+export function PracticeColumn({ desktop, rtl, top, side, children }: {
+  desktop?: boolean; rtl?: boolean; children: ReactNode;
+  /** Comes before the exercise; with `side` it stands beside it, so all of it shows in one window. */
+  top?: ReactNode; side?: boolean;
+}) {
+  const column = { display: 'flex', flexDirection: 'column', gap: desktop ? 22 : 18, minWidth: 0 } as const;
   return (
     <div dir={rtl ? 'rtl' : 'ltr'} className="su-in" style={{
-      display: 'flex', flexDirection: 'column', gap: desktop ? 22 : 18, width: '100%',
-      maxWidth: desktop ? 720 : undefined, margin: '0 auto', fontFamily: 'var(--gc-font)',
+      ...(side ? { display: 'grid', gridTemplateColumns: 'minmax(0, 0.7fr) minmax(0, 1.3fr)', gap: 28, alignItems: 'start' } : column), width: '100%',
+      maxWidth: side ? 1040 : desktop ? 720 : undefined, margin: '0 auto', fontFamily: 'var(--gc-font)',
     }}>
-      {children}
+      <div style={side ? column : { display: 'contents' }}>{top}</div>
+      <div style={side ? column : { display: 'contents' }}>{children}</div>
     </div>
   );
 }

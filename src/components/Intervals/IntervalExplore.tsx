@@ -190,6 +190,7 @@ export function IntervalExplore({ desktop }: { desktop?: boolean }) {
   const songs = (
     <div style={{ borderRadius: 26, background: T.bgCard, padding: '16px 6px 6px', display: 'flex', flexDirection: 'column' }}>
       <span style={{ fontSize: 17, fontWeight: 700, padding: '0 14px 6px' }}>{he ? 'שירים שעוזרים לזכור' : 'Songs that help you remember'}</span>
+      <div style={{ display: 'grid', gridTemplateColumns: desktop ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)' }}>
       {HINTS.map(h => {
         const n = INTERVAL_NAMES[h.semis];
         return (
@@ -207,6 +208,7 @@ export function IntervalExplore({ desktop }: { desktop?: boolean }) {
           </button>
         );
       })}
+      </div>
     </div>
   );
 
@@ -214,7 +216,7 @@ export function IntervalExplore({ desktop }: { desktop?: boolean }) {
   const table = (
     <Fold title={he ? 'כל האינטרוולים' : 'All the intervals'} open={tableOpen} onToggle={() => setTableOpen(o => !o)}
       summary={he ? '13 מרחקים, מאוניסון עד אוקטבה' : '13 distances, unison to octave'}>
-      <div style={{ display: 'flex', flexDirection: 'column', margin: '0 -12px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: desktop ? 'repeat(3, minmax(0, 1fr))' : 'minmax(0, 1fr)', columnGap: 12, margin: '0 -12px' }}>
         {INTERVAL_NAMES.map(n => {
           const on = n.semitones === interval;
           return (
@@ -235,13 +237,15 @@ export function IntervalExplore({ desktop }: { desktop?: boolean }) {
   );
 
   return (
-    <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: desktop ? 24 : 22, maxWidth: desktop ? 900 : undefined, margin: '0 auto', width: '100%' }}>
+    <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: desktop ? 24 : 22, margin: '0 auto', width: '100%' }}>
       {toolbar}
-      {chooser}
-      {stage}
-      {neck}
-      {songs}
-      {table}
+      {desktop ? (
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 0.8fr) minmax(0, 1.2fr)', gap: 24, alignItems: 'start' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 24, minWidth: 0 }}>{chooser}{stage}</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 24, minWidth: 0 }}>{neck}{songs}</div>
+          <div style={{ gridColumn: '1 / -1', minWidth: 0 }}>{table}</div>
+        </div>
+      ) : <>{chooser}{stage}{neck}{songs}{table}</>}
     </div>
   );
 }

@@ -1,4 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { fitLines } from '../Tabs/fitLines';
+import { useLineWidth } from '../Transit/useFit';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Note } from '@tonaljs/tonal';
 import { T } from '../../theme';
 import type { Tuning } from '../../types/music';
@@ -163,25 +165,22 @@ export function MelodyChords({ tuning, desktop }: { tuning: Tuning; desktop?: bo
   }, [onKey, open, keyOpen]);
 
   // Lines break with the width, always on a multiple of four.
-  const wrap = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(desktop ? 560 : 330);
-  useEffect(() => {
-    const el = wrap.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const [width, wrap] = useLineWidth(desktop ? 560 : 330);
   const perLine = Math.max(8, Math.floor((width - 24) / BASE_CW / 4) * 4);
   const cw = Math.min(44, (width - 24) / perLine);
-  const lines = Math.max(2, Math.ceil(numCols / perLine));
-  const cols = lines * perLine;
-  useEffect(() => {
-    if (cols > numCols) setMelody(m => ({ ...m, grid: m.grid.map(r => [...r, ...Array.from({ length: Math.max(0, cols - r.length) }, () => ({ fret: '' }))]) }));
-  }, [cols, numCols]);
+  const minLines = useRef(2);
+  const cursor = sel?.[1] ?? -1;
+  useLayoutEffect(() => {
+    setMelody(m => {
+      const grid = fitLines(m.grid, [...m.bars, ...m.accents, ...Object.keys(m.extras).map(Number), cursor], perLine, minLines.current);
+      return grid === m.grid ? m : { ...m, grid };
+    });
+  }, [perLine, numCols, cursor]);
+  // The cursor's column may have been a blank one that the new width took away.
+  if (sel && sel[1] >= numCols) setSel(null);
 
-  const addLine = () => change(m => ({ ...m, grid: m.grid.map(r => [...r, ...Array.from({ length: perLine }, () => ({ fret: '' }))]) }));
-  const clear = () => { stop(); change(() => ({ grid: blank(perLine * 2), bars: [], extras: {}, accents: [], key: null })); setSel(null); };
+  const addLine = () => { minLines.current = Math.ceil(numCols / perLine) + 1; change(m => ({ ...m, grid: m.grid.map(r => [...r, ...Array.from({ length: perLine }, () => ({ fret: '' }))]) })); };
+  const clear = () => { stop(); minLines.current = 2; change(() => ({ grid: blank(perLine * 2), bars: [], extras: {}, accents: [], key: null })); setSel(null); };
   // The opening of "Ode to Joy", with the first chords already on it.
   const loadExample = () => {
     const tune: [col: number, row: number, fret: number][] = [
@@ -387,24 +386,18 @@ export function MelodyChords({ tuning, desktop }: { tuning: Tuning; desktop?: bo
         {hasNotes && <SoftButton onClick={exportPdf} disabled={busy}>{busy ? '…' : 'PDF'}</SoftButton>}
       </div>
 
-      {desktop ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 300px', gap: 32, alignItems: 'start' }}>
-          {tab}
-          <div style={{ position: 'sticky', top: 0 }}>{keypad()}</div>
-        </div>
-      ) : (
-        <>
-          {tab}
-          {sel && (
+      {/* The tab keeps its place in both layouts, so resizing never rebuilds it. */}
+      <div style={desktop ? { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 300px', gap: 32, alignItems: 'start' } : undefined}>
+        {tab}
+        {desktop ? <div style={{ position: 'sticky', top: 0 }}>{keypad()}</div> : sel && (
             <>
               <div aria-hidden style={{ height: 250 }} />
               <div style={{ position: 'fixed', insetInline: 0, bottom: 0, zIndex: 60, padding: '0 8px calc(8px + env(safe-area-inset-bottom))' }}>
                 {keypad(() => { setSel(null); pad.onPrefix(null); })}
               </div>
             </>
-          )}
-        </>
-      )}
+        )}
+      </div>
 
       {open != null && (
         <Sheet onClose={closeNote} maxWidth={440} kicker={moment && MOMENTS[moment][lang]}

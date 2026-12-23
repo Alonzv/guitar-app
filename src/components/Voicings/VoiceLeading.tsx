@@ -153,7 +153,7 @@ export function VoiceLeading() {
       </div>
 
       {/* The chords, side by side */}
-      <div ref={row} dir="ltr" className="gc-no-scrollbar" style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
+      <div ref={row} dir="ltr" className="gc-no-scrollbar su-chord-row" style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
         {chords.map((c, i) => {
           const texts = dotTexts(c.shape, c.name, tuning.notes);
           const dots: BoxDot[] = c.shape.map((p, j) => {
