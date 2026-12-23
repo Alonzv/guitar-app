@@ -43,7 +43,7 @@ export function StagePath({ stages, store, title, intro, lead, desktop, round }:
   return (
     <PracticeColumn key={stage == null ? 'path' : `round${nth}`} desktop={desktop} rtl={rtl}>
       {stage == null
-        ? <><div style={{ display: 'flex', justifyContent: 'center' }}>{lead}</div><List stages={stages} best={best} title={title} intro={intro} onStart={start} /></>
+        ? <>{lead && <div style={{ display: 'flex', justifyContent: 'center' }}>{lead}</div>}<List stages={stages} best={best} title={title} intro={intro} onStart={start} /></>
         : round({ stage, desktop, onFinish: score => finish(stage, score), onStart: start, onLeave: () => setStage(null) })}
     </PracticeColumn>
   );
@@ -132,10 +132,11 @@ export function NeckStage({ before, after }: { before: ReactNode; after: ReactNo
 }
 
 /** A small card with what was heard on it; a tap plays it. The one chosen by mistake is red. */
-export function HeardCard({ name, shape, chord, texts, colors, label, tuning, from, to, lit, wrong, onPlay }: {
+export function HeardCard({ name, shape, chord, texts, colors, label, tuning, from, to, lit, wrong, wrongAt, onPlay }: {
   name: string; shape: FretPosition[]; /** Whose tones the dots are. */ chord?: string; /** Or what they say and their colours. */ texts?: DotText[]; colors?: string[]; label: string; tuning: string[];
-  from?: number; to?: number; lit: boolean; wrong: boolean; onPlay: () => void;
+  from?: number; to?: number; lit: boolean; wrong: boolean; /** The one dot that is wrong, when the rest are right. */ wrongAt?: number; onPlay: () => void;
 }) {
+  const own = colors ?? rootColors(shape, chord, tuning);
   return (
     <button onClick={onPlay} className="gc-no-bar" data-press="soft" style={{
       flex: '1 1 0', minWidth: 0, maxWidth: 240, borderRadius: 18, padding: '10px 10px 6px', background: 'rgba(255,255,255,0.06)', color: T.text,
@@ -147,7 +148,7 @@ export function HeardCard({ name, shape, chord, texts, colors, label, tuning, fr
       </span>
       <span dir="ltr" style={{ display: 'block' }}>
         <MiniFretboard voicing={shape} tuning={tuning} chord={chord} texts={texts} from={from} to={to} nested
-          dotColors={wrong ? shape.map(() => T.fitBad) : colors ?? rootColors(shape, chord, tuning)} />
+          dotColors={wrong ? shape.map((_, i) => (wrongAt == null || wrongAt === i ? T.fitBad : own?.[i] ?? T.secondary)) : own} />
       </span>
     </button>
   );

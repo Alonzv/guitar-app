@@ -52,11 +52,11 @@ export const HELP: Record<string, HelpEntry> = {
   'chords:practice': {
     en: {
       title: 'Training: chords',
-      body: 'You get the name of a chord and write its notes from the formula, one by one, from a bank of notes or by playing them. Advanced adds diminished and augmented chords. The streak grows only on a first-try answer, and a first mistake is forgiven before it resets.',
+      body: 'A chord is on the neck with a question mark where a note is missing. Pick the note that completes it, and hear the chord. A path of five stages: first the 3 of Major chords, then Minor too, then any of the notes, then chords with a 7, and in the end a whole chord from its name, in any order. A round is ten questions, and eight right open the next stage. After a mistake you hear what you chose and then what it was, and the question comes back later in the round.',
     },
     he: {
       title: 'אימון: אקורדים',
-      body: 'מקבלים שם של אקורד וכותבים את התווים שלו לפי הנוסחה, תו אחרי תו, מתוך בנק תווים או בנגינה. ברמה המתקדמת מצטרפים אקורדי dim ו-aug. הרצף גדל רק על תשובה נכונה מניסיון ראשון, וטעות ראשונה נסלחת לפני שהוא מתאפס.',
+      body: 'על הצוואר מופיע אקורד, ובמקום אחד מתוכו סימן שאלה. בוחרים את התו שמשלים אותו, ושומעים את האקורד. יש מסלול של חמישה שלבים: קודם ה-3 באקורדי Major, אחר כך גם Minor, אחר כך כל אחד מהתווים, אחר כך אקורדים עם 7, ובסוף אקורד שלם לפי השם, בכל סדר. בכל סיבוב עשר שאלות, ושמונה נכונות פותחות את השלב הבא. אחרי טעות שומעים את מה שבחרתם ואז את מה שזה היה, והשאלה חוזרת בהמשך הסיבוב.',
     },
   },
   'scales:practice': {
