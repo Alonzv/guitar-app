@@ -1,30 +1,27 @@
-import { useState, useMemo, useRef, useEffect } from 'react';
-import { Scale, Note as TonalNote, Chord as TonalChord, Key, Mode } from '@tonaljs/tonal';
+import { useMemo, useRef, useState } from 'react';
+import { Scale, Note as TonalNote, Mode } from '@tonaljs/tonal';
 import type { Note } from '../../types/music';
 import { Neck, type NeckDot } from '../Fretboard/Neck';
 import { prettyNote } from '../../utils/dotLabels';
 import { getScalePositions } from '../../utils/scaleUtils';
-import { fretToNote, STRING_COUNT } from '../../utils/musicTheory';
-import { playChord, unlockAudio } from '../../utils/audioPlayback';
-import { findChordVoicings } from '../../utils/chordVoicings';
-import { formatChordName } from '../../utils/chordIdentifier';
+import { scaleBoxes } from '../../utils/scaleBoxes';
+import { STANDARD_OPEN_MIDI } from '../../utils/musicTheory';
+import { keyRoot } from '../../utils/melodyChords';
+import { playScale } from '../../utils/audioPlayback';
 import { T } from '../../theme';
 import { previewNote, previewMidi, previewRun } from '../../utils/previewSound';
-import { useSetup } from '../../utils/setup';
 import { useLang } from '../../contexts/LanguageContext';
-import { STOPS } from '../../data/tools';
-import { requestNavigate } from '../../services/navigate';
 import { blurIn, dotsIn, useOnChange } from '../../utils/motion';
-import { Fold, Chips } from '../ChordBuilder/Stage';
-import { StopActions } from '../Transit/StopActions';
+import { Chips, PlayButton, icon } from '../ChordBuilder/Stage';
+import { Sheet } from '../Workspace/Sheet';
+
+// ── Scales ───────────────────────────────────────────────────────────────────
+// A scale's name, its notes, and where they are on the neck. The name opens the
+// choice; a note lights itself up on the neck; a position is one box that holds
+// every note of the scale in reach of one hand.
 
 const ALL_NOTES: Note[] = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-
-const ENHARMONIC_MAP: Record<string, string> = {
-  'Db':'C#','Eb':'D#','Gb':'F#','Ab':'G#','Bb':'A#',
-  'C#':'Db','D#':'Eb','F#':'Gb','G#':'Ab','A#':'Bb',
-};
-const samePitch = (a: string, b: string) => a === b || ENHARMONIC_MAP[a] === b || a === ENHARMONIC_MAP[b];
+const chroma = (n: string) => TonalNote.chroma(n) ?? 0;
 
 const SCALE_GROUPS = [
   { label: 'Essential', scales: [
@@ -54,372 +51,169 @@ const SCALE_GROUPS = [
   ]},
 ];
 
-const INTERVAL_DEGREE: Record<string, { num: string; name: string }> = {
-  '1P':  { num: '1',  name: 'Tonic'        },
-  '2m':  { num: '♭2', name: 'Supertonic'   },
-  '2M':  { num: '2',  name: 'Supertonic'   },
-  '2A':  { num: '♯2', name: 'Supertonic'   },
-  '3m':  { num: '♭3', name: 'Mediant'      },
-  '3M':  { num: '3',  name: 'Mediant'      },
-  '4P':  { num: '4',  name: 'Subdominant'  },
-  '4A':  { num: '♯4', name: 'Tritone'      },
-  '5d':  { num: '♭5', name: 'Tritone'      },
-  '5P':  { num: '5',  name: 'Dominant'     },
-  '5A':  { num: '♯5', name: 'Dominant'     },
-  '6m':  { num: '♭6', name: 'Submediant'   },
-  '6M':  { num: '6',  name: 'Submediant'   },
-  '7m':  { num: '♭7', name: 'Subtonic'     },
-  '7M':  { num: '7',  name: 'Leading Tone' },
+const GROUP_HE: Record<string, string> = { Essential: 'הבסיס', 'Minor Variants': 'גרסאות של מינור', Modes: 'מודוסים', Other: 'עוד' };
+const labelOf = (type: string) => SCALE_GROUPS.flatMap(g => g.scales).find(s => s.id === type)?.label ?? type;
+
+/** The scale spelled from whichever name of its root needs fewer sharps or flats:
+ *  E♭ major, not D♯. When both need the same, the root's usual name. */
+function spelled(root: Note, type: string) {
+  const usual = keyRoot(chroma(root), Scale.get(`C ${type}`).intervals.includes('3m'));
+  const [a, b] = [usual, TonalNote.enharmonic(usual)].map(r => Scale.get(`${r} ${type}`));
+  const marks = (s: typeof a) => s.notes.join('').replace(/[^#b]/g, '').length;
+  return marks(b) < marks(a) ? b : a;
+}
+
+const DEGREE: Record<string, string> = {
+  '1P': '1', '2m': '♭2', '2M': '2', '2A': '♯2', '3m': '♭3', '3M': '3', '4P': '4', '4A': '♯4',
+  '5d': '♭5', '5P': '5', '5A': '♯5', '6m': '♭6', '6M': '6', '7m': '♭7', '7M': '7',
 };
 
-const GROUP_HE: Record<string, string> = { Essential: 'הבסיס', 'Minor Variants': 'גרסאות של מינור', Modes: 'מודוסים', Other: 'עוד' };
-
-const POSITION_WINDOWS = [[0,3],[2,5],[4,8],[6,10],[9,12]] as const;
+/** The scale with the same notes that this one leans on: its relative, or a mode's major. */
+const RELATIVE: Record<string, { type: string; up: number }> = {
+  major: { type: 'minor', up: 9 }, minor: { type: 'major', up: 3 },
+  'major pentatonic': { type: 'minor pentatonic', up: 9 }, 'minor pentatonic': { type: 'major pentatonic', up: 3 },
+};
+function relativeOf(root: Note, type: string): { root: Note; type: string } | null {
+  const rel = RELATIVE[type];
+  if (rel) return { root: ALL_NOTES[(chroma(root) + rel.up) % 12], type: rel.type };
+  if (!['dorian', 'phrygian', 'lydian', 'mixolydian', 'locrian'].includes(type)) return null;
+  return { root: ALL_NOTES[chroma(Mode.relativeTonic('major', type, root))], type: 'major' };
+}
 
 export function ScaleExplorer({ desktop }: { desktop?: boolean } = {}) {
-  // Opens on C major rather than an empty neck, the way the Chord Wheel does —
-  // a tool that shows nothing until you make two choices teaches nothing about
-  // itself. Both stay fully changeable.
-  const [root, setRoot]             = useState<Note>('C');
-  const [scaleType, setScaleType]   = useState<string | null>('major');
-
-  const [pos, setPos]               = useState<number | null>(null);
-  const [viewMode, setViewMode]     = useState<'fretboard' | 'tab'>('fretboard');
-  // The degree legend's isolate filter: one degree stays, the rest fade.
-  const [isolate, setIsolate]       = useState<number | null>(null);
   const { lang } = useLang();
   const he = lang === 'he';
+  // Opens on C major rather than an empty neck.
+  const [root, setRoot] = useState<Note>('C');
+  const [type, setType] = useState('major');
+  const [pos, setPos] = useState<number | null>(null);
+  const [only, setOnly] = useState<number | null>(null);   // the one note lit on the neck
+  const [choosing, setChoosing] = useState(false);
 
-  const scale       = useMemo(() => scaleType ? Scale.get(`${root} ${scaleType}`) : Scale.get(''), [root, scaleType]);
+  const scale = useMemo(() => spelled(root, type), [root, type]);
+  const boxes = useMemo(() => scaleBoxes(chroma(root), type), [root, type]);
+  const relative = relativeOf(root, type);
+  const tonic = scale.notes[0];
 
-  // ── Jam ───────────────────────────────────────────────────────────────────
-  // A backing loop to improvise over: I–IV–V–I built from the scale itself
-  // (its own triads, so Dorian gets Dorian chords), one bar each at the
-  // metronome's tempo. The notes of the chord that is playing are ringed on the neck —
-  // the ones to land on.
-  const { bpm } = useSetup();
-  const [jam, setJam] = useState<{ chords: string[]; step: number } | null>(null);
-  const jamTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const stopJam = () => { if (jamTimer.current) clearTimeout(jamTimer.current); jamTimer.current = null; setJam(null); };
-  useEffect(() => () => { if (jamTimer.current) clearTimeout(jamTimer.current); }, []);
-  const jamChords = (): string[] => {
-    const notes = scale.notes;
-    let triads: string[][];
-    if (notes.length === 7) {
-      triads = [0, 3, 4, 0].map(d => [notes[d], notes[(d + 2) % 7], notes[(d + 4) % 7]]);
-    } else {
-      // Pentatonic / blues / symmetric scales: the plain major or minor I–IV–V.
-      const minor = /minor|blues/.test(scaleType ?? '');
-      const parent = Scale.get(`${root} ${minor ? 'minor' : 'major'}`).notes;
-      triads = [0, 3, 4, 0].map(d => [parent[d], parent[(d + 2) % 7], parent[(d + 4) % 7]]);
-    }
-    return triads.map(t => TonalChord.detect(t)[0] ?? `${t[0]}`);
-  };
-  const toggleJam = () => {
-    if (jam) { stopJam(); return; }
-    const chords = jamChords();
-    const barMs = (60 / bpm) * 4 * 1000;
-    const step = (i: number) => {
-      const name = chords[i % chords.length];
-      const shape = findChordVoicings(name.replace(/M$/, ''), 1)[0];
-      if (shape) playChord(shape);
-      setJam({ chords, step: i % chords.length });
-      jamTimer.current = setTimeout(() => step(i + 1), barMs);
-    };
-    unlockAudio().then(() => step(0));
-  };
-  const jamTones = useMemo(() => {
-    if (!jam) return null;
-    return new Set(TonalChord.get(jam.chords[jam.step].replace(/M$/, '')).notes.map(n => TonalNote.chroma(n)));
-  }, [jam]);
   // The neck runs to fret 15; frets 13–15 repeat 1–3 an octave up.
-  const allPos      = useMemo(() => {
-    const ps = scaleType ? getScalePositions(root, scaleType) : [];
+  const everywhere = useMemo(() => {
+    const ps = getScalePositions(root, type);
     return [...ps, ...ps.filter(p => p.fret >= 1 && p.fret <= 3).map(p => ({ ...p, fret: p.fret + 12 }))];
-  }, [root, scaleType]);
+  }, [root, type]);
+  const shown = pos === null ? everywhere : boxes[pos];
 
-  const displayPos  = useMemo(() => {
-    if (pos === null) return allPos;
-    const [min, max] = POSITION_WINDOWS[pos];
-    return allPos.filter(p => p.fret >= min && p.fret <= max);
-  }, [allPos, pos]);
-
-  // Each dot is named by its scale degree and which occurrence of that degree
-  // it is along its string (counted over the whole neck, not the position
-  // window). A new root or mode then moves dots along their strings — the
-  // 3rd of C major slides to the 3rd of D major, Major's 3rd drops a fret
-  // into Dorian's — instead of the neck being redrawn.
+  // Each dot is named by its note's place in the scale and which one of them it
+  // is along its string, over the whole neck. A new root or mode then slides the
+  // dots along their strings instead of redrawing the neck.
   const dotIds = useMemo(() => {
-    const ids = new Map<string, string>();
-    const seen = new Map<string, number>();
-    [...allPos].sort((a, b) => a.string - b.string || a.fret - b.fret).forEach(p => {
-      const note = fretToNote(p.string, p.fret);
-      const deg = scale.notes.findIndex(n => samePitch(n, note));
-      const k = `${p.string}:${deg}`;
+    const ids = new Map<string, string>(), seen = new Map<string, number>();
+    [...everywhere].sort((a, b) => a.string - b.string || a.fret - b.fret).forEach(p => {
+      const k = `${p.string}:${scale.notes.findIndex(n => chroma(n) === (STANDARD_OPEN_MIDI[p.string] + p.fret) % 12)}`;
       const n = seen.get(k) ?? 0;
       seen.set(k, n + 1);
       ids.set(`${p.string}-${p.fret}`, `${k}:${n}`);
     });
     return ids;
-  }, [allPos, scale]);
+  }, [everywhere, scale]);
 
-  const degreeOf = (i: number) => INTERVAL_DEGREE[scale.intervals[i] ?? ''] ?? { num: String(i + 1), name: '' };
-  const neckDots: NeckDot[] = useMemo(() =>
-    displayPos.map(p => {
-      const note   = fretToNote(p.string, p.fret);
-      const deg    = scale.notes.findIndex(n => samePitch(n, note));
-      const isRoot = samePitch(note, root);
-      const iso = isolate !== null && isolate < scale.notes.length ? isolate : null;
-      const kind: NeckDot['kind'] = iso !== null && deg !== iso ? 'faded' : isRoot ? 'root' : 'tone';
-      return {
-        string: p.string, fret: p.fret, id: dotIds.get(`${p.string}-${p.fret}`) ?? `${p.string}-${p.fret}`,
-        // Its degree (1, ♭3, 5…) and its name, spelled as the scale spells it.
-        note: prettyNote(deg >= 0 ? scale.notes[deg] : note),
-        label: INTERVAL_DEGREE[scale.intervals[deg] ?? '']?.num ?? (deg >= 0 ? String(deg + 1) : note),
-        kind,
-        target: !!jamTones?.has(TonalNote.chroma(note)),
-      };
-    }),
-    [displayPos, root, dotIds, scale, jamTones, isolate]
-  );
+  const dots: NeckDot[] = shown.map(p => {
+    const i = scale.notes.findIndex(n => chroma(n) === (STANDARD_OPEN_MIDI[p.string] + p.fret) % 12);
+    return {
+      ...p, id: dotIds.get(`${p.string}-${p.fret}`),
+      note: prettyNote(scale.notes[i]), label: DEGREE[scale.intervals[i]] ?? String(i + 1),
+      kind: only !== null && i !== only ? 'faded' : i === 0 ? 'root' : 'tone',
+    };
+  });
 
-  const scaleMidis = (r: Note, type: string) => {
-    const sc = Scale.get(`${r} ${type}`);
-    return [...sc.notes.map(n => TonalNote.midi(`${n}4`) ?? 60), TonalNote.midi(`${r}5`) ?? 72]
-      .map((m, i, arr) => (i > 0 && m < arr[i - 1] ? m + 12 : m));
+  const octave = (r: Note, ty: string) => {
+    const base = 48 + chroma(r);
+    return [...Scale.get(`C ${ty}`).notes.map(n => base + chroma(n)), base + 12];
   };
-
-  const generateTab = () => {
-    const stringNames = ['e', 'B', 'G', 'D', 'A', 'E'];
-    const lines: string[][] = Array.from({ length: STRING_COUNT }, () => []);
-    for (let s = 0; s < STRING_COUNT; s++) {
-      lines[s] = displayPos
-        .filter(p => p.string === s)
-        .sort((a, b) => a.fret - b.fret)
-        .map(p => String(p.fret));
-    }
-    const maxLen = Math.max(...lines.map(l => l.length), 1);
-    return lines
-      .map((line, s) => `${stringNames[STRING_COUNT - 1 - s]}|${Array.from({ length: maxLen }, (_, i) => (line[i] ?? '-').padEnd(2, '-')).join('-')}|`)
-      .join('\n');
+  // A position is played as it lies, from its lowest root to its highest.
+  const play = () => {
+    if (pos === null) { playScale(octave(root, type)); return; }
+    const midis = boxes[pos].map(p => STANDARD_OPEN_MIDI[p.string] + p.fret);
+    const roots = midis.filter(m => m % 12 === chroma(root));
+    playScale(midis.filter(m => m >= roots[0] && m <= roots[roots.length - 1]));
   };
+  const go = (r: Note, ty: string) => { setRoot(r); setType(ty); setOnly(null); };
 
-  // ── Presentation ─────────────────────────────────────────────────────────
-  // A new key or scale: the title rises and unblurs; the dots spring in
-  // along the neck, nut first.
+  // A new scale: the title rises and unblurs; the dots spring in along the neck, nut first.
   const titleRef = useRef<HTMLDivElement>(null);
   const neckRef = useRef<HTMLDivElement>(null);
-  useOnChange(`${root}-${scaleType}`, () => { blurIn(titleRef.current, 0); dotsIn(neckRef.current); });
+  useOnChange(`${root}-${type}`, () => { blurIn(titleRef.current, 0); dotsIn(neckRef.current); });
 
-  const scaleLabel = scaleType ? (SCALE_GROUPS.flatMap(g => g.scales).find(sc => sc.id === scaleType)?.label ?? scaleType) : '—';
+  // On a phone a position fills the neck, so it shows whole without scrolling.
+  const frets = shown.map(p => p.fret);
+  const [from, to] = desktop ? [0, 15] : pos === null ? [0, 12] : [Math.max(0, Math.min(...frets) - 1), Math.max(...frets)];
 
-  // What sits next to this scale, where the theory says so. A cell with no
-  // answer is left out rather than guessed.
-  const related = useMemo(() => {
-    const cells: { label: string; value: string; go?: () => void }[] = [];
-    if (scale.empty || !scaleType) return cells;
-    const rel =
-      scaleType === 'major' ? { tonic: Key.majorKey(root).minorRelative, type: 'minor', name: 'minor' } :
-      scaleType === 'minor' ? { tonic: Key.minorKey(root).relativeMajor, type: 'major', name: 'major' } :
-      scaleType === 'major pentatonic' ? { tonic: Key.majorKey(root).minorRelative, type: 'minor pentatonic', name: 'minor pent.' } :
-      scaleType === 'minor pentatonic' ? { tonic: Key.minorKey(root).relativeMajor, type: 'major pentatonic', name: 'major pent.' } : null;
-    const asNote = (n: string) => (ALL_NOTES.find(a => samePitch(a, n)) ?? null) as Note | null;
-    if (rel) {
-      const r = asNote(rel.tonic);
-      cells.push({ label: he ? 'יחסי' : 'Relative', value: `${rel.tonic} ${rel.name}`, go: r ? () => { setRoot(r); setScaleType(rel.type); setIsolate(null); } : undefined });
-    }
-    if (['dorian', 'phrygian', 'lydian', 'mixolydian', 'locrian'].includes(scaleType)) {
-      const parent = Mode.relativeTonic('major', scaleType, root);
-      const r = asNote(parent);
-      if (parent) cells.push({ label: he ? 'סולם האם' : 'Parent mode', value: `${parent} major · mode ${Mode.get(scaleType).modeNum + 1}`,
-        go: r ? () => { setRoot(r); setScaleType('major'); setIsolate(null); } : undefined });
-    }
-    const mode = Mode.get(scaleType === 'major' ? 'ionian' : scaleType === 'minor' ? 'aeolian' : scaleType);
-    if (!mode.empty) {
-      cells.push({ label: he ? 'מתאים מעל' : 'Fits over', value: [root + mode.triad, root + mode.seventh].map(formatChordName).join(' · ') });
-    }
-    return cells;
-  }, [scale, scaleType, root, he]);
-  const nextStop = useMemo(() => {
-    const here = STOPS.findIndex(st => st.id === 'scales');
-    return STOPS.slice(here + 1).find(st => st.line === STOPS[here].line) ?? null;
-  }, []);
-
-  // Degree legend — tap a degree to isolate it on the neck; tap again to clear.
-  const legend = !scale.empty && (
-    <div role="group" aria-label={he ? 'דרגות הסולם' : 'Scale degrees'} dir="ltr"
-      style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.max(scale.notes.length, 5)}, minmax(0, 1fr))`, gap: 6 }}>
-      {scale.notes.map((note, i) => {
-        const deg = degreeOf(i);
-        const on = isolate === i;
-        const tonic = i === 0;
-        return (
-          <button key={i} type="button" aria-pressed={on} className="gc-no-bar gc-notation"
-            title={deg.name}
-            onClick={() => { setIsolate(on ? null : i); previewMidi(TonalNote.midi(`${note}4`) ?? 60); }}
-            style={{
-              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 60, borderRadius: 18, minWidth: 0,
-              background: on ? T.text : tonic ? T.primaryBg : 'rgba(255,255,255,0.08)', color: on ? '#000' : tonic ? T.tintLabel : T.text,
-              opacity: isolate !== null && !on ? 0.5 : 1, transition: 'opacity 200ms ease, background 200ms ease',
-            }}>
-            <span style={{ fontSize: 20, fontWeight: 700, lineHeight: 1 }}>{deg.num}</span>
-            <span style={{ fontSize: 12, fontWeight: 600, opacity: 0.7 }}>{note}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-
-  const small = (text: string) => <span style={{ fontSize: 13, fontWeight: 600, color: T.textMuted }}>{text}</span>;
-
-  // ── Choosing: one fold-out panel at the top ─────────────────────────────
-  const [open, setOpen] = useState(false);
-  const chooser = (
-    <Fold title={he ? 'בחירת סולם' : 'Choose a scale'} open={open} onToggle={() => setOpen(o => !o)}
-      summary={<span dir="ltr">{root.replace('#', '♯')} · {scaleLabel}</span>}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <Chips label={he ? 'טוניקה' : 'Key'} cols={6} value={root} onChange={n => { setRoot(n); previewNote(n); }}
-          items={ALL_NOTES.map(n => ({ id: n, label: n.replace('#', '♯') }))} />
-        {SCALE_GROUPS.map(g => (
-          <Chips key={g.label} label={he ? (GROUP_HE[g.label] ?? g.label) : g.label} value={scaleType}
-            onChange={id => { setScaleType(id); setIsolate(null); previewRun(scaleMidis(root, id)); }}
-            items={g.scales.map(sc => ({ id: sc.id, label: sc.label }))} />
-        ))}
-      </div>
-    </Fold>
-  );
-
-  const stage = (
-    <div ref={titleRef} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, textAlign: 'center' }}>
-      <h2 className="gc-notation" dir="ltr" style={{ margin: 0, fontFamily: 'var(--su-display)', fontSize: desktop ? 64 : 44, lineHeight: 1.08, fontWeight: 700, letterSpacing: '-0.04em' }}>
-        {root.replace('#', '♯')} <span style={{ color: T.textMuted }}>{scaleLabel}</span>
-      </h2>
-      <span className="su-sub gc-notation" dir="ltr" style={{ fontSize: 15 }}>{scale.notes.join(' · ')}</span>
-    </div>
-  );
-
-  const positionRow = (
+  const controls = (
     <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between' }}>
       <Chips label={he ? 'איפה על הצוואר' : 'Where on the neck'} value={pos === null ? 'all' : String(pos)}
         onChange={v => setPos(v === 'all' ? null : Number(v))}
-        items={[{ id: 'all', label: he ? 'כל הצוואר' : 'Whole neck' }, ...POSITION_WINDOWS.map((_, i) => ({ id: String(i), label: String(i + 1) }))]} />
-      <Chips label={he ? 'תצוגה' : 'View'} value={viewMode} onChange={setViewMode}
-        items={[{ id: 'fretboard' as const, label: he ? 'צוואר' : 'Neck' }, { id: 'tab' as const, label: he ? 'טאב' : 'Tab' }]} />
+        items={[{ id: 'all', label: he ? 'הכול' : 'All' }, ...boxes.map((_, i) => ({ id: String(i), label: String(i + 1) }))]} />
+      <PlayButton onPlay={play} label={he ? 'נגנו' : 'Play'} />
     </div>
   );
 
-  const jamRow = jam && (
-    <div className="gc-drop-in" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      {small(he ? `ג׳אם · ${bpm} BPM · נחתו על התווים המוקפים, הם צלילי האקורד` : `Jam · ${bpm} BPM · land on the ringed notes, they are the chord's tones`)}
-      <div dir="ltr" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        {jam.chords.map((c, i) => (
-          <span key={i} className="gc-notation" style={{
-            height: 40, padding: '0 16px', display: 'inline-flex', alignItems: 'center', fontSize: 16, fontWeight: 700, borderRadius: 20,
-            background: i === jam.step ? T.text : 'rgba(255,255,255,0.08)', color: i === jam.step ? '#000' : T.text,
-            transition: 'background-color 200ms ease, color 200ms ease',
-          }}>{formatChordName(c)}</span>
-        ))}
-      </div>
-    </div>
-  );
-
-  const jamPill = !scale.empty && (
-    <StopActions>
-      <button onClick={toggleJam} aria-pressed={!!jam} className="lg gc-no-bar" title={he ? 'לופ של אקורדים בסולם הזה לאלתור מעליו' : 'Loop chords in this key to improvise over'}
-        style={{ height: 44, borderRadius: 22, padding: '0 16px 0 14px', display: 'flex', alignItems: 'center', gap: 7, fontSize: 14, fontWeight: 600,
-          background: jam ? T.text : undefined, color: jam ? '#000' : T.text }}>
-        {jam
-          ? <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" /></svg>
-          : <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden><path d="M7 4.5v15l13-7.5z" fill="currentColor" /></svg>}
-        {he ? 'ג׳אם' : 'Jam'}
-      </button>
-    </StopActions>
-  );
-
-  const tabView = (
-    <div style={{ overflowX: 'auto', borderRadius: 22, background: T.bgCard, padding: 16 }}>
-      <pre dir="ltr" style={{ fontSize: 12, color: T.text, fontFamily: 'var(--gc-mono)', lineHeight: 1.7, margin: 0, whiteSpace: 'pre' }}>
-        {generateTab()}
-      </pre>
-    </div>
-  );
-  const empty = <p className="su-sub" style={{ margin: 0, padding: '20px 0', textAlign: 'center' }}>{he ? 'אין תווים בפוזיציה הזו' : 'No notes in this position'}</p>;
-  const neckLabel = `${root} ${scaleLabel}`;
-
-  const relatedRow = (related.length > 0 || nextStop) && (
-    <div style={{ display: 'grid', gridTemplateColumns: desktop ? `repeat(${related.length + (nextStop ? 1 : 0)}, minmax(0, 1fr))` : '1fr 1fr', gap: 8 }}>
-      {related.map(c => <RelatedCell key={c.label} label={c.label} value={c.value} onClick={c.go} />)}
-      {nextStop && (
-        <RelatedCell label={he ? 'הכלי הבא' : 'Next tool'} value={`${nextStop.name[lang]} ${he ? '←' : '→'}`}
-          onClick={() => requestNavigate({ stop: nextStop.id })} />
-      )}
-    </div>
-  );
-
-  if (scale.empty) {
-    return <div style={{ padding: 32, textAlign: 'center' }} className="su-sub">{he ? 'הסולם לא נמצא' : 'Scale not found'}</div>;
-  }
-
-  const degreesBlock = (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      {small(he ? `${scale.notes.length} תווים · הקישו על דרגה כדי להאיר אותה בצוואר` : `${scale.notes.length} notes · tap one to light it up on the neck`)}
-      {legend}
-    </div>
-  );
-  const neckHint = small(he ? 'הקישו על נקודה כדי להחליף בין מספרים לשמות תווים' : 'Tap a dot to switch between numbers and note names');
-
-  // ── Desktop: a 0–15 neck across the page ─────────────────────────────────
-  if (desktop) {
-    return (
-      <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-        {jamPill}
-        {chooser}
-        {stage}
-        {degreesBlock}
-        {jamRow}
-        <div ref={neckRef} style={{ borderRadius: 26, background: T.bgCard, padding: '20px 18px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {viewMode === 'tab' ? tabView : neckDots.length ? <Neck dots={neckDots} from={0} to={15} label={neckLabel} /> : empty}
-          {viewMode !== 'tab' && neckHint}
-        </div>
-        {positionRow}
-        {relatedRow}
-      </div>
-    );
-  }
-
-  // ── Mobile: a vertical neck ──────────────────────────────────────────────
   return (
-    <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
-      {jamPill}
-      {chooser}
-      {stage}
-      {degreesBlock}
-      {jamRow}
-      {viewMode === 'tab' ? tabView : (
-        <div ref={neckRef} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, borderRadius: 26, background: T.bgCard, padding: '18px 12px 14px' }}>
-          <div dir="ltr" style={{ width: '100%', maxWidth: 230 }}>
-            {neckDots.length ? <Neck dots={neckDots} from={0} to={12} vertical label={neckLabel} /> : empty}
+    <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: desktop ? 26 : 22 }}>
+      <div ref={titleRef} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+        <button onClick={() => setChoosing(true)} aria-haspopup="dialog" aria-label={`${he ? 'בחירת סולם' : 'Choose a scale'}: ${prettyNote(tonic)} ${labelOf(type)}`}
+          className="gc-no-bar gc-notation" dir="ltr"
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, padding: '4px 16px', borderRadius: 24, color: T.text, maxWidth: '100%' }}>
+          <span style={{ fontFamily: 'var(--su-display)', fontSize: desktop ? 64 : 40, lineHeight: 1.08, fontWeight: 700, letterSpacing: '-0.04em' }}>
+            {prettyNote(tonic)} <span style={{ color: T.textMuted }}>{labelOf(type)}</span>
+          </span>
+          <span aria-hidden style={{ display: 'flex', flex: 'none', color: T.textMuted }}>{icon(<path d="m6 9 6 6 6-6" />, desktop ? 28 : 22)}</span>
+        </button>
+
+        <div dir="ltr" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', columnGap: 14, rowGap: 4 }}>
+          <div role="group" aria-label={he ? 'תווי הסולם' : 'The scale\u2019s notes'} style={{ display: 'flex' }}>
+            {scale.notes.map((n, i) => (
+              <button key={i} aria-pressed={only === i} className="gc-no-bar gc-notation"
+                onClick={() => { setOnly(only === i ? null : i); previewMidi(60 + ((chroma(n) - chroma(tonic) + 12) % 12) + chroma(tonic)); }}
+                style={{ minWidth: desktop ? 40 : 30, height: 36, padding: '0 4px', borderRadius: 18, fontSize: 17, fontWeight: 600,
+                  background: only === i ? T.text : 'transparent', color: only === i ? '#000' : T.text, opacity: only !== null && only !== i ? 0.5 : 1,
+                  transition: 'opacity 200ms ease, background-color 200ms ease' }}>
+                {prettyNote(n)}
+              </button>
+            ))}
           </div>
-          {neckHint}
+          {relative && (
+            <>
+              <span aria-hidden style={{ width: 1, height: 18, background: 'rgba(255,255,255,0.28)' }} />
+              <button onClick={() => { go(relative.root, relative.type); previewRun(octave(relative.root, relative.type)); }} className="gc-no-bar gc-notation"
+                aria-label={`${RELATIVE[type] ? (he ? 'הסולם הרלטיבי' : 'Relative scale') : (he ? 'סולם האם' : 'Parent scale')}: ${prettyNote(spelled(relative.root, relative.type).notes[0])} ${labelOf(relative.type)}`}
+                style={{ height: 36, padding: '0 6px', borderRadius: 18, fontSize: 17, fontWeight: 500, color: T.textMuted }}>
+                {prettyNote(spelled(relative.root, relative.type).notes[0])} {labelOf(relative.type)}
+              </button>
+            </>
+          )}
         </div>
+      </div>
+
+      {!desktop && controls}
+      <div ref={neckRef} style={{ borderRadius: 26, background: T.bgCard, padding: desktop ? '20px 18px 14px' : '18px 12px 14px' }}>
+        <div dir="ltr" style={desktop ? undefined : { width: '100%', maxWidth: 230, margin: '0 auto' }}>
+          <Neck dots={dots} from={from} to={to} vertical={!desktop} label={`${tonic} ${labelOf(type)}`} />
+        </div>
+      </div>
+
+      {desktop && controls}
+
+      {choosing && (
+        <Sheet onClose={() => setChoosing(false)} maxWidth={480} title={he ? 'בחירת סולם' : 'Choose a scale'}>
+          {SCALE_GROUPS.map(g => (
+            <Chips key={g.label} label={he ? GROUP_HE[g.label] : g.label} value={type}
+              onChange={id => { go(root, id); previewRun(octave(root, id)); }}
+              items={g.scales.map(s => ({ id: s.id, label: s.label }))} />
+          ))}
+          {/* Choosing the note closes the window, as in the Circle of Fifths. */}
+          <Chips label={he ? 'תו השורש' : 'Root note'} cols={6} value={root} onChange={n => { setRoot(n); previewNote(n); setChoosing(false); }}
+            items={ALL_NOTES.map(n => ({ id: n, label: prettyNote(spelled(n, type).notes[0]) }))} />
+        </Sheet>
       )}
-      {positionRow}
-      {relatedRow}
     </div>
   );
-}
-
-function RelatedCell({ label, value, onClick }: { label: string; value: string; onClick?: () => void }) {
-  const inner = (
-    <>
-      <span style={{ display: 'block', fontSize: 13, fontWeight: 600, color: T.textMuted }}>{label}</span>
-      <span className="gc-notation" dir="auto" style={{ display: 'block', marginTop: 6, fontSize: 17, fontWeight: 600, lineHeight: 1.2 }}>{value}</span>
-    </>
-  );
-  const style: React.CSSProperties = {
-    padding: '14px 16px', minHeight: 72, textAlign: 'start', background: T.bgCard, color: T.text, borderRadius: 22, minWidth: 0,
-  };
-  return onClick
-    ? <button type="button" onClick={onClick} className="gc-no-bar su-row" style={{ ...style, display: 'block', cursor: 'pointer' }}>{inner}</button>
-    : <div style={style}>{inner}</div>;
 }

@@ -50,10 +50,8 @@ export function detectScales(chords: ChordInProgression[], preferredKey?: string
     for (const type of COMMON_TYPES) {
       const scale = Scale.get(`${root} ${type}`);
       if (!scale || scale.empty) continue;
-      const scaleNotes = scale.notes;
-      const covered = pitchClasses.filter(pc =>
-        scaleNotes.includes(pc) || scaleNotes.includes(TonalNote.enharmonic(pc) ?? pc)
-      );
+      const pitches = new Set(scale.notes.map(n => TonalNote.chroma(n)));
+      const covered = pitchClasses.filter(pc => pitches.has(TonalNote.chroma(pc)));
       const fitPercent = Math.round((covered.length / pitchClasses.length) * 100);
       if (fitPercent > 0) {
         const displayRoot = SHARP_TO_FLAT[root] ?? root;
@@ -115,16 +113,13 @@ export function getScalePositions(root: Note, scaleType: string, tuning?: string
   const scale = Scale.get(`${root} ${scaleType}`);
   if (!scale || scale.empty) return [];
 
-  const scaleNotes = scale.notes;
+  // By pitch, not by name: D# major is spelled with double sharps.
+  const pitches = new Set(scale.notes.map(n => TonalNote.chroma(n)));
   const positions: FretPosition[] = [];
 
   for (let s = 0; s < STRING_COUNT; s++) {
     for (let f = 0; f <= FRET_COUNT; f++) {
-      const note = fretToNote(s, f, tuning);
-      const enharmonic = TonalNote.enharmonic(note) ?? note;
-      if (scaleNotes.includes(note) || scaleNotes.includes(enharmonic)) {
-        positions.push({ string: s, fret: f });
-      }
+      if (pitches.has(TonalNote.chroma(fretToNote(s, f, tuning)))) positions.push({ string: s, fret: f });
     }
   }
 

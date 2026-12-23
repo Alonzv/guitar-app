@@ -103,12 +103,12 @@ export const HELP: Record<string, HelpEntry> = {
   // ── SCALES ────────────────────────────────────────────────────────────────
   'scales:explorer': {
     en: {
-      title: 'Scale Explorer',
-      body: 'Pick a root and a scale or mode and see every note laid out on the fretboard, colour-coded by degree. Play it back to hear the sound, and use it as a map for soloing in a key.',
+      title: 'Scales',
+      body: 'Tap the scale\u2019s name to choose another. Under it are its notes: tap one to light it up on the neck, and again to see them all. After the line is the relative scale, the one with the same notes, or a mode\u2019s parent; tap to move to it. Positions 1 to 5 each hold the whole scale under one hand, and Play plays the one you chose from root to root. Tap a dot to switch between numbers and note names.',
     },
     he: {
-      title: 'מגלה הסולמות',
-      body: 'בוחרים שורש וסולם/מוד ורואים את כל התווים על הגריפ, צבועים לפי דרגה. אפשר לנגן כדי לשמוע את הצליל, ולהשתמש בזה כמפה לאלתור בסולם.',
+      title: 'סולמות',
+      body: 'הקישו על שם הסולם כדי לבחור אחר. מתחתיו התווים שלו: הקשה על תו מאירה אותו על הצוואר, והקשה נוספת מחזירה את כולם. אחרי הקו מופיע הסולם הרלטיבי, זה שיש לו אותם תווים, ובמודוסים סולם האם; הקשה עוברת אליו. בכל אחת מהפוזיציות 1 עד 5 נמצא כל הסולם מתחת ליד אחת, ו"נגנו" מנגן את הפוזיציה שבחרתם משורש לשורש. הקשה על נקודה מחליפה בין מספרים לשמות תווים.',
     },
   },
   'scales:triads': {

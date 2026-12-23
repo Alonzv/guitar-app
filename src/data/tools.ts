@@ -76,7 +76,7 @@ export const STOPS: Stop[] = [
   { id: 'scales', line: 'L2',
     name: { en: 'Scales', he: 'סולמות' },
     meta: { en: 'modes · positions', he: 'מודוסים · פוזיציות' },
-    ask: ['scale', 'learn', 'beginner', 'first scale', 'ללמוד', 'מתחיל', 'סולם ראשון', 'mode', 'pentatonic', 'dorian', 'solo', 'improvise', 'jam', 'סולם', 'מודוס', 'פנטטוני', 'סולו', 'אלתור'],
+    ask: ['scale', 'learn', 'beginner', 'first scale', 'ללמוד', 'מתחיל', 'סולם ראשון', 'mode', 'pentatonic', 'dorian', 'solo', 'improvise', 'relative', 'סולם', 'מודוס', 'פנטטוני', 'סולו', 'אלתור', 'רלטיבי'],
     help: 'scales:explorer' },
   { id: 'intervals', line: 'L2',
     name: { en: 'Intervals', he: 'אינטרוולים' },

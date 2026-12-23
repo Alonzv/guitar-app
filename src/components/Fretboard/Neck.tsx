@@ -30,8 +30,6 @@ export interface NeckDot {
   kind?: NeckKind;
   /** Follows the note across changes so the dot slides instead of blinking. */
   id?: string;
-  /** Ringed: a note to aim for. */
-  target?: boolean;
   /** Part of a shape that is not the chosen one: dimmed, and a tap chooses it. */
   onChoose?: () => void;
 }
@@ -199,7 +197,6 @@ export function Neck({
             onClick={() => (d.onChoose ?? (() => press(d)))()}
             onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(d); } }}>
             <Dot x={p.x} y={p.y} r={R} glow={!d.onChoose && sounding.midi(midiOf(d))} ringColor={T.primary}>
-              {d.target && <circle r={R + 4.5} fill="none" stroke={T.text} strokeWidth={2} />}
               <circle r={R} fill={fill} stroke={kind === 'ghost' ? T.textMuted : T.text} strokeWidth={isOpen || kind === 'ghost' ? 2 : 0} />
               <text y={3.6} textAnchor="middle" fontSize={text.length > 2 ? 8.5 : 10} fill={ink} fontWeight={700}
                 fontFamily="var(--gc-mono)">{text}</text>
