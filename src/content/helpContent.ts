@@ -156,21 +156,21 @@ export const HELP: Record<string, HelpEntry> = {
   'voicings:swaps': {
     en: {
       title: 'In my song',
-      body: 'Write the chords of your song and tap the name of one. You get other chords that can stand in its place, chords that lead into it from just before, and the same chord with another colour. A tap puts it in and plays it between its neighbours, another tap takes it out. Original and New let you compare.',
+      body: 'Write the chords of your song and tap the name of one. You get the same chord in other colours, chosen to connect to the chord before it and the one after it. A tap puts one in and plays it between its neighbours, another tap takes it out. Original and New let you compare.',
     },
     he: {
       title: 'בשיר שלי',
-      body: 'כותבים את האקורדים של השיר ולוחצים על שם של אחד מהם. מקבלים אקורדים אחרים שיכולים לבוא במקומו, אקורדים שמובילים אליו רגע לפניו, ואותו אקורד בצבע אחר. לחיצה מכניסה ומשמיעה אותו בין השכנים שלו, ולחיצה נוספת מוציאה. עם מקור וחדש אפשר להשוות.',
+      body: 'כותבים את האקורדים של השיר ולוחצים על שם של אחד מהם. מקבלים את אותו אקורד בגוונים נוספים, שנבחרו כך שיתחברו לאקורד שלפניו ולאקורד שאחריו. לחיצה מכניסה גוון ומשמיעה אותו בין השכנים שלו, ולחיצה נוספת מוציאה. עם מקור וחדש אפשר להשוות.',
     },
   },
   'voicings:swapskey': {
     en: {
       title: 'By key',
-      body: 'No song yet? Pick a key and see its seven chords. Tap the name of one to hear what can replace it, lead into it or colour it.',
+      body: 'No song yet? Pick a key and see its seven chords. Tap the name of one to hear it in other colours, all with notes of the key.',
     },
     he: {
       title: 'לפי סולם',
-      body: 'עוד אין שיר? בוחרים סולם ורואים את שבעת האקורדים שלו. לוחצים על שם של אקורד ושומעים מה יכול לבוא במקומו, להוביל אליו או לתת לו צבע אחר.',
+      body: 'עוד אין שיר? בוחרים סולם ורואים את שבעת האקורדים שלו. לוחצים על שם של אקורד ושומעים אותו בגוונים נוספים, כולם עם תווים מהסולם.',
     },
   },
 

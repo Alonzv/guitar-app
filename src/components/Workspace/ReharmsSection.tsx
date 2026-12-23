@@ -41,11 +41,10 @@ export const ReharmsSection: React.FC<{ desktop?: boolean; query?: string; onCou
   );
 
   const open = (it: SavedReharm) => {
-    const { swaps, chords } = it.result;
-    const old = chords?.length === it.original.length ? chords : [];
+    const chords = it.result.chords?.length === it.original.length ? it.result.chords : [];
     swappedChords.set(fromNames(it.original, tuning.notes).map((c, i) => {
-      const swap = swaps ? swaps[i]?.swap : old[i];
-      return { ...c, swap: swap && swap !== c.chord.name ? swap : undefined, lead: swaps?.[i]?.lead };
+      const swap = chords[i];
+      return { ...c, swap: swap && swap !== c.chord.name ? swap : undefined };
     }));
     requestNavigate({ stop: 'chord-variations', sub: 'song' });
   };

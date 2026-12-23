@@ -5,7 +5,7 @@ import { useLang } from '../../contexts/LanguageContext';
 import { useSetup } from '../../utils/setup';
 import type { ChordInProgression, FretPosition } from '../../types/music';
 import { swappedChords, useChordList } from '../../utils/chordLists';
-import { chordsOfKey, closestShape, keyOfChords, shapesThrough, swapsFor, type Swap } from '../../utils/chordSwaps';
+import { chordsOfKey, closestShape, colorsFor, keyOfChords, shapesThrough } from '../../utils/chordSwaps';
 import type { Key } from '../../utils/melodyChords';
 import { fretToNote } from '../../utils/musicTheory';
 import { formatChordName } from '../../utils/chordIdentifier';
@@ -25,12 +25,13 @@ import { KeyName, KeySheet } from './KeySheet';
 import { SwapSheet } from './SwapSheet';
 
 // ── Chord variations ─────────────────────────────────────────────────────────
-// Tap a chord and hear what else could be there. "In my song" starts from the
-// player's own chords, swaps in place and compares with the original; "By key"
-// starts from the seven chords of a key. Both open the same window.
+// Tap a chord and hear it in other colours. "In my song" starts from the
+// player's own chords, picks colours that connect to the chords beside it, and
+// compares with the original; "By key" starts from the seven chords of a key.
+// Both open the same window. The chord always stays itself.
 //
-// Left out on purpose: styles, levels, explanations, numerals, playing options,
-// a button that changes everything.
+// Left out on purpose: other chords in its place, styles, levels, explanations,
+// numerals, playing options, a button that changes everything.
 
 const dotsOf = (shape: FretPosition[], name: string, tuning: string[]): BoxDot[] => {
   const texts = dotTexts(shape, name, tuning);
@@ -57,8 +58,8 @@ function useSequence() {
 }
 
 /** A chord's card: its name opens the window, its shape flips numbers and notes. */
-function ChordCard({ name, shape, note, small, lit, onOpen, openLabel }: {
-  name: string; shape: FretPosition[]; note?: ReactNode; small?: boolean; lit?: boolean; onOpen: () => void; openLabel: string;
+function ChordCard({ name, shape, note, lit, onOpen, openLabel }: {
+  name: string; shape: FretPosition[]; note?: ReactNode; lit?: boolean; onOpen: () => void; openLabel: string;
 }) {
   const { tuning } = useSetup();
   const shown = formatChordName(name);
@@ -67,12 +68,12 @@ function ChordCard({ name, shape, note, small, lit, onOpen, openLabel }: {
       <button onClick={onOpen} aria-label={openLabel} className="gc-no-bar gc-notation"
         style={{
           width: '100%', minHeight: 48, borderRadius: 16, color: lit ? '#000' : T.text, background: lit ? T.text : 'rgba(255,255,255,0.08)', transition: 'background 200ms ease, color 200ms ease',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: small ? 2 : 4, padding: '0 4px', fontSize: small || shown.length > 5 ? 15 : 20, fontWeight: 700, letterSpacing: '-0.02em', whiteSpace: 'nowrap',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '0 4px', fontSize: shown.length > 5 ? 15 : 20, fontWeight: 700, letterSpacing: '-0.02em', whiteSpace: 'nowrap',
         }}>
         {shown}<span aria-hidden style={{ display: 'flex', opacity: 0.55 }}>{icon(<path d="m6 9 6 6 6-6" />, 12)}</span>
       </button>
       <span style={{ height: 16, fontSize: 12, lineHeight: '16px', color: T.textMuted, textAlign: 'center', whiteSpace: 'nowrap' }}>{note}</span>
-      <div style={{ width: '100%', maxWidth: small ? 96 : 140, alignSelf: 'center' }}>
+      <div style={{ width: '100%', maxWidth: 140, alignSelf: 'center' }}>
         <ChordBox dots={dotsOf(shape, name, tuning.notes)} label={shown} />
       </div>
     </>
@@ -92,20 +93,19 @@ function InSong() {
   const [side, setSide] = useState<'before' | 'after'>('after');
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const changed = list.some(c => c.swap || c.lead);
+  const changed = list.some(c => c.swap);
   const showNew = side === 'after' || !changed;
 
   // Each side with shapes that keep the hand near the chord before.
   const { before, after } = useMemo(() => ({
-    before: shapesThrough(list.map(c => ({ name: c.chord.name })), tuning.notes).map(x => x.shape),
-    after: shapesThrough(list.map(c => ({ name: nowOf(c), lead: c.lead })), tuning.notes),
+    before: shapesThrough(list.map(c => c.chord.name), tuning.notes),
+    after: shapesThrough(list.map(nowOf), tuning.notes),
   }), [list, tuning.notes]);
   const key = useMemo(() => keyOfChords(list.map(c => c.chord.name)), [list]);
 
   // ── Playing it through ─────────────────────────────────────────────────
-  // One chord a bar; a leading chord takes the second half of the bar before.
   // The side is read as each chord comes up, so it can be flipped on the way.
-  const [playing, setPlaying] = useState<string | null>(null);
+  const [playing, setPlaying] = useState<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const row = useRef<HTMLDivElement>(null);
   const live = useRef({ showNew, after, before });
@@ -114,65 +114,43 @@ function InSong() {
   const stop = useCallback(() => { if (timer.current) clearTimeout(timer.current); timer.current = null; setPlaying(null); quiet(); }, [quiet]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const play = () => {
-    if (playing) { stop(); return; }
+    if (playing != null) { stop(); return; }
     quiet();
-    const half = (60 / bpm) * 1000;
-    const step = (h: number) => {
+    const step = (i: number) => {
       const { showNew, after, before } = live.current;
-      if (h >= before.length * 2) { timer.current = null; setPlaying(null); return; }
-      const i = Math.floor(h / 2);
-      const lead = h % 2 !== 0;
-      const shape = lead ? (showNew ? after[i + 1]?.lead : null) : showNew ? after[i].shape : before[i];
-      if (shape?.length) {
-        playChord(shape, openFreqs, capo);
-        setPlaying(lead ? `lead-${i + 1}` : `main-${i}`);
-        row.current?.children[lead ? i + 1 : i]?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-      }
-      timer.current = setTimeout(() => step(h + 1), half);
+      if (i >= before.length) { timer.current = null; setPlaying(null); return; }
+      playChord((showNew ? after : before)[i], openFreqs, capo);
+      setPlaying(i);
+      row.current?.children[i]?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+      timer.current = setTimeout(() => step(i + 1), (120 / bpm) * 1000);
     };
-    unlockAudio().then(() => step(showNew && after[0]?.lead ? -1 : 0));
+    unlockAudio().then(() => step(0));
   };
 
   // ── Changing a chord ───────────────────────────────────────────────────
   const at = list.findIndex(c => c.id === open);
   const here = at >= 0 ? list[at] : null;
   const prev = at > 0 ? list[at - 1] : null, next = at >= 0 ? list[at + 1] : undefined;
-  const nearShape = at > 0 ? after[at - 1].shape : null;
-  const options = here && swapsFor(here.chord.name, {
-    key, tuning: tuning.notes, current: nowOf(here), before: prev && nowOf(prev), after: next ? nowOf(next) : null, near: nearShape,
-  });
-  const patch = (id: string, p: Pick<ChordInProgression, 'swap' | 'lead'>) => {
+  const nearShape = at > 0 ? after[at - 1] : null;
+  const options = here ? colorsFor(list.map(nowOf), at, { key, tuning: tuning.notes, name: here.chord.name, near: nearShape }) : [];
+  /** Puts a colour in (or the original back) and plays it between its neighbours. */
+  const put = (swap: string | undefined, shape: FretPosition[]) => {
+    if (!here) return;
     setSide('after');
-    swappedChords.set(list.map(c => (c.id === id ? { ...c, ...p } : c)));
-  };
-  /** The chord with its neighbours around it. */
-  const hearHere = (shape: FretPosition[], lead: FretPosition[] | null) => {
-    const half = Math.min(700, (60 / bpm) * 1000);
-    const from = nearShape ? 2 * half : lead ? half : 0;
+    swappedChords.set(list.map(c => (c.id === here.id ? { ...c, swap } : c)));
+    const beat = Math.min(1400, (120 / bpm) * 1000), from = nearShape ? beat : 0;
     hear([
       ...(nearShape ? [{ shape: nearShape, at: 0 }] : []),
-      ...(lead ? [{ shape: lead, at: from - half }] : []),
       { shape, at: from },
-      ...(next ? [{ shape: closestShape(nowOf(next), shape, tuning.notes), at: from + 2 * half }] : []),
+      ...(next ? [{ shape: closestShape(nowOf(next), shape, tuning.notes), at: from + beat }] : []),
     ]);
   };
-  const pickChord = (s: Swap) => {
-    if (!here) return;
-    const off = here.swap === s.name;
-    // A leading chord leads to one chord only; when that goes, so does it.
-    const sameRoot = (off ? here.chord.name : s.name).match(/^[A-G][b#]?/)?.[0] === nowOf(here).match(/^[A-G][b#]?/)?.[0];
-    const lead = sameRoot ? here.lead : undefined;
-    patch(here.id, { swap: off ? undefined : s.name, lead });
-    const shape = off ? closestShape(here.chord.name, nearShape, tuning.notes) : s.shape;
-    hearHere(shape, lead ? closestShape(lead, nearShape, tuning.notes) : null);
-  };
-  const pickLead = (s: Swap) => {
-    if (!here) return;
-    const off = here.lead === s.name;
-    patch(here.id, { swap: here.swap, lead: off ? undefined : s.name });
-    hearHere(closestShape(nowOf(here), off ? nearShape : s.shape, tuning.notes), off ? null : s.shape);
-  };
-  const openAt = (i: number) => { stop(); setSide('after'); setOpen(list[i].id); hear([{ shape: after[i].shape, at: 0 }]); };
+  const back = () => { if (here) put(undefined, closestShape(here.chord.name, nearShape, tuning.notes)); };
+  const chordText = (c: ChordInProgression) => <bdi dir="ltr" className="gc-notation">{formatChordName(nowOf(c))}</bdi>;
+  const hint = prev && next ? (he ? <>גוונים שמתחברים ל־{chordText(prev)} שלפניו ול־{chordText(next)} שאחריו</> : <>Colours that connect {chordText(prev)} before it to {chordText(next)} after it</>)
+    : next ? (he ? <>גוונים שמתחברים ל־{chordText(next)} שאחריו</> : <>Colours that connect to {chordText(next)} after it</>)
+    : prev ? (he ? <>גוונים שמתחברים ל־{chordText(prev)} שלפניו</> : <>Colours that connect to {chordText(prev)} before it</>) : null;
+  const openAt = (i: number) => { stop(); setSide('after'); setOpen(list[i].id); hear([{ shape: after[i], at: 0 }]); };
   const close = useCallback(() => setOpen(null), []);
 
   // ── The list itself ────────────────────────────────────────────────────
@@ -207,33 +185,25 @@ function InSong() {
           <SaveToLibraryButton size="sm" label={he ? 'שמירה' : 'Save'} style={{ height: 44, borderRadius: 22, padding: '0 18px', fontSize: 14, fontWeight: 600 }}
             getPayload={() => ({
               kind: 'reharm', name: names.map(formatChordName).join(' – '), original: names,
-              result: { chords: list.flatMap(c => [...(c.lead ? [c.lead] : []), nowOf(c)]), analysis: '', theory: '', swaps: list.map(c => ({ swap: c.swap, lead: c.lead })) },
+              result: { chords: list.map(nowOf), analysis: '', theory: '' },
             })} />
         )}
       </StopActions>
 
-      <span className="su-sub" style={{ textAlign: 'center' }}>{he ? 'הקישו על שם של אקורד כדי לשמוע מה אפשר לנגן במקומו.' : 'Tap a chord’s name to hear what else could be there.'}</span>
+      <span className="su-sub" style={{ textAlign: 'center' }}>{he ? 'הקישו על שם של אקורד כדי לשמוע אותו בגוונים נוספים.' : 'Tap a chord’s name to hear it in other colours.'}</span>
 
       <div ref={row} dir="ltr" className="gc-no-scrollbar" style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
         {list.map((c, i) => {
           const now = showNew ? nowOf(c) : c.chord.name;
-          const lead = showNew ? c.lead : undefined;
           const { style: moved, ...handlers } = card(i);
-          const label = (n: string) => (he ? `לגוון את ${formatChordName(n)}` : `Vary ${formatChordName(n)}`);
           return (
             <section key={c.id} aria-label={formatChordName(now)} {...handlers} style={{
-              flex: lead ? '1.7 0 146px' : '1 0 82px', boxSizing: 'border-box', borderRadius: 22, padding: 6, position: 'relative',
-              display: 'flex', gap: 6, background: dragging === i ? T.bgInput : T.bgCard, ...moved,
+              flex: '1 0 82px', boxSizing: 'border-box', borderRadius: 22, padding: 6, position: 'relative',
+              paddingTop: 32, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0, background: dragging === i ? T.bgInput : T.bgCard, ...moved,
             }}>
-              {lead && (
-                <div style={{ flex: '0.7 1 0', minWidth: 0, paddingTop: 26, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <ChordCard name={lead} shape={after[i].lead ?? []} small lit={playing === `lead-${i}`} note={he ? 'רגע לפני' : 'just before'} onOpen={() => openAt(i)} openLabel={label(c.chord.name)} />
-                </div>
-              )}
-              <div style={{ flex: '1 1 0', minWidth: 0, paddingTop: 26, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <ChordCard name={now} shape={showNew ? after[i].shape : before[i]} lit={playing === `main-${i}`} onOpen={() => openAt(i)} openLabel={label(c.chord.name)}
-                  note={showNew && c.swap ? <span dir={he ? 'rtl' : 'ltr'}>{he ? 'במקום ' : 'was '}<bdi dir="ltr">{formatChordName(c.chord.name)}</bdi></span> : null} />
-              </div>
+              <ChordCard name={now} shape={(showNew ? after : before)[i]} lit={playing === i} onOpen={() => openAt(i)}
+                openLabel={he ? `לגוון את ${formatChordName(c.chord.name)}` : `Vary ${formatChordName(c.chord.name)}`}
+                note={showNew && c.swap ? <span dir={he ? 'rtl' : 'ltr'}>{he ? 'במקום ' : 'was '}<bdi dir="ltr">{formatChordName(c.chord.name)}</bdi></span> : null} />
               <button onClick={() => { stop(); swappedChords.set(list.filter(x => x.id !== c.id)); }} onPointerDown={e => e.stopPropagation()} className="gc-no-bar"
                 aria-label={he ? `הסרת ${formatChordName(c.chord.name)}` : `Remove ${formatChordName(c.chord.name)}`}
                 style={{ position: 'absolute', top: 4, right: 4, width: 26, height: 26, borderRadius: 13, background: 'rgba(255,255,255,0.1)', color: T.textMuted, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -245,7 +215,7 @@ function InSong() {
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <PlayButton onPlay={play} label={playing ? (he ? 'עצירה' : 'Stop') : (he ? 'נגנו' : 'Play')} />
+        <PlayButton onPlay={play} label={playing != null ? (he ? 'עצירה' : 'Stop') : (he ? 'נגנו' : 'Play')} />
         {changed && (
           <div role="radiogroup" aria-label={he ? 'איזו גרסה' : 'Which version'} style={{ display: 'flex', padding: 3, borderRadius: 25, background: 'rgba(255,255,255,0.08)' }}>
             {sideBtn('before', he ? 'מקור' : 'Original')}
@@ -256,10 +226,9 @@ function InSong() {
       </div>
       {adding && <AddChord onAdd={add} />}
 
-      {here && options && (
-        <SwapSheet name={here.chord.name} now={nowOf(here)} options={options} chosen={here.swap ?? null} lead={here.lead ?? null}
-          onChord={pickChord} onLead={pickLead} onClose={close}
-          onBack={here.swap || here.lead ? () => { patch(here.id, { swap: undefined, lead: undefined }); hearHere(closestShape(here.chord.name, nearShape, tuning.notes), null); } : undefined} />
+      {here && (
+        <SwapSheet name={here.chord.name} hint={hint} options={options} chosen={here.swap ?? null} onClose={close}
+          onPick={s => (here.swap === s.name ? back() : put(s.name, s.shape))} onBack={here.swap ? back : undefined} />
       )}
     </div>
   );
@@ -280,34 +249,33 @@ function ByKey() {
   });
   const [keyOpen, setKeyOpen] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
-  const [heard, setHeard] = useState<{ chord?: string; lead?: string }>({});
+  const [heard, setHeard] = useState<string | null>(null);
   const closeKey = useCallback(() => setKeyOpen(false), []);
   const close = useCallback(() => setOpen(null), []);
   const change = (k: Key) => { setKey(k); try { localStorage.setItem(KEY_LS, JSON.stringify(k)); } catch { /* private mode */ } };
 
   const chords = chordsOfKey(key).map(name => ({ name, shape: closestShape(name, null, tuning.notes) }));
   const here = chords.find(c => c.name === open);
-  const options = here && swapsFor(here.name, { key, tuning: tuning.notes });
+  const options = here ? colorsFor([here.name], 0, { key, tuning: tuning.notes }) : [];
 
   return (
     <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 22, width: '100%', maxWidth: 900, margin: '0 auto' }}>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, textAlign: 'center' }}>
         <SoftButton onClick={() => setKeyOpen(true)}><span>{he ? 'סולם' : 'Key'} <KeyName value={key} /></span></SoftButton>
-        <span className="su-sub">{he ? 'שבעת האקורדים של הסולם. הקישו על שם כדי לשמוע איך אפשר לגוון אותו.' : 'The seven chords of the key. Tap a name to hear how it can be varied.'}</span>
+        <span className="su-sub">{he ? 'שבעת האקורדים של הסולם. הקישו על שם של אקורד כדי לשמוע אותו בגוונים נוספים.' : 'The seven chords of the key. Tap a name to hear it in other colours.'}</span>
       </div>
       <div dir="ltr" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(84px, 1fr))', gap: 6 }}>
         {chords.map(c => (
           <section key={c.name} aria-label={formatChordName(c.name)} style={{ borderRadius: 22, padding: 6, background: T.bgCard, display: 'flex', flexDirection: 'column', gap: 0, minWidth: 0 }}>
             <ChordCard name={c.name} shape={c.shape} openLabel={he ? `לגוון את ${formatChordName(c.name)}` : `Vary ${formatChordName(c.name)}`}
-              onOpen={() => { setHeard({}); setOpen(c.name); hear([{ shape: c.shape, at: 0 }]); }} />
+              onOpen={() => { setHeard(null); setOpen(c.name); hear([{ shape: c.shape, at: 0 }]); }} />
           </section>
         ))}
       </div>
       {keyOpen && <KeySheet title={he ? 'סולם' : 'Key'} value={key} onChange={change} onClose={closeKey} />}
-      {here && options && (
-        <SwapSheet name={here.name} now={here.name} options={options} chosen={heard.chord ?? null} lead={heard.lead ?? null} onClose={close}
-          onChord={s => { setHeard({ chord: s.name }); hear([{ shape: s.shape, at: 0 }]); }}
-          onLead={s => { setHeard({ lead: s.name }); hear([{ shape: s.shape, at: 0 }, { shape: closestShape(here.name, s.shape, tuning.notes), at: 700 }]); }} />
+      {here && (
+        <SwapSheet name={here.name} options={options} chosen={heard} onClose={close}
+          onPick={s => { setHeard(s.name); hear([{ shape: s.shape, at: 0 }]); }} />
       )}
     </div>
   );

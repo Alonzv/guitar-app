@@ -3,19 +3,19 @@ import type { FretPosition } from '../types/music';
 import { findChordVoicings, isPlayable, withoutBass } from './chordVoicings';
 import type { Key } from './melodyChords';
 
-// ── Other chords for the one you have ────────────────────────────────────────
-// For a chord between its neighbours: another chord in its place, a chord that
-// leads into it, or the same chord with another colour. What may stand in for a
-// chord shares notes with it, so a tune over it usually still fits. Everything
-// is worked out here, and only shapes a hand can hold get through.
+// ── Other colours for the chord you have ─────────────────────────────────────
+// The chord stays itself (same root, still major or minor); what changes is the
+// note or two on top, or the bass. A colour is offered only when its new notes
+// belong to the key and connect to the chords beside it: held over from the one
+// before, already there for the one after, or a step away from it. Everything is
+// worked out here, and only shapes a hand can hold get through.
 
 export interface Swap { name: string; shape: FretPosition[] }
-export interface Swaps { instead: Swap[]; leading: Swap[]; color: Swap[] }
 
 const pc = (n: number) => ((n % 12) + 12) % 12;
 const chroma = (n: string) => Note.chroma(n) ?? 0;
 
-interface Parsed { root: number; tonic: string; suffix: string; tones: number[]; minor: boolean; dim: boolean; dominant: boolean }
+interface Parsed { root: number; tonic: string; suffix: string; tones: number[]; bass: number; minor: boolean; dim: boolean }
 
 function parse(name: string): Parsed | null {
   const m = withoutBass(name).match(/^([A-G][b#]?)(.*)$/);
@@ -24,12 +24,11 @@ function parse(name: string): Parsed | null {
   const has = (iv: string) => info.intervals.includes(iv);
   return {
     root: chroma(m[1]), tonic: m[1], suffix: m[2], tones: info.notes.map(chroma),
-    minor: has('3m') && !has('5d'), dim: has('3m') && has('5d'), dominant: has('3M') && has('7m'),
+    bass: chroma(name.match(/\/([A-G][b#]?)$/)?.[1] ?? m[1]), minor: has('3m') && !has('5d'), dim: has('3m') && has('5d'),
   };
 }
 
 const scaleOf = (key: Key) => Scale.get(`${key.root} ${key.minor ? 'minor' : 'major'}`).notes;
-const up = (root: string, interval: string) => Note.simplify(Note.transpose(root, interval)) || root;
 
 /** The seven chords of a key. */
 export function chordsOfKey(key: Key): string[] {
@@ -78,135 +77,102 @@ export function closestShape(name: string, near: FretPosition[] | null, tuning: 
 }
 
 /** Shapes for a whole progression, each near the one before it. */
-export function shapesThrough(chords: { name: string; lead?: string }[], tuning: string[]): { shape: FretPosition[]; lead: FretPosition[] | null }[] {
+export function shapesThrough(names: string[], tuning: string[]): FretPosition[][] {
   let near: FretPosition[] | null = null;
-  const out: { shape: FretPosition[]; lead: FretPosition[] | null }[] = [];
-  for (const c of chords) {
-    const lead: FretPosition[] | null = c.lead ? closestShape(c.lead, near, tuning) : null;
-    const shape: FretPosition[] = closestShape(c.name, lead?.length ? lead : near, tuning);
+  return names.reduce<FretPosition[][]>((out, name) => {
+    const shape = closestShape(name, near, tuning);
     if (shape.length) near = shape;
-    out.push({ shape, lead });
+    return [...out, shape];
+  }, []);
+}
+
+/** What each kind of chord can become, plainest first. */
+const COLORS: Record<string, string[]> = {
+  '': ['7', 'maj7', 'sus4', 'add9', '6', 'sus2', '9', 'maj9', '7sus4', '13'],
+  m: ['m7', 'sus4', 'sus2', 'madd9', 'm9', 'm6', '7sus4', 'm11'],
+  '7': ['7sus4', '9', '13', '7b9', ''], m7: ['m9', '7sus4', 'm11', 'm'], maj7: ['6', 'maj9', 'add9', ''],
+  dim: ['m7b5', 'dim7'], m7b5: ['dim', 'dim7'], dim7: ['dim', 'm7b5'],
+  sus4: ['', '7sus4', 'sus2'], sus2: ['', 'add9', 'sus4'], '7sus4': ['7', '9', 'sus4'], add9: ['', 'maj9', '6', 'sus2'], '6': ['', 'maj7', 'add9'],
+  '9': ['7', '13', '7sus4'], '13': ['9', '7', '7sus4'], m9: ['m7', 'm11', 'madd9'], m11: ['m7', 'm9'], m6: ['m', 'm7'], maj9: ['maj7', 'add9', '6'],
+};
+const RICH = /9|11|13|7sus/;
+const MOST = 6;
+
+/** Chord `i` of a song in other colours, the best connected to its neighbours
+ *  first. `song` is what now stands in it; it is taken to go round, so the last
+ *  chord leads to the first. `name` is the chord itself when something else
+ *  stands in its place. */
+export function colorsFor(song: string[], i: number, at: { key: Key; tuning: string[]; name?: string; near?: FretPosition[] | null }): Swap[] {
+  const name = at.name ?? song[i];
+  const target = parse(name);
+  if (!target) return [];
+  /** The nearest chord on one side that is not this one again. Coming round
+   *  again is a looser connection than standing right beside it. */
+  const side = (dir: 1 | -1) => {
+    for (let d = 1; d < song.length; d++) {
+      const j = i + d * dir, c = parse(song[(j + song.length) % song.length]);
+      if (c && c.root !== target.root) return { ...c, weight: j >= 0 && j < song.length ? 1 : 0.5, beside: d === 1 && j >= 0 && j < song.length };
+    }
+    return null;
+  };
+  const before = side(-1), after = side(1);
+  const alone = !before && !after;
+  const scale = new Set(scaleOf(at.key).map(chroma));
+  // A song already in 7ths takes richer colours than one in plain chords.
+  const richSong = song.filter(n => (parse(n)?.tones.length ?? 0) > 3).length * 2 > song.length;
+
+  /** How well a new note ties the chord to the ones beside it; 0 = not at all. */
+  const link = (n: number) => {
+    let v = 0;
+    if (before?.tones.includes(n)) v += before.weight;
+    if (after) {
+      const to = (d: number) => after.tones.includes(pc(n + d));
+      if (to(0)) v += after.weight;
+      else if (to(-1) || to(1)) v += 0.9 * after.weight;
+      else if (to(-2)) v += 0.6 * after.weight;
+    }
+    return v;
+  };
+
+  const ideas: { name: string; score: number; rich: boolean }[] = [];
+  const spare: typeof ideas = [];
+  (COLORS[target.suffix] ?? []).forEach((suffix, i) => {
+    const c = parse(target.tonic + suffix);
+    if (!c) return;
+    const added = c.tones.filter(t => !target.tones.includes(t));
+    if (added.some(t => !scale.has(t))) return;
+    // A 7th pulls to the chord a fourth up: G7 → C.
+    const pull = suffix === '7' && after?.root === pc(target.root + 5) ? after.weight : 0;
+    const links = added.map(t => Math.max(link(t), pull));
+    const rich = RICH.test(suffix);
+    let score = links.length ? links.reduce((a, b) => a + b, 0) / links.length : 0.5;
+    score += pull - i * 0.06 - (rich && !richSong ? 0.5 : 0) - (suffix === 'm6' ? 0.6 : 0);
+    // Without its third a chord drifts further from what it was.
+    if (/sus/.test(suffix) && !/sus/.test(target.suffix)) score -= 0.3;
+    (alone || links.every(v => v >= 0.45) ? ideas : spare).push({ name: target.tonic + suffix, score, rich });
+  });
+
+  // Another bass, when it makes the bass walk: C → G/B → Am.
+  if (/^m?$/.test(target.suffix)) {
+    const step = (a: number, b: number) => [1, 2, 10, 11].includes(pc(a - b));
+    for (const raw of Chord.get(target.tonic + target.suffix).notes.slice(1)) {
+      const n = Note.simplify(raw) || raw, b = chroma(n);
+      const into = !!after?.beside && step(b, after.bass), from = !!before?.beside && step(b, before.bass);
+      if (into) ideas.push({ name: `${target.tonic}${target.suffix}/${n}`, score: from ? 2.2 : 0.9, rich: false });
+    }
+  }
+
+  const best = (list: typeof ideas) => list.sort((a, b) => b.score - a.score);
+  const out: Swap[] = [];
+  let rich = 0;
+  // Colours of the key with no tie to the neighbours only fill a short list.
+  const ranked = [...best(ideas).map(x => ({ ...x, upTo: MOST })), ...best(spare).map(x => ({ ...x, upTo: 3 }))];
+  for (const x of ranked) {
+    if (out.length >= x.upTo || (x.rich && rich === (richSong ? 3 : 1))) continue;
+    const shape = closestShape(x.name, at.near ?? null, at.tuning);
+    if (!shape.length || Math.min(...shape.map(p => p.fret)) > 9) continue;
+    if (x.rich) rich++;
+    out.push({ name: x.name, shape });
   }
   return out;
-}
-
-/** From this rank on, an idea only fills in when there are fewer than two. */
-const SPARE = 3;
-
-interface Idea { name: string; rank: number }
-
-/** Another chord in its place. */
-function instead(target: Parsed, key: Key, before: Parsed | null, after: Parsed | null): Idea[] {
-  const triad = target.tones.slice(0, 3);
-  const shared = (tones: number[]) => triad.filter(t => tones.includes(t)).length;
-  const home = chroma(key.root);
-  const step = pc(target.root - home);
-  const ideas: Idea[] = [];
-
-  // Chords of the key that share most of its notes; when one more note lets a
-  // chord hold all of them, that is the fuller choice (Am7 for C, Fmaj7 for Am).
-  const scale = scaleOf(key);
-  chordsOfKey(key).forEach((name, i) => {
-    const c = parse(name)!;
-    if (c.root === target.root || !shared(c.tones)) return;
-    if (shared(c.tones) < 2) { ideas.push({ name, rank: c.dim ? 7 : 5 }); return; }
-    const seventh = chroma(scale[(i + 6) % 7]);
-    const full = !c.dim && triad.every(t => c.tones.includes(t) || t === seventh);
-    const suffix = !full ? c.suffix : pc(seventh - c.root) === 11 ? 'maj7' : c.minor ? 'm7' : '7';
-    ideas.push({ name: c.tonic + suffix, rank: c.dim ? 4.5 : full ? 1 : 1.3 });
-  });
-
-  if (after) {
-    // The chord that pulls to the next one: G → E7 on the way to Am.
-    const pull = `${up(after.tonic, '5P')}7`;
-    const p = parse(pull)!;
-    const same = p.root === target.root && !target.minor;
-    if (!same && !after.dim && shared(p.tones) >= 1) ideas.push({ name: pull, rank: 2.4 - shared(p.tones) * 0.5 });
-    // A half step above the next chord, in place of the one that pulls to it.
-    if (same && (step === 7 || target.dominant)) ideas.push({ name: `${up(after.tonic, '2m')}7`, rank: 2.9 });
-  }
-  if (step === 7 && !target.minor && !target.dim) ideas.push({ name: `${up(target.tonic, '3M')}dim7`, rank: key.minor ? 1.5 : 3.2 });   // E → G♯dim7
-  if (!key.minor) {
-    if (step === 5 && !target.minor) ideas.push({ name: `${target.tonic}m`, rank: 1.6 });   // F → Fm in C
-    if (step === 2 && target.minor) ideas.push({ name: `${up(key.root, '4P')}m`, rank: 2.6 });
-    if (step === 7) ideas.push({ name: up(key.root, '7m'), rank: 2.8 });                       // G → B♭ in C
-  } else {
-    if (step === 7 && target.minor) ideas.push({ name: target.tonic, rank: 0.8 });             // Em → E in A minor
-    if (step === 5 && target.minor) ideas.push({ name: target.tonic, rank: 1.8 });             // Dm → D in A minor
-  }
-  // Standing still beside a neighbour is not much of a change.
-  return ideas.map(x => {
-    const r = parse(x.name)!.root;
-    return { ...x, rank: x.rank + (before?.root === r ? 2.5 : 0) + (after?.root === r ? 2.5 : 0) };
-  });
-}
-
-/** A chord just before it that leads in. */
-function leading(target: Parsed, key: Key, before: Parsed | null): Idea[] {
-  if (target.dim) return [];
-  const { tonic, root } = target;
-  const from = before ? pc(before.root - root) : -1;
-  const home = root === chroma(key.root) && target.minor === key.minor;
-  const plain = target.tones.length === 3 && !target.minor && !/sus|aug/.test(target.suffix);
-  const ideas: Idea[] = [{ name: `${up(tonic, '5P')}7`, rank: from === 7 ? 2.2 : 1 }];
-  // C → G/B → Am: the bass walks down into it.
-  if (from === 3 && target.minor && before && !before.minor) ideas.push({ name: `${up(tonic, '7m')}/${up(tonic, '2M')}`, rank: 0.5 });
-  // G → G♯dim7 → Am: the bass climbs into it.
-  ideas.push({ name: `${up(tonic, '-2m')}dim7`, rank: from === 10 ? 0.8 : 3.2 });
-  if (home && !key.minor) ideas.push({ name: `${up(tonic, '4P')}m`, rank: from === 5 ? 0.6 : 2 });
-  if (plain) ideas.push({ name: `${tonic}sus4`, rank: 2.4 });
-  ideas.push({ name: `${up(tonic, '2m')}7`, rank: 3 });
-  return ideas;
-}
-
-/** The same chord with one more note, or with another bass. */
-function color(target: Parsed, key: Key, before: Parsed | null, after: Parsed | null): Idea[] {
-  const { tonic, root, suffix } = target;
-  const scale = new Set(scaleOf(key).map(chroma));
-  const pulls = pc(root - chroma(key.root)) === (key.minor ? 10 : 7) || (key.minor && pc(root - chroma(key.root)) === 7);
-  const more: Record<string, string[]> = {
-    '': pulls ? ['7', 'sus4'] : ['maj7', 'add9'], m: ['m7', 'm9', '7sus4'], '7': ['9', '13', '7sus4'], m7: ['m9', 'm11', '7sus4'], maj7: ['maj9', '6'],
-    dim: ['m7b5', 'dim7'], sus4: ['7sus4', ''], sus2: ['add9', ''], add9: ['maj9', '6'], '6': ['maj7', 'add9'], '9': ['13', '7'], m9: ['m11', 'm7'], maj9: ['maj7', '6'],
-  };
-  const ideas = (more[suffix] ?? []).map((s, i) => {
-    const added = Chord.get(tonic + s).notes.map(chroma).filter(t => !target.tones.includes(t));
-    // On a blues 7th the added note need not belong to the key.
-    return { name: tonic + s, rank: 1 + i * 0.5 + (suffix === '7' || suffix === 'dim' ? 0 : added.filter(t => !scale.has(t)).length * 4) };
-  }).filter(x => x.rank < 4);
-  // The bass walks: C → G/B → Am.
-  if (before && after && target.tones.length === 3 && !target.dim && !/sus|aug/.test(suffix)) {
-    const notes = Chord.get(tonic + suffix).notes;
-    for (const raw of notes.slice(1)) {
-      const n = Note.simplify(raw) || raw;
-      const a = pc(before.root - chroma(n)), b = pc(chroma(n) - after.root);
-      if ((a === b || Math.abs(a - b) === 1) && [1, 2].includes(a) && [1, 2].includes(b)) ideas.push({ name: `${tonic}${suffix}/${n}`, rank: 0.5 });
-      if ((pc(-a) === pc(-b) || Math.abs(pc(-a) - pc(-b)) === 1) && [1, 2].includes(pc(-a)) && [1, 2].includes(pc(-b))) ideas.push({ name: `${tonic}${suffix}/${n}`, rank: 0.5 });
-    }
-  }
-  return ideas;
-}
-
-/** `current` is what now stands in the target's place; the leading chords lead to it. */
-export function swapsFor(name: string, at: { key: Key; tuning: string[]; current?: string; before?: string | null; after?: string | null; near?: FretPosition[] | null }): Swaps {
-  const target = parse(name), now = parse(at.current ?? name);
-  if (!target || !now) return { instead: [], leading: [], color: [] };
-  const before = at.before ? parse(at.before) : null, after = at.after ? parse(at.after) : null;
-  const taken = new Set<string>([name]);
-  const pick = (ideas: Idea[], count: number, except: string[] = []): Swap[] => {
-    const out: Swap[] = [];
-    for (const { name: n, rank } of [...ideas].sort((a, b) => a.rank - b.rank)) {
-      if (out.length === count || (out.length >= 2 && rank >= SPARE)) break;
-      if (except.includes(n) || taken.has(n)) continue;
-      const shape = closestShape(n, at.near ?? null, at.tuning);
-      if (!shape.length || Math.min(...shape.map(p => p.fret)) > 9) continue;
-      taken.add(n);
-      out.push({ name: n, shape });
-    }
-    return out;
-  };
-  const beside = [at.before, at.after].filter((x): x is string => !!x);
-  const result = { instead: pick(instead(target, at.key, before, after), 4, beside), color: pick(color(target, at.key, before, after), 2) };
-  taken.clear();   // the same chord may both replace one and lead to it
-  taken.add(at.current ?? name);
-  return { ...result, leading: pick(leading(now, at.key, before), 3, at.before ? [at.before] : []) };
 }

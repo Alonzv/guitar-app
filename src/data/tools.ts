@@ -64,7 +64,7 @@ export const STOPS: Stop[] = [
     ask: ['melody', 'harmony', 'chords for melody', 'chord melody', 'מלודיה', 'אקורדים למנגינה'], help: 'voicings:harmonizer' },
   { id: 'chord-variations', line: 'L1',
     name: { en: 'Chord Variations', he: 'גיוון אקורדים' },
-    meta: { en: 'other chords for the ones you play', he: 'מה עוד אפשר לנגן במקום' },
+    meta: { en: 'your chords in other colours', he: 'האקורדים שלך בגוונים נוספים' },
     ask: ['reharmonize', 'reharm', 'substitute', 'swap', 'replace', 'richer', 'jazzier', 'extensions', '7th', '9th', 'maj7', 'chords in key', 'jazz chords',
       'רה-הרמוניזציה', 'החלפה', 'להחליף אקורד', 'לגוון', 'ג׳אזי', 'ספטאקורד', 'אקורדים בסולם', 'הרחבות', 'הרחבה'],
     subs: [

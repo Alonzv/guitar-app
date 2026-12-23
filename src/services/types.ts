@@ -84,9 +84,9 @@ export interface SavedVoicing {
   updated_at: string;
 }
 
-/** Chord Variations: the song's chords and what replaced them. Older saves came
- *  from an AI and carry its words and one chord per original instead of `swaps`. */
-export interface ReharmData { chords: string[]; analysis: string; theory: string; swaps?: { swap?: string; lead?: string }[] }
+/** Chord Variations: the song's chords, and in `chords` what stands in each
+ *  one's place. Older saves came from an AI and also carry its words. */
+export interface ReharmData { chords: string[]; analysis: string; theory: string }
 export interface SavedReharm {
   id: string;
   user_id: string;
