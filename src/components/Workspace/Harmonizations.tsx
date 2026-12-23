@@ -5,7 +5,9 @@ import { useAuth } from '../../contexts/AuthContext';
 import { savedHarmonizations } from '../../services/workspace';
 import type { SavedHarmonization, HarmonizationResult } from '../../services/types';
 import { requestOpenHarmonization, requestOpenTabInBuilder } from '../../services/handoff';
-import { TUNINGS } from '../../utils/musicTheory';
+import { BASS_TUNINGS, TUNINGS } from '../../utils/musicTheory';
+import { updateSetup } from '../../utils/setup';
+import { rowsOf } from '../Tabs/tabEditing';
 import { arrange, toTab } from '../../utils/melodyChords';
 import { formatChordName } from '../../utils/chordIdentifier';
 import { ItemMenu } from './ItemMenu';
@@ -13,19 +15,18 @@ import { EmptyState, Loading, RenameDialog, Tile, Tag } from './shared';
 import { matches, formatDate, libWords, TILE_GRID, TILE_GRID_DESKTOP } from './library';
 
 // Arrangements the old AI tool saved keep their notes in sparse slot columns,
-// four to a tab column; this collapses them into a 6-row grid + bar positions.
-const STRS = ['e', 'B', 'G', 'D', 'A', 'E'];
-const ROW_OF: Record<string, number> = { e: 0, B: 1, G: 2, D: 3, A: 4, E: 5 };
+// four to a tab column; this collapses them into a tab grid + bar positions.
 const SLOT_MULT = 4;
 
 function resultToTab(item: SavedHarmonization): { grid: { fret: string; tech?: string }[][]; bars: number[] } {
   const sorted = [...(item.result?.columns ?? [])].sort((a, b) => a.col - b.col);
   const width = Math.max(sorted.length, 1);
-  const grid = STRS.map(() => Array.from({ length: width }, () => ({ fret: '' } as { fret: string; tech?: string })));
+  const strings = rowsOf(item.melody?.grid ?? []);
+  const grid = strings.map(() => Array.from({ length: width }, () => ({ fret: '' } as { fret: string; tech?: string })));
   sorted.forEach((c, i) => {
     for (const n of c.notes) {
-      const row = ROW_OF[n.str];
-      if (row === undefined) continue;
+      const row = strings.indexOf(n.str);
+      if (row < 0) continue;
       grid[row][i] = n.tech ? { fret: String(n.fret), tech: n.tech } : { fret: String(n.fret) };
     }
   });
@@ -79,7 +80,7 @@ export const Harmonizations: React.FC<{ desktop?: boolean; query?: string; onCou
   );
 
   const open = (it: SavedHarmonization) => {
-    if (it.melody.extras) { requestOpenHarmonization({ melody: it.melody, scale: it.scale }); return; }
+    if (it.melody.extras) { updateSetup({ instrument: it.melody.grid.length === 4 ? 'bass' : 'guitar' }); requestOpenHarmonization({ melody: it.melody, scale: it.scale }); return; }
     // From the old AI tool: its notes are a finished tab, so it opens as one.
     requestOpenTabInBuilder({ title: it.name, subtitle: '', ...resultToTab(it) });
   };
@@ -108,14 +109,14 @@ export const Harmonizations: React.FC<{ desktop?: boolean; query?: string; onCou
     const { extras, grid: melody, bars: melodyBars } = it.melody;
     if (extras) {
       const [, root, type] = it.scale?.match(/^(\S+) (major|minor)$/) ?? [];
-      const openMidi = TUNINGS[0].notes.map(n => Note.midi(n) ?? 0);
+      const openMidi = (melody.length === 4 ? BASS_TUNINGS : TUNINGS)[0].notes.map(n => Note.midi(n) ?? 0);
       const { rows, names } = toTab(melody, arrange(melody, extras, root ? { root, minor: type === 'minor' } : null, openMidi));
       const said = Object.fromEntries(Object.entries(names).map(([c, n]) => [c, formatChordName(n)]));
-      await exportTabPDF(it.name, it.scale ?? '', rows, melodyBars, STRS, 16, undefined, said, it.melody.accents);
+      await exportTabPDF(it.name, it.scale ?? '', rows, melodyBars, rowsOf(melody), 16, undefined, said, it.melody.accents);
       return;
     }
     const { grid, bars } = resultToTab(it);
-    await exportTabPDF(it.name, it.result?.analysis ?? '', grid, bars, STRS, 20);
+    await exportTabPDF(it.name, it.result?.analysis ?? '', grid, bars, rowsOf(grid), 20);
   };
 
   const openL = he ? 'פתיחה' : 'Open';

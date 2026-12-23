@@ -84,7 +84,7 @@ export default function App() {
   }, [darkMode]);
 
   // ── The guitar ────────────────────────────────────────────────────────────
-  const { tuning, capo, instrument, bass, guitarTuning } = useSetup();
+  const { tuning, capo, instrument } = useSetup();
   const setTuning = (t: Tuning) => setTuningName(t.name);
   const setCapo = (c: number) => updateSetup({ capo: c });
 
@@ -189,10 +189,7 @@ export default function App() {
       case 'triads':        return <TriadsGenerator desktop={d} />;
       case 'voice-leading': return <VoiceLeading />;
       case 'the-bass':      return <TheBass view={bassView} onView={setBassView} />;
-      case 'harmonize':  return <>
-        {bass && <span className="su-sub">{he ? 'הכלי הזה מנגן מנגינה ואקורדים ביחד, ולכן הוא נשאר על גיטרה.' : 'This tool plays a melody and chords together, so it stays on a guitar.'}</span>}
-        <MelodyChords tuning={guitarTuning} desktop={d} />
-      </>;
+      case 'harmonize':  return <MelodyChords key={instrument} tuning={tuning} desktop={d} />;
       case 'chord-variations': return <ChordVariations sub={variationView} />;
       case 'scales':        return <ScaleExplorer desktop={d} />;
       case 'intervals':     return <IntervalFinder desktop={d} />;

@@ -27,7 +27,7 @@ import { TabKeypad } from '../Tabs/TabKeypad';
 import { TabNoteCell } from '../Tabs/TabNoteCell';
 import {
   circleDiameter, emptyGrid, nextFret, useKeypad, useTabEditing,
-  BASE_CH, BASE_CW, STR_ROWS, type Tech, type TabCell,
+  BASE_CH, BASE_CW, BASS_ROWS, STR_ROWS, type Tech, type TabCell,
 } from '../Tabs/tabEditing';
 
 // ── Chords for a melody ──────────────────────────────────────────────────────
@@ -51,9 +51,10 @@ const MOMENTS: Record<Moment, { en: string; he: string }> = {
   between: { en: 'Between beats: a decoration is often enough', he: 'בין הפעימות: לרוב מספיק קישוט' },
 };
 
-const LS = 'scaleup_harmonizer_melody';
+// A bass melody is kept apart from the guitar's.
+const keyFor = (bass: boolean) => `scaleup_harmonizer_melody${bass ? '_bass' : ''}`;
 const FS = 14;
-const blank = (cols: number) => emptyGrid<TabCell>(cols, () => ({ fret: '' }));
+const blank = (cols: number, rows: string[]) => emptyGrid<TabCell>(cols, () => ({ fret: '' }), rows);
 const written = (m: Melody) => m.grid.some(row => row.some(c => c.fret !== ''));
 
 function parseKey(scale: string | null | undefined): Key | null {
@@ -61,8 +62,8 @@ function parseKey(scale: string | null | undefined): Key | null {
   return m ? { root: m[1], minor: m[2] === 'minor' } : null;
 }
 /** A saved melody; stressed notes used to be marked on the cells, as anchors. */
-function read(m: Partial<HarmonizationMelody> & { key?: Key | null } | null, scale?: string | null): Melody | null {
-  if (!Array.isArray(m?.grid) || m.grid.length !== 6 || !Array.isArray(m.grid[0])) return null;
+function read(m: Partial<HarmonizationMelody> & { key?: Key | null } | null, rows: number, scale?: string | null): Melody | null {
+  if (!Array.isArray(m?.grid) || m.grid.length !== rows || !Array.isArray(m.grid[0])) return null;
   const cells = m.grid as { fret: string; anchor?: boolean }[][];
   return {
     accents: m.accents ?? cells[0].flatMap((_, c) => (cells.some(row => row[c]?.anchor) ? [c] : [])),
@@ -70,19 +71,22 @@ function read(m: Partial<HarmonizationMelody> & { key?: Key | null } | null, sca
     bars: Array.isArray(m.bars) ? m.bars : [], extras: m.extras ?? {}, key: m.key ?? parseKey(scale),
   };
 }
-function load(): Melody {
+function load(bass: boolean): Melody {
+  const rows = bass ? BASS_ROWS : STR_ROWS;
   try {
-    const saved = read(JSON.parse(localStorage.getItem(LS) ?? 'null'));
+    const saved = read(JSON.parse(localStorage.getItem(keyFor(bass)) ?? 'null'), rows.length);
     if (saved) return saved;
   } catch { /* a broken draft: start fresh */ }
-  return { grid: blank(16), bars: [], extras: {}, accents: [], key: null };
+  return { grid: blank(16, rows), bars: [], extras: {}, accents: [], key: null };
 }
 
 export function MelodyChords({ tuning, desktop }: { tuning: Tuning; desktop?: boolean }) {
   const { lang } = useLang();
   const he = lang === 'he';
-  const { bpm, guitarCapo: capo, meter } = useSetup();
-  const [melody, setMelody] = useState<Melody>(load);
+  // Guitar or bass is settled when the tool opens; the toggle opens it afresh.
+  const { bpm, capo, meter, bass } = useSetup();
+  const ROWS = bass ? BASS_ROWS : STR_ROWS, last = ROWS.length - 1;
+  const [melody, setMelody] = useState<Melody>(() => load(bass));
   const [sel, setSel] = useState<[number, number] | null>(null);
   const [hov, setHov] = useState<[number, number] | null>(null);
   const [open, setOpen] = useState<number | null>(null);   // the note whose window is open, by column
@@ -98,7 +102,7 @@ export function MelodyChords({ tuning, desktop }: { tuning: Tuning; desktop?: bo
   const beats = useMemo(() => arrange(grid, extras, key, openMidi), [grid, extras, key, openMidi]);
   const beatAt = useMemo(() => new Map(beats.map(b => [b.col, b])), [beats]);
 
-  useEffect(() => { try { localStorage.setItem(LS, JSON.stringify(melody)); } catch { /* full or private */ } }, [melody]);
+  useEffect(() => { try { localStorage.setItem(keyFor(melody.grid.length === 4), JSON.stringify(melody)); } catch { /* full or private */ } }, [melody]);
 
   // ── History ────────────────────────────────────────────────────────────
   const now = useRef(melody);
@@ -120,12 +124,12 @@ export function MelodyChords({ tuning, desktop }: { tuning: Tuning; desktop?: bo
   useEffect(() => {
     const take = () => {
       const h: HarmonizationHandoff | null = consumePendingHarmonization();
-      const m = h && read(h.melody, h.scale);
+      const m = h && read(h.melody, ROWS.length, h.scale);
       if (m) { change(() => m); setSel(null); }
     };
     take();
     return subscribeHarmonizationHandoff(take);
-  }, [change]);
+  }, [change, ROWS]);
 
   // ── Writing ────────────────────────────────────────────────────────────
   // Changing a note takes off what was hung on it.
@@ -149,7 +153,7 @@ export function MelodyChords({ tuning, desktop }: { tuning: Tuning; desktop?: bo
     change(m => ({ ...m, accents: m.accents.includes(c) ? m.accents.filter(a => a !== c) : [...m.accents, c] }));
   };
   const onKey = useTabEditing({
-    sel, setSel, numCols, undo, toggleBar, applyTech: pad.onTech,
+    sel, setSel, numCols, rows: ROWS.length, undo, toggleBar, applyTech: pad.onTech,
     applyDigit: d => { if (sel) setCell(sel[0], sel[1], { fret: nextFret(grid[sel[0]][sel[1]].fret, d) }); },
     clearCell: (s, c) => setCell(s, c, { fret: '', tech: undefined }),
     extraKeys: { a: toggleAccent, enter: () => { if (sel && beatAt.has(sel[1])) setOpen(sel[1]); } },
@@ -180,17 +184,20 @@ export function MelodyChords({ tuning, desktop }: { tuning: Tuning; desktop?: bo
   if (sel && sel[1] >= numCols) setSel(null);
 
   const addLine = () => { minLines.current = Math.ceil(numCols / perLine) + 1; change(m => ({ ...m, grid: m.grid.map(r => [...r, ...Array.from({ length: perLine }, () => ({ fret: '' }))]) })); };
-  const clear = () => { stop(); minLines.current = 2; change(() => ({ grid: blank(perLine * 2), bars: [], extras: {}, accents: [], key: null })); setSel(null); };
+  const clear = () => { stop(); minLines.current = 2; change(() => ({ grid: blank(perLine * 2, ROWS), bars: [], extras: {}, accents: [], key: null })); setSel(null); };
   // The opening of "Ode to Joy", with the first chords already on it.
   const loadExample = () => {
-    const tune: [col: number, row: number, fret: number][] = [
+    const tune: [col: number, row: number, fret: number][] = bass ? [
+      [0, 0, 4], [2, 0, 4], [4, 0, 5], [6, 0, 7], [8, 0, 7], [10, 0, 5], [12, 0, 4], [14, 0, 2],
+      [16, 0, 0], [18, 0, 0], [20, 0, 2], [22, 0, 4], [24, 0, 4], [27, 0, 2], [28, 0, 2],
+    ] : [
       [0, 0, 0], [2, 0, 0], [4, 0, 1], [6, 0, 3], [8, 0, 3], [10, 0, 1], [12, 0, 0], [14, 1, 3],
       [16, 1, 1], [18, 1, 1], [20, 1, 3], [22, 0, 0], [24, 0, 0], [27, 1, 3], [28, 1, 3],
     ];
     change(() => {
-      const g = blank(32);
+      const g = blank(32, ROWS);
       tune.forEach(([c, row, fret]) => { g[row][c] = { fret: String(fret) }; });
-      return { grid: g, bars: [7, 15, 23, 31], extras: { 0: { chord: 'C' }, 8: { chord: 'G' } }, accents: [], key: null };
+      return { grid: g, bars: [7, 15, 23, 31], extras: bass ? { 0: { chord: 'G' }, 8: { chord: 'D' } } : { 0: { chord: 'C' }, 8: { chord: 'G' } }, accents: [], key: null };
     });
     setSel(null);
   };
@@ -214,7 +221,7 @@ export function MelodyChords({ tuning, desktop }: { tuning: Tuning; desktop?: bo
         const t = (b.col - start) * step;
         const mine = b.notes.findIndex(n => !n.added);
         if (b.lead) { const lead = b.lead; at(t - step / 2, () => playChord([lead], tuning.openFreqs, capo)); }
-        at(t - mine * roll, () => playChord(b.notes, tuning.openFreqs, capo));
+        at(t - mine * roll, () => playChord(b.notes, tuning.openFreqs, capo, true));
         if (b.fill) { const fill = b.fill; at((fill.col - start) * step, () => playChord([fill], tuning.openFreqs, capo)); }
         at(t + 250, () => setPlayCol(b.col));
       }
@@ -267,8 +274,8 @@ export function MelodyChords({ tuning, desktop }: { tuning: Tuning; desktop?: bo
     try {
       const { exportTabPDF } = await import('../../utils/pdfExport');
       const { rows, names } = toTab(grid, beats);
-      const last = Math.ceil((beats[beats.length - 1].col + 1) / perLine) * perLine;
-      await exportTabPDF(he ? 'מנגינה עם אקורדים' : 'Melody with chords', keyName ?? '', rows.map(r => r.slice(0, last)), bars, STR_ROWS, Math.min(16, perLine * 2),
+      const end = Math.ceil((beats[beats.length - 1].col + 1) / perLine) * perLine;
+      await exportTabPDF(he ? 'מנגינה עם אקורדים' : 'Melody with chords', keyName ?? '', rows.map(r => r.slice(0, end)), bars, ROWS, Math.min(16, perLine * 2),
         undefined, Object.fromEntries(Object.entries(names).map(([c, n]) => [c, formatChordName(n)])), accents);
     } finally { setBusy(false); }
   };
@@ -278,8 +285,8 @@ export function MelodyChords({ tuning, desktop }: { tuning: Tuning; desktop?: bo
     result: {
       analysis: '',
       columns: beats.flatMap(b => [
-        { col: b.col, notes: b.notes.map(n => ({ str: STR_ROWS[5 - n.string], fret: n.fret, added: n.added, tech: n.added ? undefined : grid[5 - n.string][b.col].tech })) },
-        ...(b.fill ? [{ col: b.fill.col, notes: [{ str: STR_ROWS[5 - b.fill.string], fret: b.fill.fret, added: true }] }] : []),
+        { col: b.col, notes: b.notes.map(n => ({ str: ROWS[last - n.string], fret: n.fret, added: n.added, tech: n.added ? undefined : grid[last - n.string][b.col].tech })) },
+        ...(b.fill ? [{ col: b.fill.col, notes: [{ str: ROWS[last - b.fill.string], fret: b.fill.fret, added: true }] }] : []),
       ]),
     },
   } : null);
@@ -287,7 +294,7 @@ export function MelodyChords({ tuning, desktop }: { tuning: Tuning; desktop?: bo
   // ── The tab ──────────────────────────────────────────────────────────────
   const barSet = new Set(bars);
   const fillAt = new Map(beats.flatMap(b => (b.fill ? [[b.fill.col, { ...b.fill, of: b.col }] as const] : [])));
-  const tapCell = (row: number, col: number) => { const fill = fillAt.get(col); if (fill?.string === 5 - row) setOpen(fill.of); else if (beatAt.has(col) && (grid[row][col].fret !== '' || extras[col])) setOpen(col); else setSel([row, col]); };
+  const tapCell = (row: number, col: number) => { const fill = fillAt.get(col); if (fill?.string === last - row) setOpen(fill.of); else if (beatAt.has(col) && (grid[row][col].fret !== '' || extras[col])) setOpen(col); else setSel([row, col]); };
   const tab = (
     <div style={{ padding: '18px 14px 14px', minWidth: 0, borderRadius: 26, background: T.bgCard }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', minHeight: 36, marginBottom: 8 }}>
@@ -316,16 +323,16 @@ export function MelodyChords({ tuning, desktop }: { tuning: Tuning; desktop?: bo
                   );
                 })}
               </div>
-              {STR_ROWS.map((label, row) => (
+              {ROWS.map((label, row) => (
                 <div key={row} style={{ display: 'flex', alignItems: 'center' }}>
                   <span style={{ width: 18, fontSize: 12, fontFamily: 'var(--gc-mono)', fontWeight: 700, color: T.textMuted, textAlign: 'right', paddingRight: 5, flexShrink: 0, boxSizing: 'border-box' }}>{label}</span>
                   <div style={{ width: 2, height: BASE_CH, background: T.text, flexShrink: 0 }} />
                   {range.map(c => {
                     const beat = beatAt.get(c);
                     const fill = fillAt.get(c);
-                    const added = beat?.notes.find(n => n.added && n.string === 5 - row) ?? (fill?.string === 5 - row ? fill : undefined);
+                    const added = beat?.notes.find(n => n.added && n.string === last - row) ?? (fill?.string === last - row ? fill : undefined);
                     const accent = !!beat && accents.includes(c) && grid.findIndex(r => r[c].fret !== '') === row;
-                    const lead = beat?.lead?.string === 5 - row ? beat.lead.fret : undefined;
+                    const lead = beat?.lead?.string === last - row ? beat.lead.fret : undefined;
                     return (
                       <div key={c} style={{ position: 'relative', flexShrink: 0 }}>
                         <TabNoteCell
@@ -432,7 +439,7 @@ export function MelodyChords({ tuning, desktop }: { tuning: Tuning; desktop?: bo
             </div>
           )}
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: -10 }}>
-            <TextBtn onClick={() => { const top = mine[mine.length - 1]; if (top && open != null) setSel([5 - top.string, open]); setOpen(null); }}>{he ? 'שינוי התו עצמו' : 'Change the note itself'}</TextBtn>
+            <TextBtn onClick={() => { const top = mine[mine.length - 1]; if (top && open != null) setSel([last - top.string, open]); setOpen(null); }}>{he ? 'שינוי התו עצמו' : 'Change the note itself'}</TextBtn>
           </div>
         </Sheet>
       )}

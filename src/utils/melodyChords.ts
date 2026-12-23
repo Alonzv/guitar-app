@@ -6,7 +6,8 @@ import { findChordVoicings, fingersFor, isPlayable } from './chordVoicings';
 // A note belongs to a handful of chords in its key, and to a few notes beside
 // it. Everything here is worked out from the key and the hand, on the spot.
 //
-// Tab rows run high e first (row 0); FretPosition strings run low E first.
+// Tab rows run from the highest string (row 0); FretPosition strings run low E
+// first. Six rows are a guitar, four a bass.
 
 export interface Key { root: string; minor: boolean }
 
@@ -91,7 +92,7 @@ export function findKey(grid: TabCellLike[][], openMidi: number[], pulse: Map<nu
 export function notesAt(grid: TabCellLike[][], col: number): FretPosition[] {
   return grid.flatMap((row, r) => {
     const fret = parseInt(row[col]?.fret ?? '', 10);
-    return Number.isNaN(fret) ? [] : [{ string: 5 - r, fret }];
+    return Number.isNaN(fret) ? [] : [{ string: grid.length - 1 - r, fret }];
   });
 }
 
@@ -276,7 +277,8 @@ export function chordShape(name: string, notes: FretPosition[], openMidi: number
   const id = `${name}|${notes.map(n => `${n.string}.${n.fret}`).join()}|${openMidi.join()}`;
   const known = shapes.get(id);
   if (known !== undefined) return known;
-  const shape = build(name, notes, openMidi, true) ?? build(name, notes, openMidi, false);
+  const make = openMidi.length === 4 ? buildBass : build;
+  const shape = make(name, notes, openMidi, true) ?? make(name, notes, openMidi, false);
   shapes.set(id, shape);
   return shape;
 }
@@ -329,7 +331,7 @@ function build(name: string, notes: FretPosition[], openMidi: number[], onTop: b
     if (notes.every(n => shape.some(p => p.string === n.string && p.fret === n.fret))) consider(shape, true);
   }
   const visit = (string: number, picked: FretPosition[]) => {
-    if (string === 6) {
+    if (string === openMidi.length) {
       if (notes.length + picked.length <= 5) consider([...notes, ...picked].sort((a, b) => a.string - b.string), false);
       return;
     }
@@ -337,6 +339,49 @@ function build(name: string, notes: FretPosition[], openMidi: number[], onTop: b
     for (const fret of options[string]) visit(string + 1, [...picked, { string, fret }]);
   };
   visit(0, []);
+  return best;
+}
+
+/** On a bass: the melody, the chord's 1, and one more note when the hand gets
+ *  there. Low notes close together are mud, so they are spread apart. */
+function buildBass(name: string, notes: FretPosition[], openMidi: number[], onTop: boolean): FretPosition[] | null {
+  const chord = parse(name);
+  if (!chord) return null;
+  const at = (p: FretPosition) => openMidi[p.string] + p.fret;
+  const toneOf = (p: FretPosition) => chord.tones.indexOf(pc(at(p) - chord.root));
+  if (notes.some(n => toneOf(n) < 0)) return null;
+  const pitches = notes.map(at);
+  const limit = onTop ? Math.max(...pitches) : Math.min(...pitches);
+  const held = notes.map(n => n.fret).filter(f => f > 0);
+  const ringing = !held.length || Math.max(...held) <= 5;
+
+  let best: FretPosition[] | null = null, bestCost = Infinity;
+  const consider = (shape: FretPosition[]) => {
+    const tones = shape.map(toneOf), frets = shape.map(p => p.fret).filter(f => f > 0);
+    const low = frets.length ? Math.min(...frets) : 0, reach = frets.length ? Math.max(...frets) - low : 0;
+    // The frets are narrower up the neck.
+    if (reach > (low >= 7 ? 4 : 3) || !tones.includes(0) || (chord.tones.length === 4 && !tones.includes(3))) return;
+    const byPitch = shape.map(p => ({ midi: at(p), tone: toneOf(p) })).sort((a, b) => a.midi - b.midi);
+    let cost = reach * 0.5 + (tones.includes(1) ? 0 : 5) + (byPitch[0].tone === 0 ? 0 : 4) + (shape.length < 3 ? 1.5 : 0)
+      + (new Set(tones).size < shape.length ? 1.5 : 0);
+    for (let i = 1; i < byPitch.length; i++) {
+      const gap = byPitch[i].midi - byPitch[i - 1].midi;
+      if (gap < 3) return;
+      if (gap < 7) cost += Math.max(0, 45 - byPitch[i - 1].midi) * (gap < 5 ? 0.6 : 0.3);
+    }
+    if (cost < bestCost) { bestCost = cost; best = [...shape].sort((a, b) => a.string - b.string); }
+  };
+  const visit = (string: number, shape: FretPosition[]) => {
+    if (string === openMidi.length) { if (shape.length > notes.length || shape.length > 1) consider(shape); return; }
+    visit(string + 1, shape);
+    if (shape.length >= 3 || notes.some(n => n.string === string)) return;
+    const from = Math.max(1, (held.length ? Math.max(...held) : 1) - 4), to = (held.length ? Math.min(...held) : 1) + 4;
+    for (let fret = ringing ? 0 : from; fret <= to; fret = fret ? fret + 1 : from) {
+      const p = { string, fret }, midi = at(p);
+      if (toneOf(p) >= 0 && (onTop ? midi < limit : midi > limit)) visit(string + 1, [...shape, p]);
+    }
+  };
+  visit(0, notes);
   return best;
 }
 
@@ -355,9 +400,10 @@ export function pairNote(kind: 'third' | 'sixth', notes: FretPosition[], key: Ke
     const step = PAIR[kind].find(s => scale.has(pc(midi + dir * s)));
     if (step == null) continue;
     let best: FretPosition | null = null;
-    for (let string = 0; string < 6; string++) {
+    for (let string = 0; string < openMidi.length; string++) {
       const fret = midi + dir * step - openMidi[string];
       if (string === n.string || Math.abs(string - n.string) > 2 || fret < 0 || fret > 24) continue;
+      if (openMidi.length === 4 && Math.min(midi, midi + dir * step) < (kind === 'third' ? 40 : 33)) continue;   // too low to hear apart
       const reach = fret && n.fret ? Math.abs(fret - n.fret) : 0;
       if (reach > 3 || (!fret && n.fret > 5)) continue;
       if (!best || reach < Math.abs(best.fret - n.fret)) best = { string, fret };
@@ -473,13 +519,14 @@ function between(a: FretPosition[], b: FretPosition[], from: number, to: number,
 export function toTab(grid: TabCellLike[][], beats: Beat[]) {
   const rows: (TabCellLike & { lead?: string })[][] = grid.map(row => row.map(c => ({ fret: c.fret, tech: c.tech })));
   const names: Record<number, string> = {};
+  const last = grid.length - 1;
   for (const b of beats) {
-    for (const n of b.notes) if (n.added) rows[5 - n.string][b.col] = { fret: String(n.fret) };
+    for (const n of b.notes) if (n.added) rows[last - n.string][b.col] = { fret: String(n.fret) };
     if (b.lead) {
-      const cell = rows[5 - b.lead.string][b.col];
+      const cell = rows[last - b.lead.string][b.col];
       cell.lead = `${b.lead.fret}${b.lead.fret < Number(cell.fret) ? 'h' : 'p'}`;
     }
-    if (b.fill) rows[5 - b.fill.string][b.fill.col] = { fret: String(b.fill.fret) };
+    if (b.fill) rows[last - b.fill.string][b.fill.col] = { fret: String(b.fill.fret) };
     if (b.chord) names[b.col] = b.chord;
   }
   return { rows, names };

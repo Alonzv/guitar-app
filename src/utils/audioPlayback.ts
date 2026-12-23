@@ -445,6 +445,8 @@ export function playChord(
   fretPositions: FretPos[],
   openFreqs = STANDARD_OPEN_FREQS,
   capo = 0,
+  /** Struck as one also on a bass, for shapes spread wide enough. */
+  together = false,
 ): void {
   if (fretPositions.length === 0) return;
   unlockAudio().then(() => {
@@ -454,7 +456,7 @@ export function playChord(
     const shape = shapeKey(fretPositions);
     // Low notes struck together are mud: a bass plays its chord note by note.
     const bass = openFreqs[0] < BASS_BELOW ? 0.5 : 0;
-    const gap = bass ? 0.22 : 0.065;
+    const gap = bass && !together ? 0.22 : 0.065;
     sorted.forEach((pos, i) => {
       const freq = openFreqs[pos.string] * Math.pow(2, (pos.fret + capo) / 12);
       if (bass) synthesizeBassNote(ctx, freqToMidi(freq), ctx.currentTime + 0.3 + i * gap, bass, getOutputNode());
