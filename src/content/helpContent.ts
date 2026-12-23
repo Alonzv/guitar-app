@@ -123,6 +123,26 @@ export const HELP: Record<string, HelpEntry> = {
       body: 'האקורדים שלכם אחד ליד השני, וכל אחד עם ה־1, ה־3 וה־5 שלו. לחיצה על מספר מסתירה או מציגה אותו בכל האקורדים: אם משאירים רק את 3, רואים את כל השלישיות ברצף. הנגינה משמיעה רק את מה שרואים. לחיצה על תו מראה איפה עוד הוא מופיע, וככה יודעים איזו אצבע יכולה להישאר. גוררים אקורד כדי להזיז אותו, ולוחצים על ✕ כדי להסיר.',
     },
   },
+  'bass:chords': {
+    en: {
+      title: 'The Bass: Chords',
+      body: 'Put in up to 4 chords and see where their notes are on a bass. You see one chord at a time, on the part of the neck you choose. The 1 is blue, and the empty ring shows where the next chord starts: tap it to go there. The number buttons turn the 1, 3, 5 (and a 6 or 7, if the chord has one) on and off. Tap a dot to hear it and to switch between numbers and note names.',
+    },
+    he: {
+      title: 'The Bass: אקורדים',
+      body: 'מכניסים עד 4 אקורדים ורואים איפה התווים שלהם על הבס. בכל פעם רואים אקורד אחד, באזור של הצוואר שבחרתם. ה-1 בכחול, והעיגול הריק מראה איפה מתחיל האקורד הבא: הקישו עליו כדי לעבור אליו. כפתורי המספרים מדליקים ומכבים את ה-1, ה-3 וה-5 (וגם 6 או 7, אם יש באקורד). הקשה על נקודה משמיעה אותה ומחליפה בין מספרים לשמות תווים.',
+    },
+  },
+  'bass:line': {
+    en: {
+      title: 'The Bass: Line',
+      body: 'A bass line for your chords, one bar for each. Choose how it moves (bouncy, singing or walking) and where on the neck, and tap Another line for a new idea. Tap a note to see what could stand there instead. In the tab, h is a hammer-on, p is a pull-off, and / and \\ are slides. Tap a chord\'s name to see it on the neck. Save keeps the line in your Library.',
+    },
+    he: {
+      title: 'The Bass: ליין',
+      body: 'ליין בס לאקורדים שלכם, תיבה לכל אקורד. בוחרים איך הוא זז (קופץ, שר או הולך) ובאיזה אזור בצוואר, ו"ליין אחר" נותן רעיון חדש. הקישו על תו כדי לראות במה אפשר להחליף אותו. בטאב, h הוא האמר און, p הוא פול אוף, ו-/ או \\ הם סלייד. הקשה על שם של אקורד מראה אותו על הצוואר. "שמירה" שומרת את הליין בספרייה.',
+    },
+  },
   'voicings:harmonizer': {
     en: {
       title: 'Harmonize',

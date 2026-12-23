@@ -4,7 +4,7 @@ import type { ChordInProgression } from '../types/music';
 import { familiarShape } from './chordVoicings';
 
 // ── A tool's own chords ──────────────────────────────────────────────────────
-// Voice Leading and Chord Variations each work on a list of chords. Each keeps its
+// Voice Leading, Chord Variations and The Bass each work on a list of chords. Each keeps its
 // own, on the device; nothing done in one tool changes another.
 
 let seq = 0;
@@ -31,11 +31,11 @@ function fromOldSong(): ChordInProgression[] {
   return section?.progression ?? JSON.parse(localStorage.getItem('scaleup_progression') ?? '[]');
 }
 
-function createList(key: string) {
+function createList(key: string, start: () => ChordInProgression[] = fromOldSong) {
   let list: ChordInProgression[] = [];
   try {
     const saved = localStorage.getItem(key);
-    const v = saved ? JSON.parse(saved) : fromOldSong();
+    const v = saved ? JSON.parse(saved) : start();
     if (Array.isArray(v)) list = v;
   } catch { /* nothing saved, or unreadable */ }
   let past: ChordInProgression[][] = [];
@@ -60,6 +60,7 @@ type ChordList = ReturnType<typeof createList>;
 
 export const voiceLeadingChords = createList('scaleup_voiceleading_chords');
 export const swappedChords = createList('scaleup_reharmonize_chords');
+export const bassChords = createList('scaleup_bass_chords', () => []);
 
 /** The list, live. While its tool is open, ⌘Z / Ctrl+Z takes back the last change. */
 export function useChordList(l: ChordList): ChordInProgression[] {

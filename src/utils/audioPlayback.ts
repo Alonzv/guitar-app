@@ -193,6 +193,30 @@ const freqToMidi = (f: number) => Math.round(69 + 12 * Math.log2(f / 440));
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 
+/** Below a guitar's low notes a small speaker hears only overtones, so a bass
+ *  gets a voice that has them. */
+const BASS_BELOW = 60;   // Hz: only a bass has an open string this low
+
+function synthesizeBassNote(ctx: AudioContext, midi: number, t: number, dur: number, out: AudioNode, { from, soft }: { from?: number; soft?: boolean } = {}): void {
+  const hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
+  const osc = ctx.createOscillator(), gain = ctx.createGain(), filter = ctx.createBiquadFilter();
+  const peak = soft ? 0.24 : 0.34;
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(hz(from ?? midi), t);
+  if (from != null) osc.frequency.exponentialRampToValueAtTime(hz(midi), t + 0.07);   // a slide is heard sliding
+  filter.type = 'lowpass';
+  filter.Q.value = 0.8;
+  filter.frequency.setValueAtTime(soft ? 700 : 1100, t);
+  filter.frequency.exponentialRampToValueAtTime(420, t + 0.35);
+  gain.gain.setValueAtTime(0.001, t);
+  gain.gain.linearRampToValueAtTime(peak, t + (soft ? 0.02 : 0.008));
+  gain.gain.setTargetAtTime(peak * 0.45, t + 0.03, 0.25);
+  gain.gain.setTargetAtTime(0.0001, t + dur, 0.03);
+  osc.connect(filter); filter.connect(gain); gain.connect(out);
+  osc.start(t);
+  osc.stop(t + dur + 0.25);
+}
+
 function synthesizeNote(ctx: AudioContext, freq: number, startTime: number): void {
   const osc    = ctx.createOscillator();
   const gain   = ctx.createGain();
@@ -357,6 +381,61 @@ export function playMidi(midi: number, dur = 0.9): void {
   });
 }
 
+/** A single note on the bass. */
+export function playBass(midi: number, dur = 0.9): void {
+  unlockAudio().then(() => {
+    const ctx = getSharedContext();
+    synthesizeBassNote(ctx, midi, ctx.currentTime + 0.1, dur, getOutputNode());
+    emitNotes([{ midi, delayMs: 100, durMs: Math.min(dur * 1000, 700) }]);
+    suppressNowPlaying(dur * 1000 + 800);
+  });
+}
+
+export interface LoopNote { midi: number; at: number; dur: number; from?: number; soft?: boolean }
+
+/** Plays a bass line over its chords, round and round, until the returned
+ *  function is called. Times are in seconds. `onNote` follows the bass. */
+export function playBassLoop(bass: LoopNote[], pads: LoopNote[], length: number, onNote: (i: number) => void): () => void {
+  let stopped = false;
+  let bus: GainNode | null = null;
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  const later = (fn: () => void, ms: number) => {
+    const id = setTimeout(() => { timers.delete(id); fn(); }, Math.max(0, ms));
+    timers.add(id);
+  };
+  unlockAudio().then(() => {
+    if (stopped) return;
+    const ctx = getSharedContext();
+    const out = bus = ctx.createGain();
+    out.connect(getOutputNode());
+    const pass = (t0: number) => {
+      const lead = (t0 - ctx.currentTime) * 1000;
+      for (const p of pads) {
+        const osc = ctx.createOscillator(), gain = ctx.createGain(), t = t0 + p.at;
+        osc.type = 'triangle';
+        osc.frequency.value = 440 * Math.pow(2, (p.midi - 69) / 12);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(0.045, t + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + p.dur);
+        osc.connect(gain); gain.connect(out);
+        osc.start(t); osc.stop(t + p.dur + 0.05);
+      }
+      bass.forEach((n, i) => {
+        synthesizeBassNote(ctx, n.midi, t0 + n.at, n.dur, out, n);
+        later(() => { onNote(i); emitNotes([{ midi: n.midi, delayMs: 0, durMs: n.dur * 1000 }]); }, lead + n.at * 1000);
+      });
+      later(() => pass(t0 + length), lead + (length - 0.4) * 1000);
+    };
+    pass(ctx.currentTime + 0.15);
+  });
+  return () => {
+    stopped = true;
+    timers.forEach(clearTimeout);
+    if (bus) { const b = bus; b.gain.setTargetAtTime(0, getSharedContext().currentTime, 0.02); setTimeout(() => b.disconnect(), 200); }
+    suppressNowPlaying(300);
+  };
+}
+
 /** Arpeggiate a chord low → high. Call only from a user-gesture handler. */
 export function playChord(
   fretPositions: FretPos[],
@@ -366,16 +445,20 @@ export function playChord(
   if (fretPositions.length === 0) return;
   unlockAudio().then(() => {
     const ctx = getSharedContext();
-    const sorted = [...fretPositions].sort((a, b) => a.string - b.string);
+    const sorted = [...fretPositions].sort((a, b) => a.string - b.string || a.fret - b.fret);
     // Use 0.3s start offset to give the context time to start after unlock
     const shape = shapeKey(fretPositions);
+    // Low notes struck together are mud: a bass plays its chord note by note.
+    const bass = openFreqs[0] < BASS_BELOW ? 0.5 : 0;
+    const gap = bass ? 0.22 : 0.065;
     sorted.forEach((pos, i) => {
       const freq = openFreqs[pos.string] * Math.pow(2, (pos.fret + capo) / 12);
-      synthesizeNote(ctx, freq, ctx.currentTime + 0.3 + i * 0.065);
+      if (bass) synthesizeBassNote(ctx, freqToMidi(freq), ctx.currentTime + 0.3 + i * gap, bass, getOutputNode());
+      else synthesizeNote(ctx, freq, ctx.currentTime + 0.3 + i * gap);
     });
     emitNotes(sorted.map((pos, i) => ({
       midi: freqToMidi(openFreqs[pos.string] * Math.pow(2, (pos.fret + capo) / 12)),
-      pos, shape, delayMs: 300 + i * 65, durMs: 650,
+      pos, shape, delayMs: 300 + i * gap * 1000, durMs: bass ? 400 : 650,
     })));
     // Dismiss Now Playing after all strings finish: 0.3 + 5*0.065 + 1.6s ≈ 2.2s
     suppressNowPlaying(2500);

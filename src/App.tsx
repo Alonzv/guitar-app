@@ -10,7 +10,7 @@ import { ChordPickerTab }    from './components/ChordPicker/ChordPickerTab';
 import { ChordBuilderTab }   from './components/ChordBuilder/ChordBuilderTab';
 import { ChordsPracticeTab } from './components/ChordPractice/ChordsPracticeTab';
 import { subscribeNavigate } from './services/navigate';
-import { useSetup, updateSetup } from './utils/setup';
+import { useSetup, updateSetup, setTuningName } from './utils/setup';
 import { voiceLeadingChords } from './utils/chordLists';
 
 import { ScaleExplorer }     from './components/ScalePanel/ScaleExplorer';
@@ -22,6 +22,7 @@ import { ChordWheel }        from './components/ScalePanel/ChordWheel';
 import { MelodyChords } from './components/Voicings/MelodyChords';
 import { ChordVariations } from './components/Voicings/ChordVariations';
 import { VoiceLeading } from './components/Voicings/VoiceLeading';
+import { TheBass } from './components/Bass/TheBass';
 
 import { Tuner }             from './components/Tools/Tuner';
 import { Metronome }         from './components/Tools/Metronome';
@@ -84,7 +85,7 @@ export default function App() {
 
   // ── The guitar ────────────────────────────────────────────────────────────
   const { tuning, capo } = useSetup();
-  const setTuning = (t: Tuning) => updateSetup({ tuningName: t.name });
+  const setTuning = (t: Tuning) => setTuningName(t.name);
   const setCapo = (c: number) => updateSetup({ capo: c });
 
   const isDesktop = useWindowShell();
@@ -107,10 +108,12 @@ export default function App() {
   // "By name".
   const [chordView, setChordView] = useState('name');
   const [variationView, setVariationView] = useState('song');
-  const subOf = (id: string) => id === 'chord-builder' ? chordView : id === 'chord-variations' ? variationView : undefined;
+  const [bassView, setBassView] = useState('chords');
+  const subOf = (id: string) => id === 'chord-builder' ? chordView : id === 'chord-variations' ? variationView : id === 'the-bass' ? bassView : undefined;
   const setSub = (id: string, s: string) => {
     if (id === 'chord-builder') setChordView(s);
     if (id === 'chord-variations') setVariationView(s);
+    if (id === 'the-bass') setBassView(s);
   };
 
   // On mobile a stop is a page: the phone's back button returns to the map.
@@ -183,6 +186,7 @@ export default function App() {
         : <ChordPickerTab desktop={d} tuning={tuning} onTuningChange={setTuning} />;
       case 'triads':        return <TriadsGenerator desktop={d} />;
       case 'voice-leading': return <VoiceLeading />;
+      case 'the-bass':      return <TheBass view={bassView} onView={setBassView} />;
       case 'harmonize':  return <MelodyChords tuning={tuning} desktop={d} />;
       case 'chord-variations': return <ChordVariations sub={variationView} />;
       case 'scales':        return <ScaleExplorer desktop={d} />;

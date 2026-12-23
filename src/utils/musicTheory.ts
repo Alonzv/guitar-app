@@ -25,6 +25,14 @@ export const TUNINGS: Tuning[] = [
   { name: 'dadgad',   label: 'DADGAD',          notes: ['D2','A2','D3','G3','A3','D4'],  openFreqs: [73.42, 110.0,  146.83, 196.0,  220.0,  293.66] },
 ];
 
+/** Four-string bass, low E first. */
+export const BASS_TUNINGS: Tuning[] = [
+  { name: 'bass',         label: 'E Standard',         notes: ['E1','A1','D2','G2'],     openFreqs: [41.2, 55.0, 73.42, 98.0] },
+  { name: 'bassDropD',    label: 'Drop D',             notes: ['D1','A1','D2','G2'],     openFreqs: [36.71, 55.0, 73.42, 98.0] },
+  { name: 'bassHalfDown', label: 'Eb Standard (½↓)',   notes: ['Eb1','Ab1','Db2','Gb2'], openFreqs: [38.89, 51.91, 69.3, 92.5] },
+  { name: 'bassDStd',     label: 'D Standard (1↓)',    notes: ['D1','G1','C2','F2'],     openFreqs: [36.71, 49.0, 65.41, 87.31] },
+];
+
 export const STANDARD_TUNING: Note[] = TUNINGS[0].notes;
 export const FRET_COUNT = 12;
 export const STRING_COUNT = 6;

@@ -14,9 +14,11 @@ const KINDS = [
   { id: '7', en: '7', he: '7' }, { id: 'maj7', en: 'maj7', he: 'maj7' }, { id: 'm7', en: 'm7', he: 'm7' },
   { id: 'sus4', en: 'sus4', he: 'sus4' }, { id: 'dim', en: 'dim', he: 'dim' },
 ];
+/** For a list where a 6 matters as much as a 7. */
+const MORE = [{ id: '6', en: '6', he: '6' }, { id: 'm6', en: 'm6', he: 'm6' }, { id: 'm7b5', en: 'm7♭5', he: 'm7♭5' }, { id: '9', en: '9', he: '9' }];
 const nameFor = (r: string, k: string) => r + (k === 'M' ? '' : k);
 
-export function AddChord({ onAdd }: { onAdd: (name: string) => void }) {
+export function AddChord({ onAdd, more }: { onAdd: (name: string) => void; more?: boolean }) {
   const { lang } = useLang();
   const he = lang === 'he';
   const [root, setRoot] = useState('C');
@@ -26,10 +28,10 @@ export function AddChord({ onAdd }: { onAdd: (name: string) => void }) {
       <Chips label={he ? 'אקורד' : 'Chord'} cols={6} value={root} onChange={r => { setRoot(r); previewChordName(nameFor(r, kind)); }}
         items={ROOTS.map(r => ({ id: r, label: prettyNote(r) }))} />
       <Chips label={he ? 'סוג' : 'Type'} value={kind} onChange={k => { setKind(k); previewChordName(nameFor(root, k)); }}
-        items={KINDS.map(k => ({ id: k.id, label: k[lang] }))} />
+        items={(more ? [...KINDS, ...MORE] : KINDS).map(k => ({ id: k.id, label: k[lang] }))} />
       <button onClick={() => onAdd(nameFor(root, kind))} className="su-primary gc-no-bar" style={{ height: 48 }}>
         {/* one span: a flex button drops the space between separate pieces */}
-        <span>{he ? 'הוספת ' : 'Add '}<bdi dir="ltr" className="gc-notation">{prettyNote(root) + (kind === 'M' ? '' : kind)}</bdi></span>
+        <span>{he ? 'הוספת ' : 'Add '}<bdi dir="ltr" className="gc-notation">{prettyNote(root) + (kind === 'M' ? '' : kind.replace('b', '♭'))}</bdi></span>
       </button>
     </div>
   );

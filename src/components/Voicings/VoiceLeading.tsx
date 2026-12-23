@@ -7,13 +7,14 @@ import { voiceLeadingChords, useChordList } from '../../utils/chordLists';
 import type { FretPosition } from '../../types/music';
 import { toDisplayChord } from '../../utils/chordName';
 import { fretToNote } from '../../utils/musicTheory';
-import { familiarShape, withoutBass } from '../../utils/chordVoicings';
+import { familiarShape } from '../../utils/chordVoicings';
+import { tonesOf, type Tone } from '../../utils/chordTones';
 import { playChord, playMidi, unlockAudio } from '../../utils/audioPlayback';
 import { useDragOrder } from '../../motion/useDragOrder';
 import { ExampleChips } from '../ExampleChips';
 import { ChordBox, type BoxDot } from '../Fretboard/ChordBox';
 import { PlayButton, TextBtn, icon } from '../ChordBuilder/Stage';
-import { chordFormula, dotTexts } from '../ChordBuilder/chordFormula';
+import { dotTexts } from '../ChordBuilder/chordFormula';
 import { AddChord } from './AddChord';
 
 // ── Voice leading ────────────────────────────────────────────────────────────
@@ -23,18 +24,6 @@ import { AddChord } from './AddChord';
 // sounds only what is showing; tapping a note lights it wherever it returns.
 //
 // Left out on purpose: styles, neck areas, harmonic analysis, scores.
-
-interface Tone { num: number; degree: string; note: string; pc: number }
-
-const pretty = (note: string) => note.replace(/#/g, '♯').replace(/(?<=^[A-G])b+/, m => '♭'.repeat(m.length));
-
-function tonesOf(name: string): Tone[] {
-  return (chordFormula(withoutBass(name))?.tones ?? []).flatMap(t => {
-    const pc = Note.chroma(t.note);
-    const num = parseInt(t.degree.replace(/\D/g, ''), 10);
-    return pc == null || !num ? [] : [{ num, degree: t.degree, note: pretty(t.note), pc }];
-  });
-}
 
 const colorOf = (num: number) => (num === 1 ? T.primary : num === 3 || num === 5 ? T.secondary : T.coral);
 

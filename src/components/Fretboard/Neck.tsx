@@ -1,5 +1,5 @@
 import { STANDARD_OPEN_MIDI, CHROMATIC } from '../../utils/musicTheory';
-import { playMidi, unlockAudio } from '../../utils/audioPlayback';
+import { playBass, playMidi, unlockAudio } from '../../utils/audioPlayback';
 import { useSounding } from '../../motion/useSounding';
 import { useLang } from '../../contexts/LanguageContext';
 import { flipDotLabels, useDotNames } from '../../utils/dotLabels';
@@ -72,6 +72,8 @@ interface Props {
   linked?: boolean;
   /** Frets closer together, so a whole vertical neck fits a phone. */
   short?: boolean;
+  /** Where the next chord begins: an empty ring with its name, around a dot if one is there. */
+  next?: { string: number; fret: number; label: string; onPress: () => void };
 }
 
 const FRET_MARKS = [3, 5, 7, 9, 12, 15, 17, 19, 21];
@@ -95,12 +97,13 @@ function outline(points: { x: number; y: number }[], r: number): string {
 
 export function Neck({
   dots, from = 0, to = 15, vertical, openMidi = STANDARD_OPEN_MIDI, capo = 0,
-  onDot, silent, bracket, label, maxHeight, shapes, inUse, onPlace, linked, short,
+  onDot, silent, bracket, label, maxHeight, shapes, inUse, onPlace, linked, short, next,
 }: Props) {
   const sounding = useSounding();
   const { lang } = useLang();
   const names = useDotNames();
   const strings = openMidi.length;
+  const isBass = strings === 4;
   const frets = to - from;                 // fret spaces drawn
   const open = from === 0;                 // a nut and an open-string column
   const SP_STR = 26;                       // string spacing
@@ -130,13 +133,13 @@ export function Neck({
   const noteName = (d: NeckDot) => CHROMATIC[midiOf(d) % 12];
 
   const press = (d: NeckDot) => {
-    if (!silent) unlockAudio().then(() => playMidi(midiOf(d)));
+    if (!silent) unlockAudio().then(() => (isBass ? playBass : playMidi)(midiOf(d)));
     flipDotLabels();
     onDot?.(d);
   };
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="group" aria-label={label ?? (lang === 'he' ? 'צוואר הגיטרה' : 'Guitar neck')}
+    <svg viewBox={`0 0 ${W} ${H}`} role="group" aria-label={label ?? (isBass ? (lang === 'he' ? 'צוואר הבס' : 'Bass neck') : lang === 'he' ? 'צוואר הגיטרה' : 'Guitar neck')}
       style={{ width: '100%', maxHeight, display: 'block', overflow: 'visible' }}>
       {/* Frets */}
       {Array.from({ length: frets + 1 }, (_, i) => from + i).map(f => (f === 0 ? null :
@@ -199,7 +202,7 @@ export function Neck({
         const press = () => onPlace({ string: s, fret: f });
         return (
           <rect key={`p${s}-${f}`} x={p.x - w / 2} y={p.y - h / 2} width={w} height={h} rx={10} className="su-neck-spot"
-            role="button" tabIndex={0} aria-label={lang === 'he' ? `מיתר ${6 - s} סריג ${f}` : `string ${6 - s} fret ${f}`}
+            role="button" tabIndex={0} aria-label={lang === 'he' ? `מיתר ${strings - s} סריג ${f}` : `string ${strings - s} fret ${f}`}
             onClick={press} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(); } }} />
         );
       }))}
@@ -212,7 +215,7 @@ export function Neck({
         const fill = kind === 'root' ? T.primary : kind === 'ghost' || isOpen ? T.bgDeep : T.secondary;
         const ink = kind === 'root' ? T.onPrimary : kind === 'ghost' || isOpen ? T.text : T.white;
         const text = names ? (d.note ?? noteName(d)) : (d.label ?? d.note ?? noteName(d));
-        const name = `${noteName(d)} · ${lang === 'he' ? `מיתר ${6 - d.string} שריג ${d.fret}` : `string ${6 - d.string} fret ${d.fret}`}`;
+        const name = `${noteName(d)} · ${lang === 'he' ? `מיתר ${strings - d.string} שריג ${d.fret}` : `string ${strings - d.string} fret ${d.fret}`}`;
         return (
           <g key={d.id ?? `${d.string}-${d.fret}`} role="button" tabIndex={kind === 'faded' || d.onChoose ? -1 : 0} aria-label={name}
             data-f={d.fret} className="su-neck-dot"
@@ -227,6 +230,18 @@ export function Neck({
           </g>
         );
       })}
+
+      {next && (() => {
+        const p = xy(fretMid(next.fret), strC(next.string));
+        const held = dots.some(d => d.string === next.string && d.fret === next.fret);
+        return (
+          <g role="button" tabIndex={0} aria-label={next.label} style={{ cursor: 'pointer' }}
+            onClick={next.onPress} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); next.onPress(); } }}>
+            <circle cx={p.x} cy={p.y} r={held ? R + 3.5 : R} fill={held ? 'none' : T.bgDeep} stroke={T.tintLabel} strokeWidth={1.6} pointerEvents={held ? 'stroke' : 'all'} />
+            <text x={p.x + R + 6} y={p.y - 5} fontSize={10.5} fontWeight={700} fill={T.tintLabel} direction="ltr" stroke={T.bgDeep} strokeWidth={3} paintOrder="stroke">{next.label}</text>
+          </g>
+        );
+      })()}
     </svg>
   );
 }
