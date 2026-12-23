@@ -4,6 +4,10 @@ import { T } from '../../theme';
 import { useLang } from '../../contexts/LanguageContext';
 import { getPick } from '../../services/pick';
 import { useSetup } from '../../utils/setup';
+import { useIsDesktop } from '../../hooks/useIsDesktop';
+import { blurIn, useOnChange } from '../../utils/motion';
+import { prettyNote } from '../../utils/dotLabels';
+import { scaleLabel } from '../../utils/scaleNames';
 import type { ChordInProgression, FretPosition } from '../../types/music';
 import { swappedChords, useChordList } from '../../utils/chordLists';
 import { chordsOfKey, closestShape, colorsFor, fitAt, keyOfChords, shapesThrough } from '../../utils/chordSwaps';
@@ -14,15 +18,14 @@ import { withoutBass } from '../../utils/chordVoicings';
 import { playChord, unlockAudio } from '../../utils/audioPlayback';
 import { soundEnabled } from '../../utils/previewSound';
 import { useDragOrder } from '../../motion/useDragOrder';
-import { ExampleChips } from '../ExampleChips';
 import { ChordBox, type BoxDot } from '../Fretboard/ChordBox';
-import { PlayButton, SoftButton, TextBtn, icon } from '../ChordBuilder/Stage';
+import { PlayButton, ScaleTitle, TextBtn, icon } from '../ChordBuilder/Stage';
 import { buildChromaColorMap } from '../ChordBuilder/chordColors';
 import { dotTexts } from '../ChordBuilder/chordFormula';
 import { SaveToLibraryButton } from '../Workspace/SaveToLibraryButton';
 import { StopActions } from '../Transit/StopActions';
 import { AddChord } from './AddChord';
-import { KeyName, KeySheet } from './KeySheet';
+import { KeySheet } from './KeySheet';
 import { fitFrame, fitText } from './fitFrame';
 import { SwapSheet } from './SwapSheet';
 
@@ -170,9 +173,8 @@ function InSong() {
   if (!list.length) {
     return (
       <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 22, width: '100%', maxWidth: 640, margin: '0 auto' }}>
-        <span className="su-sub">{he ? 'הוסיפו את האקורדים של השיר, או התחילו ממהלך מוכר.' : 'Add the chords of your song, or start from a familiar progression.'}</span>
+        <span className="su-sub">{he ? 'הוסיפו את האקורדים של השיר.' : 'Add the chords of your song.'}</span>
         <AddChord onAdd={add} />
-        <ExampleChips onPick={n => swappedChords.setNames(n, guitarTuning.notes)} title={he ? 'מהלכים מוכרים' : 'Familiar progressions'} />
       </div>
     );
   }
@@ -260,6 +262,10 @@ function ByKey() {
   const close = useCallback(() => setOpen(null), []);
   const change = (k: Key) => { setKey(k); try { localStorage.setItem(KEY_LS, JSON.stringify(k)); } catch { /* private mode */ } };
 
+  const desktop = useIsDesktop();
+  const titleRef = useRef<HTMLDivElement>(null);
+  useOnChange(`${key.root}-${key.minor}`, () => blurIn(titleRef.current, 0));
+
   const chords = chordsOfKey(key).map(name => ({ name, shape: closestShape(name, null, tuning.notes) }));
   const here = chords.find(c => c.name === open);
   const options = here ? colorsFor([here.name], 0, { key, tuning: tuning.notes }) : [];
@@ -267,7 +273,9 @@ function ByKey() {
   return (
     <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 22, width: '100%', maxWidth: 900, margin: '0 auto' }}>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, textAlign: 'center' }}>
-        <SoftButton onClick={() => setKeyOpen(true)}><span>{he ? 'סולם' : 'Key'} <KeyName value={key} /></span></SoftButton>
+        <div ref={titleRef} style={{ maxWidth: '100%' }}>
+          <ScaleTitle root={prettyNote(key.root)} kind={scaleLabel(key.minor ? 'minor' : 'major')} label={he ? 'בחירת סולם' : 'Choose a key'} onClick={() => setKeyOpen(true)} desktop={desktop} />
+        </div>
         <span className="su-sub">{he ? 'שבעת האקורדים של הסולם. הקישו על שם של אקורד כדי לשמוע אותו בגוונים נוספים.' : 'The seven chords of the key. Tap a name to hear it in other colours.'}</span>
       </div>
       <div dir="ltr" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(84px, 1fr))', gap: 6 }}>

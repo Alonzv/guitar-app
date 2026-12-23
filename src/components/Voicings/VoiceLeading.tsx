@@ -12,7 +12,6 @@ import { shapesThrough } from '../../utils/chordSwaps';
 import { tonesOf, type Tone } from '../../utils/chordTones';
 import { playBass, playChord, playMidi, unlockAudio } from '../../utils/audioPlayback';
 import { useDragOrder } from '../../motion/useDragOrder';
-import { ExampleChips } from '../ExampleChips';
 import { ChordBox, type BoxDot } from '../Fretboard/ChordBox';
 import { PlayButton, TextBtn, icon } from '../ChordBuilder/Stage';
 import { dotTexts } from '../ChordBuilder/chordFormula';
@@ -122,9 +121,8 @@ export function VoiceLeading() {
   if (!chords.length) {
     return (
       <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 22, width: '100%', maxWidth: 640, margin: '0 auto' }}>
-        <span className="su-sub">{he ? 'הוסיפו את האקורדים שלכם, או התחילו ממהלך מוכר.' : 'Add your chords, or start from a familiar progression.'}</span>
+        <span className="su-sub">{he ? 'הוסיפו את האקורדים שלכם.' : 'Add your chords.'}</span>
         {picker}
-        <ExampleChips onPick={setNames} title={he ? 'מהלכים מוכרים' : 'Familiar progressions'} />
       </div>
     );
   }

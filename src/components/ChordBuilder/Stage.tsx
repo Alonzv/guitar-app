@@ -24,11 +24,13 @@ export function ChordStage({ name, empty, line, desktop }: { name: string | null
   const [root, suffix] = name ? splitName(formatChordName(name)) : ['', ''];
   const ref = useRef<HTMLDivElement>(null);
   useOnChange(name, () => blurIn(ref.current, 14));
-  const size = desktop ? 96 : 76;
+  // A long name is written smaller on the same line, so what is under it stays put.
+  const line1 = desktop ? 102 : 82;
+  const size = Math.round((line1 - 6) * Math.min(1, 7.5 / (root + suffix).length));
   return (
     <div ref={ref} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, textAlign: 'center', minWidth: 0 }}>
       {name ? (
-        <h2 className="gc-notation" dir="ltr" style={{ margin: 0, fontFamily: 'var(--su-display)', fontSize: size, lineHeight: `${size + 6}px`, fontWeight: 700, letterSpacing: '-0.045em', maxWidth: '100%', overflowWrap: 'anywhere' }}>
+        <h2 className="gc-notation" dir="ltr" style={{ margin: 0, fontFamily: 'var(--su-display)', fontSize: size, lineHeight: `${line1}px`, fontWeight: 700, letterSpacing: '-0.045em', maxWidth: '100%', overflowWrap: 'anywhere' }}>
           {root}<span style={{ color: T.textMuted }}>{suffix}</span>
         </h2>
       ) : (
@@ -36,6 +38,20 @@ export function ChordStage({ name, empty, line, desktop }: { name: string | null
       )}
       {line && <span className="su-sub" style={{ fontSize: 15 }}>{line}</span>}
     </div>
+  );
+}
+
+/** A scale's name, large, in the chord name's two colours; tapping it chooses another. */
+export function ScaleTitle({ root, kind, label, onClick, desktop }: { root: string; kind: string; label: string; onClick: () => void; desktop?: boolean }) {
+  return (
+    <button onClick={onClick} aria-haspopup="dialog" aria-label={`${label}: ${root} ${kind}`}
+      className="gc-no-bar gc-notation" dir="ltr"
+      style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, padding: '4px 16px', borderRadius: 24, color: T.text, maxWidth: '100%' }}>
+      <span style={{ fontFamily: 'var(--su-display)', fontSize: desktop ? 64 : 40, lineHeight: 1.08, fontWeight: 700, letterSpacing: '-0.04em' }}>
+        {root} <span style={{ color: T.textMuted }}>{kind}</span>
+      </span>
+      <span aria-hidden style={{ display: 'flex', flex: 'none', color: T.textMuted }}>{icon(<path d="m6 9 6 6 6-6" />, desktop ? 28 : 22)}</span>
+    </button>
   );
 }
 
@@ -94,9 +110,10 @@ export function TextBtn({ onClick, disabled, pressed, children }: { onClick: () 
   );
 }
 
-/** A labelled group of round chips; the chosen one is white. */
+/** A labelled group of round chips; the chosen one is white. One that can't be
+ *  chosen now is dimmed rather than removed, so nothing below it moves. */
 export function Chips<V extends string>({ label, items, value, onChange, cols }: {
-  label: string; items: { id: V; label: ReactNode }[]; value: V | null; onChange: (v: V) => void; cols?: number;
+  label: string; items: { id: V; label: ReactNode; off?: boolean }[]; value: V | null; onChange: (v: V) => void; cols?: number;
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
@@ -106,10 +123,10 @@ export function Chips<V extends string>({ label, items, value, onChange, cols }:
         {items.map(it => {
           const on = it.id === value;
           return (
-            <button key={it.id} role="radio" aria-checked={on} onClick={() => onChange(it.id)} className="gc-no-bar gc-notation"
+            <button key={it.id} role="radio" aria-checked={on} disabled={it.off} onClick={() => onChange(it.id)} className="gc-no-bar gc-notation"
               style={{
                 height: 40, minWidth: 0, padding: cols ? 0 : '0 16px', borderRadius: 20, fontSize: 15, fontWeight: 600, letterSpacing: '-0.01em',
-                background: on ? T.text : 'rgba(255,255,255,0.08)', color: on ? '#000' : T.text,
+                background: on ? T.text : 'rgba(255,255,255,0.08)', color: on ? '#000' : T.text, opacity: it.off ? 0.3 : 1,
               }}>
               {it.label}
             </button>

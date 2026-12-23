@@ -177,10 +177,10 @@ export function ChordPickerTab({
       <div style={{ display: 'flex', justifyContent: 'center', gap: 12, flexWrap: 'wrap' }}>
         <PlayButton onPlay={play} disabled={!current} label={he ? 'נגנו' : 'Play'} />
       </div>
-      {chordName && voicings.length > 1 && (
+      {chordName && voicings.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
           <span style={{ fontSize: 13, fontWeight: 600, color: T.textMuted }}>
-            {he ? `${voicings.length} צורות לנגן אותו` : `${voicings.length} ways to play it`}
+            {voicings.length === 1 ? (he ? 'צורה אחת לנגן אותו' : 'One way to play it') : he ? `${voicings.length} צורות לנגן אותו` : `${voicings.length} ways to play it`}
           </span>
           <ShapeStrip voicings={voicings} selected={shown} chordName={chordName} tuning={tuning}
             onSelect={(v, i) => { setShown(i); previewVoicing(v, tuningObj.openFreqs); }} />
@@ -198,10 +198,8 @@ export function ChordPickerTab({
         items={ROOTS.map(r => ({ id: r, label: r.replace('#', '♯') }))} />
       <Chips label={he ? 'איכות' : 'Quality'} value={selectedTriad} onChange={handleTriadSelect}
         items={TRIADS.map(t => ({ id: t.key, label: he ? (TRIAD_HE[t.key] ?? t.display) : t.display }))} />
-      {selectedTriad && validExt.length > 1 && (
-        <Chips label={he ? 'צבע נוסף' : 'Add a colour'} value={selectedExtension} onChange={handleExtensionSelect}
-          items={EXTENSIONS.filter(e => validExt.includes(e.key)).map(e => ({ id: e.key, label: e.key === '' ? (he ? 'בלי' : 'None') : e.display.replace('+', '') }))} />
-      )}
+      <Chips label={he ? 'צבע נוסף' : 'Add a colour'} value={selectedExtension} onChange={handleExtensionSelect}
+        items={EXTENSIONS.map(e => ({ id: e.key, off: !validExt.includes(e.key), label: e.key === '' ? (he ? 'בלי' : 'None') : e.display.replace('+', '') }))} />
     </div>
   );
 

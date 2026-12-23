@@ -13,7 +13,7 @@ import { T } from '../../theme';
 import { previewNote, previewMidi, previewRun } from '../../utils/previewSound';
 import { useLang } from '../../contexts/LanguageContext';
 import { blurIn, dotsIn, useOnChange } from '../../utils/motion';
-import { Chips, PlayButton, icon } from '../ChordBuilder/Stage';
+import { Chips, PlayButton, ScaleTitle } from '../ChordBuilder/Stage';
 import { Sheet } from '../Workspace/Sheet';
 
 // ── Scales ───────────────────────────────────────────────────────────────────
@@ -125,14 +125,7 @@ export function ScaleExplorer({ desktop }: { desktop?: boolean } = {}) {
   return (
     <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: desktop ? 26 : 22 }}>
       <div ref={titleRef} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-        <button onClick={() => setChoosing(true)} aria-haspopup="dialog" aria-label={`${he ? 'בחירת סולם' : 'Choose a scale'}: ${prettyNote(tonic)} ${scaleLabel(type)}`}
-          className="gc-no-bar gc-notation" dir="ltr"
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, padding: '4px 16px', borderRadius: 24, color: T.text, maxWidth: '100%' }}>
-          <span style={{ fontFamily: 'var(--su-display)', fontSize: desktop ? 64 : 40, lineHeight: 1.08, fontWeight: 700, letterSpacing: '-0.04em' }}>
-            {prettyNote(tonic)} <span style={{ color: T.textMuted }}>{scaleLabel(type)}</span>
-          </span>
-          <span aria-hidden style={{ display: 'flex', flex: 'none', color: T.textMuted }}>{icon(<path d="m6 9 6 6 6-6" />, desktop ? 28 : 22)}</span>
-        </button>
+        <ScaleTitle root={prettyNote(tonic)} kind={scaleLabel(type)} label={he ? 'בחירת סולם' : 'Choose a scale'} onClick={() => setChoosing(true)} desktop={desktop} />
 
         <div dir="ltr" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', columnGap: 14, rowGap: 4 }}>
           <div role="group" aria-label={he ? 'תווי הסולם' : 'The scale\u2019s notes'} style={{ display: 'flex' }}>
