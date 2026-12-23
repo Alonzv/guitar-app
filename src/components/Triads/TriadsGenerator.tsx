@@ -21,11 +21,11 @@ import { T } from '../../theme';
 // Left out on purpose: filters, sorting, a colour legend.
 
 const ROOTS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
-const TYPES: { id: TriadType; en: string; he: string; suffix: string; degrees: string[] }[] = [
-  { id: 'major', en: 'Major',      he: 'מז׳ור', suffix: '',    degrees: ['1', '3', '5'] },
-  { id: 'minor', en: 'Minor',      he: 'מינור', suffix: 'm',   degrees: ['1', '♭3', '5'] },
-  { id: 'dim',   en: 'Diminished', he: 'מוקטן', suffix: 'dim', degrees: ['1', '♭3', '♭5'] },
-  { id: 'aug',   en: 'Augmented',  he: 'מוגדל', suffix: 'aug', degrees: ['1', '3', '♯5'] },
+const TYPES: { id: TriadType; en: string; suffix: string; degrees: string[] }[] = [
+  { id: 'major', en: 'Major',      suffix: '',    degrees: ['1', '3', '5'] },
+  { id: 'minor', en: 'Minor',      suffix: 'm',   degrees: ['1', '♭3', '5'] },
+  { id: 'dim',   en: 'Diminished', suffix: 'dim', degrees: ['1', '♭3', '♭5'] },
+  { id: 'aug',   en: 'Augmented',  suffix: 'aug', degrees: ['1', '3', '♯5'] },
 ];
 const SETS = [
   { id: 'gbe', label: 'G · B · E', strings: [3, 4, 5] },
@@ -129,7 +129,7 @@ export function TriadsGenerator({ desktop }: { desktop?: boolean } = {}) {
           items={ROOTS.map(r => ({ id: r, label: prettyNote(r) }))} />
         <div style={{ display: 'grid', gridTemplateColumns: desktop ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', gap: desktop ? '16px 28px' : 12 }}>
           <Chips label={he ? 'סוג' : 'Type'} cols={4} value={typeId} onChange={t => change(root, t, setId)}
-            items={TYPES.map(t => ({ id: t.id, label: t[lang] }))} />
+            items={TYPES.map(t => ({ id: t.id, label: t.en }))} />
           <Chips label={he ? 'שלושה מיתרים' : 'Three strings'} cols={sets.length} value={setId} onChange={s => change(root, typeId, s)}
             items={sets.map(s => ({ id: s.id, label: s.label }))} />
         </div>

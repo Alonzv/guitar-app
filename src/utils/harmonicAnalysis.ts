@@ -129,9 +129,8 @@ export function analyzeProgression(names: string[], override?: KeyGuess | null):
   return { detected, key, chords: names.map(n => analyzeChord(n, key)) };
 }
 
-export function keyName(k: KeyGuess, lang: 'en' | 'he'): string {
+export function keyName(k: KeyGuess): string {
   const tonic = k.mode === 'major' ? MAJ_TONIC[k.tonicPc] : MIN_TONIC[k.tonicPc];
-  if (lang === 'he') return `${tonic} ${k.mode === 'major' ? "מז'ור" : 'מינור'}`;
   return `${tonic} ${k.mode}`;
 }
 

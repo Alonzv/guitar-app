@@ -18,8 +18,8 @@ export const SCALE_DATA: Record<ScaleId, ScaleEntry> = {
       anchor: 'Do-Re-Mi / Joy to the World',
     },
     he: {
-      name: 'סולם מז\'ור',
-      formula: 'טון - טון - חצי טון - טון - טון - טון - חצי טון',
+      name: 'Major Scale',
+      formula: 'W-W-H-W-W-W-H',
       desc: 'הסולם הבסיסי במוזיקה המערבית. נשמע שמח, בהיר, פתוח ויציב.',
       anchor: 'דו-רה-מי / הפתיחה של יונתן הקטן',
     },
@@ -32,8 +32,8 @@ export const SCALE_DATA: Record<ScaleId, ScaleEntry> = {
       anchor: 'Losing My Religion',
     },
     he: {
-      name: 'מינור טבעי (איאולי)',
-      formula: 'טון - חצי טון - טון - טון - חצי טון - טון - טון',
+      name: 'Natural Minor',
+      formula: 'W-H-W-W-H-W-W',
       desc: 'המינור היחסי לסולם המז\'ור. הבסיס לרוב השירים העצובים, נשמע רגשי ואפל יותר.',
       anchor: 'Losing My Religion / קליפורניקיישן',
     },
@@ -46,8 +46,8 @@ export const SCALE_DATA: Record<ScaleId, ScaleEntry> = {
       anchor: 'My Girl (Temptations) / Wish You Were Here',
     },
     he: {
-      name: 'פנטטוני מז\'ורי',
-      formula: 'טון - טון - טון וחצי - טון - טון וחצי',
+      name: 'Major Pentatonic',
+      formula: 'W-W-m3-W-m3',
       desc: 'סולם של 5 תווים שבו הוסרו חצאי הטונים. נשמע מתוק ופתוח, נפוץ מאוד בקאנטרי, פופ ורוק קלאסי.',
       anchor: 'My Girl / הפתיחה של Wish You Were Here',
     },
@@ -60,8 +60,8 @@ export const SCALE_DATA: Record<ScaleId, ScaleEntry> = {
       anchor: 'Sunshine of Your Love / Stairway to Heaven (Solo)',
     },
     he: {
-      name: 'פנטטוני מינורי',
-      formula: 'טון וחצי - טון - טון - טון וחצי - טון',
+      name: 'Minor Pentatonic',
+      formula: 'm3-W-W-m3-W',
       desc: 'הסולם האולטימטיבי לרוק ובלוז. 5 תווים שמייצרים סאונד קשוח, מלוכלך ובלוזי.',
       anchor: 'Sunshine of Your Love / הסולו של Stairway to Heaven',
     },

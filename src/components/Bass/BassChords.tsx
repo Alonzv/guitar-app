@@ -76,8 +76,8 @@ export function BassChords({ chords, open, strings, area, onArea, playing, head,
 
   return (
     <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 22, width: '100%', maxWidth: 760, margin: '0 auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: editing ? '10px 8px' : 8, flexWrap: 'wrap' }}>
-        <div ref={row} dir="ltr" role="group" aria-label={he ? 'האקורדים' : 'The chords'} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: editing ? '14px 8px' : 8 }}>
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px 8px', flexWrap: 'wrap' }}>
+        <div ref={row} dir="ltr" role="group" aria-label={he ? 'האקורדים' : 'The chords'} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '14px 8px' }}>
           {chords.map((c, i) => {
             const on = i === cur, name = toDisplayChord(c.name);
             const { style: moved, ...handlers } = card(i);

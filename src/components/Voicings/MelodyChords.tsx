@@ -446,11 +446,9 @@ export function MelodyChords({ tuning, desktop }: { tuning: Tuning; desktop?: bo
 
       {keyOpen && key && (
         <KeySheet title={he ? 'הסולם של המנגינה' : 'The melody’s key'} value={key} onChange={k => change(m => ({ ...m, key: k }))} onClose={closeKey}>
-          {melody.key && (
-            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: -10 }}>
-              <TextBtn onClick={() => change(m => ({ ...m, key: null }))}>{he ? 'חזרה לזיהוי אוטומטי' : 'Back to automatic'}</TextBtn>
-            </div>
-          )}
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: -10 }}>
+            <TextBtn disabled={!melody.key} onClick={() => change(m => ({ ...m, key: null }))}>{he ? 'חזרה לזיהוי אוטומטי' : 'Back to automatic'}</TextBtn>
+          </div>
         </KeySheet>
       )}
     </div>

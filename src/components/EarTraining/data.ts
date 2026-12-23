@@ -14,51 +14,51 @@ export interface IntervalEntry { en: IntervalCopy; he: IntervalCopy }
 export const INTERVAL_DATA: Record<IntervalId, IntervalEntry> = {
   m2: {
     en: { name: 'Minor 2nd', desc: '1 fret apart (a half step). The smallest interval — sounds tense and crowded.', anchor: 'Jaws Theme (opening)' },
-    he: { name: 'סקונדה קטנה', desc: 'מרחק של סריג אחד (חצי טון). המרווח הקטן ביותר — נשמע מתוח וצפוף.', anchor: 'הפתיחה של מלתעות' },
+    he: { name: 'Minor 2nd', desc: 'מרחק של סריג אחד (חצי טון). המרווח הקטן ביותר — נשמע מתוח וצפוף.', anchor: 'הפתיחה של מלתעות' },
   },
   M2: {
     en: { name: 'Major 2nd', desc: '2 frets apart (a whole step). The most common step between neighbouring notes in a melody.', anchor: 'Happy Birthday (first two notes)' },
-    he: { name: 'סקונדה גדולה', desc: 'מרחק של שני סריגים (טון שלם). הצעד הנפוץ ביותר בין תווים שכנים במלודיה.', anchor: 'יום הולדת שמח (שני התווים הראשונים)' },
+    he: { name: 'Major 2nd', desc: 'מרחק של שני סריגים (טון שלם). הצעד הנפוץ ביותר בין תווים שכנים במלודיה.', anchor: 'יום הולדת שמח (שני התווים הראשונים)' },
   },
   m3: {
     en: { name: 'Minor 3rd', desc: '3 frets apart. The building block of the minor, sad sound.', anchor: 'Seven Nation Army (riff)' },
-    he: { name: 'טרצה קטנה', desc: 'מרחק של שלושה סריגים. אבן הבניין של הצליל המינורי והעצוב.', anchor: 'הריף של Seven Nation Army' },
+    he: { name: 'Minor 3rd', desc: 'מרחק של שלושה סריגים. אבן הבניין של הצליל המינורי והעצוב.', anchor: 'הריף של Seven Nation Army' },
   },
   M3: {
     en: { name: 'Major 3rd', desc: '4 frets apart. The building block of the major, happy sound.', anchor: 'Oh When the Saints (opening)' },
-    he: { name: 'טרצה גדולה', desc: 'מרחק של ארבעה סריגים. אבן הבניין של הצליל המז\'ורי והשמח.', anchor: 'הפתיחה של בובה זהבה' },
+    he: { name: 'Major 3rd', desc: 'מרחק של ארבעה סריגים. אבן הבניין של הצליל המז\'ורי והשמח.', anchor: 'הפתיחה של בובה זהבה' },
   },
   P4: {
     en: { name: 'Perfect 4th', desc: '5 frets apart. Stable and open. On the neck: the same fret on the next (higher) string — except when crossing from G to B.', anchor: 'Amazing Grace / Here Comes the Bride' },
-    he: { name: 'קוורטה זכה', desc: 'מרחק של חמישה סריגים. יציב ופתוח. על הצוואר: אותו סריג במיתר הבא (הגבוה יותר) — חוץ מהמעבר ממיתר G למיתר B.', anchor: 'התקווה / חתול רחוב' },
+    he: { name: 'Perfect 4th', desc: 'מרחק של חמישה סריגים. יציב ופתוח. על הצוואר: אותו סריג במיתר הבא (הגבוה יותר) — חוץ מהמעבר ממיתר G למיתר B.', anchor: 'התקווה / חתול רחוב' },
   },
   TT: {
     en: { name: 'Tritone', desc: '6 frets apart — splits the octave exactly in half. The most unstable, dissonant interval.', anchor: 'The Simpsons Theme (opening)' },
-    he: { name: 'טריטון', desc: 'מרחק של שישה סריגים — מחלק את האוקטבה בדיוק לשני חצאים. המרווח הכי לא יציב וצורם.', anchor: 'הפתיחה של משפחת סימפסון' },
+    he: { name: 'Tritone', desc: 'מרחק של שישה סריגים — מחלק את האוקטבה בדיוק לשני חצאים. המרווח הכי לא יציב וצורם.', anchor: 'הפתיחה של משפחת סימפסון' },
   },
   P5: {
     en: { name: 'Perfect 5th', desc: '7 frets apart. Strong and powerful — the power-chord interval. On the neck: one string up, two frets toward the body.', anchor: 'Star Wars Theme (opening)' },
-    he: { name: 'קווינטה זכה', desc: 'מרחק של שבעה סריגים. חזק ועוצמתי — המרווח של פאוור-אקורד. על הצוואר: מיתר אחד למעלה ושני סריגים קדימה.', anchor: 'הפתיחה של מלחמת הכוכבים' },
+    he: { name: 'Perfect 5th', desc: 'מרחק של שבעה סריגים. חזק ועוצמתי — המרווח של פאוור-אקורד. על הצוואר: מיתר אחד למעלה ושני סריגים קדימה.', anchor: 'הפתיחה של מלחמת הכוכבים' },
   },
   m6: {
     en: { name: 'Minor 6th', desc: '8 frets apart. Bittersweet and longing.', anchor: 'The Entertainer (3rd note) / Love Story theme' },
-    he: { name: 'סקסטה קטנה', desc: 'מרחק של שמונה סריגים. נשמע נוגה ומלא געגוע.', anchor: 'נעימת הנושא של Love Story' },
+    he: { name: 'Minor 6th', desc: 'מרחק של שמונה סריגים. נשמע נוגה ומלא געגוע.', anchor: 'נעימת הנושא של Love Story' },
   },
   M6: {
     en: { name: 'Major 6th', desc: '9 frets apart. Open, warm and pleasant.', anchor: 'NBC Chimes / My Way' },
-    he: { name: 'סקסטה גדולה', desc: 'מרחק של תשעה סריגים. נשמע פתוח, חם ונעים.', anchor: 'הצליל של NBC / My Way' },
+    he: { name: 'Major 6th', desc: 'מרחק של תשעה סריגים. נשמע פתוח, חם ונעים.', anchor: 'הצליל של NBC / My Way' },
   },
   m7: {
     en: { name: 'Minor 7th', desc: '10 frets apart. Bluesy and unresolved — it wants to fall back down.', anchor: 'Star Trek Original Theme (opening)' },
-    he: { name: 'ספטימה קטנה', desc: 'מרחק של עשרה סריגים. בלוזי ולא פתור — מרגיש כאילו הוא רוצה לרדת חזרה.', anchor: 'נעימת הפתיחה של מסע בין כוכבים' },
+    he: { name: 'Minor 7th', desc: 'מרחק של עשרה סריגים. בלוזי ולא פתור — מרגיש כאילו הוא רוצה לרדת חזרה.', anchor: 'נעימת הפתיחה של מסע בין כוכבים' },
   },
   M7: {
     en: { name: 'Major 7th', desc: '11 frets apart. Very tense — just one fret below the octave.', anchor: 'Take On Me (chorus jump)' },
-    he: { name: 'ספטימה גדולה', desc: 'מרחק של אחד-עשר סריגים. מתוח מאוד — סריג אחד בלבד מתחת לאוקטבה.', anchor: 'הקפיצה בפזמון של Take On Me' },
+    he: { name: 'Major 7th', desc: 'מרחק של אחד-עשר סריגים. מתוח מאוד — סריג אחד בלבד מתחת לאוקטבה.', anchor: 'הקפיצה בפזמון של Take On Me' },
   },
   P8: {
     en: { name: 'Octave', desc: '12 frets apart. The exact same note, one register higher.', anchor: 'Somewhere Over the Rainbow (Some-where)' },
-    he: { name: 'אוקטבה', desc: 'מרחק של שנים-עשר סריגים. בדיוק אותו תו, קומה אחת למעלה.', anchor: 'אי שם מעבר לקשת (שני התווים הראשונים)' },
+    he: { name: 'Octave', desc: 'מרחק של שנים-עשר סריגים. בדיוק אותו תו, קומה אחת למעלה.', anchor: 'אי שם מעבר לקשת (שני התווים הראשונים)' },
   },
 };
 

@@ -241,8 +241,8 @@ const PracticeMode: React.FC<PracticeProps> = ({
         {setting(he ? 'איך להשמיע' : 'How to play',
           <Segment label={he ? 'איך להשמיע' : 'How to play'} value={playback} onChange={m => setPrefs({ playback: m })}
             items={(['melodic', 'harmonic', 'mixed'] as EarPlayback[]).map(m => ({ id: m, label: pbLabel(m) }))} />)}
-        {!directionDisabled && setting(t.direction,
-          <Segment label={t.direction} value={direction} onChange={d => setPrefs({ direction: d })}
+        {setting(t.direction,
+          <Segment off={directionDisabled} label={t.direction} value={direction} onChange={d => setPrefs({ direction: d })}
             items={(['asc', 'desc', 'mixed'] as EarDirection[]).map(d => ({ id: d, label: dirLabel(d) }))} />)}
         {setting(he ? 'רמה' : 'Level',
           <Segment label={he ? 'רמה' : 'Level'} value={difficulty}

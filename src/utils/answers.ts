@@ -158,11 +158,11 @@ function scaleType(a: Asked, minor: boolean, major: boolean): string | null {
 
 // ── The answers ──────────────────────────────────────────────────────────────
 
-const interval = (semis: number, root: string | undefined, he: boolean): Answer => {
+const interval = (semis: number, root?: string): Answer => {
   const i = INTERVALS[semis];
   const notes = root ? line(spellInterval(48 + pc(root), semis)) : undefined;
   return {
-    id: `interval-${semis}`, title: he ? i.he : i.en, words: true, notes,
+    id: `interval-${semis}`, title: i.en, notes,
     kind: { en: `${semis} semitone${semis === 1 ? '' : 's'}`, he: semis === 1 ? 'חצי טון אחד' : `${semis} חצאי טונים` },
     stop: 'intervals', pick: { interval: { semis, from: root ? pc(root) : undefined } },
   };
@@ -197,9 +197,9 @@ export function answersFor(query: string, tuning: string[], he: boolean): Answer
   if (size) {
     const [, k, n] = size, two = SMALL_BIG[n];
     const semis = two ? (k === 'P' ? null : two[k === 'm' ? 0 : 1]) : k === 'P' ? ({ 4: 5, 5: 7, 8: 12 } as Record<string, number>)[n] : null;
-    return semis == null ? [] : [interval(semis, undefined, he)];
+    return semis == null ? [] : [interval(semis, undefined)];
   }
-  const degree = short in DEGREES ? [interval(DEGREES[short], undefined, he)] : [];
+  const degree = short in DEGREES ? [interval(DEGREES[short], undefined)] : [];
 
   const a = read(q);
   if (!a) return degree;
@@ -207,7 +207,7 @@ export function answersFor(query: string, tuning: string[], he: boolean): Answer
   const semis = sizes(a);
   // "C 7th" is the chord C7; "minor 7th from C" is an interval.
   const seventh = !!a.root && !a.quality.length && /[67]th\b/i.test(q);
-  if (semis.length && !seventh) return semis.map(n => interval(n, a.root, he));
+  if (semis.length && !seventh) return semis.map(n => interval(n, a.root));
   const [name, triadKey, ext] = ENDINGS[seventh ? a.end + a.noun : a.end] ?? ENDINGS[a.end];
   const kind = triadKey ?? (name === 'm7b5' ? 'dim' : null);
   const minor = kind === 'm' || a.quality.includes('m'), major = a.quality.includes('maj') || (!!a.root && a.end === 'maj');

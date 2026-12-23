@@ -108,10 +108,29 @@ const SWITCH_ON_TOP = new Set(['scales', 'intervals']);
 
 // ── Mobile ───────────────────────────────────────────────────────────────────
 
+/** A choice can make a tool shorter. The page keeps the length that is already on
+ *  the screen, so it is never pulled down under the player's finger. */
+function useHeldScroll(view: string) {
+  const page = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = page.current;
+    if (!el) return;
+    el.style.minHeight = '100dvh';
+    const hold = () => {
+      const end = Math.min(window.scrollY + window.innerHeight, document.documentElement.scrollHeight);
+      el.style.minHeight = window.scrollY > 0 ? `${Math.floor(end - (el.getBoundingClientRect().top + window.scrollY))}px` : '100dvh';
+    };
+    window.addEventListener('scroll', hold, { passive: true });
+    return () => window.removeEventListener('scroll', hold);
+  }, [view]);
+  return page;
+}
+
 function MobileTransit({ stop: stopId, sub, onGo, onSub, onHome, userMenu, sharedBanner, ownPoster, noNeck, children }: Props) {
   const { lang, rtl } = useLang();
   const he = lang === 'he';
   const stop = stopById(stopId);
+  const page = useHeldScroll(`${stopId}:${sub}`);
 
   if (!stop) {
     return (
@@ -126,7 +145,7 @@ function MobileTransit({ stop: stopId, sub, onGo, onSub, onHome, userMenu, share
 
   const topic = helpTopic(stop, sub);
   return (
-    <div dir={rtl ? 'rtl' : 'ltr'} style={{ minHeight: '100dvh', background: T.bgDeep, color: T.text, fontFamily: 'var(--gc-font)', display: 'flex', flexDirection: 'column', isolation: 'isolate' }}>
+    <div ref={page} dir={rtl ? 'rtl' : 'ltr'} style={{ minHeight: '100dvh', background: T.bgDeep, color: T.text, fontFamily: 'var(--gc-font)', display: 'flex', flexDirection: 'column', isolation: 'isolate' }}>
       <GlassDefs />
       <div className="su-ambient su-ambient-quiet" aria-hidden />
       {sharedBanner}

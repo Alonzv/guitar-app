@@ -6,35 +6,35 @@ import { STANDARD_OPEN_MIDI } from './musicTheory';
 // as Israeli teachers say it), how its notes are spelled, and where on the neck
 // one hand can play it.
 
-export const INTERVALS: { en: string; he: string; tonal: string; degree: string; feelEn: string; feelHe: string }[] = [
-  { en: 'Unison',      he: 'אוניסון',      tonal: '1P', degree: '1',  feelEn: 'The very same note',                  feelHe: 'אותו תו בדיוק' },
-  { en: 'Minor 2nd',   he: 'סקונדה קטנה',  tonal: '2m', degree: '♭2', feelEn: 'Rubbing and tense',                   feelHe: 'צמוד וצורם, מלא מתח' },
-  { en: 'Major 2nd',   he: 'סקונדה גדולה', tonal: '2M', degree: '2',  feelEn: 'One step up the scale',               feelHe: 'צעד אחד בסולם' },
-  { en: 'Minor 3rd',   he: 'טרצה קטנה',    tonal: '3m', degree: '♭3', feelEn: 'The heart of a minor chord: sad',     feelHe: 'הלב של אקורד מינור: עצוב' },
-  { en: 'Major 3rd',   he: 'טרצה גדולה',   tonal: '3M', degree: '3',  feelEn: 'The heart of a major chord: happy',   feelHe: 'הלב של אקורד מז׳ור: שמח' },
-  { en: 'Perfect 4th', he: 'קוורטה',       tonal: '4P', degree: '4',  feelEn: 'Open and stable, the sound of sus4',  feelHe: 'פתוח ויציב, הצליל של sus4' },
-  { en: 'Tritone',     he: 'טריטון',       tonal: '5d', degree: '♭5', feelEn: 'The most restless: wants to resolve', feelHe: 'הכי מתוח שיש, רוצה להיפתר' },
-  { en: 'Perfect 5th', he: 'קווינטה',      tonal: '5P', degree: '5',  feelEn: 'The most stable: the power chord',    feelHe: 'הכי יציב, זה אקורד הפאוור' },
-  { en: 'Minor 6th',   he: 'סקסטה קטנה',   tonal: '6m', degree: '♭6', feelEn: 'A dark colour, common in minor keys', feelHe: 'צבע כהה, נפוץ בסולם מינורי' },
-  { en: 'Major 6th',   he: 'סקסטה גדולה',  tonal: '6M', degree: '6',  feelEn: 'Warm and sweet',                      feelHe: 'חם ומתוק' },
-  { en: 'Minor 7th',   he: 'ספטימה קטנה',  tonal: '7m', degree: '♭7', feelEn: 'The bluesy sound of a 7 chord',       feelHe: 'הצליל הבלוזי של אקורד 7' },
-  { en: 'Major 7th',   he: 'ספטימה גדולה', tonal: '7M', degree: '7',  feelEn: 'Pulls hard up to the root',           feelHe: 'מושך חזק למעלה אל השורש' },
-  { en: 'Octave',      he: 'אוקטבה',       tonal: '8P', degree: '8',  feelEn: 'The same note, higher',               feelHe: 'אותו תו, גבוה יותר' },
+export const INTERVALS: { en: string; tonal: string; degree: string; feelEn: string; feelHe: string }[] = [
+  { en: 'Unison',      tonal: '1P', degree: '1',  feelEn: 'The very same note',                  feelHe: 'אותו תו בדיוק' },
+  { en: 'Minor 2nd',   tonal: '2m', degree: '♭2', feelEn: 'Rubbing and tense',                   feelHe: 'צמוד וצורם, מלא מתח' },
+  { en: 'Major 2nd',   tonal: '2M', degree: '2',  feelEn: 'One step up the scale',               feelHe: 'צעד אחד בסולם' },
+  { en: 'Minor 3rd',   tonal: '3m', degree: '♭3', feelEn: 'The heart of a minor chord: sad',     feelHe: 'הלב של אקורד מינור: עצוב' },
+  { en: 'Major 3rd',   tonal: '3M', degree: '3',  feelEn: 'The heart of a major chord: happy',   feelHe: 'הלב של אקורד מז׳ור: שמח' },
+  { en: 'Perfect 4th', tonal: '4P', degree: '4',  feelEn: 'Open and stable, the sound of sus4',  feelHe: 'פתוח ויציב, הצליל של sus4' },
+  { en: 'Tritone',     tonal: '5d', degree: '♭5', feelEn: 'The most restless: wants to resolve', feelHe: 'הכי מתוח שיש, רוצה להיפתר' },
+  { en: 'Perfect 5th', tonal: '5P', degree: '5',  feelEn: 'The most stable: the power chord',    feelHe: 'הכי יציב, זה אקורד הפאוור' },
+  { en: 'Minor 6th',   tonal: '6m', degree: '♭6', feelEn: 'A dark colour, common in minor keys', feelHe: 'צבע כהה, נפוץ בסולם מינורי' },
+  { en: 'Major 6th',   tonal: '6M', degree: '6',  feelEn: 'Warm and sweet',                      feelHe: 'חם ומתוק' },
+  { en: 'Minor 7th',   tonal: '7m', degree: '♭7', feelEn: 'The bluesy sound of a 7 chord',       feelHe: 'הצליל הבלוזי של אקורד 7' },
+  { en: 'Major 7th',   tonal: '7M', degree: '7',  feelEn: 'Pulls hard up to the root',           feelHe: 'מושך חזק למעלה אל השורש' },
+  { en: 'Octave',      tonal: '8P', degree: '8',  feelEn: 'The same note, higher',               feelHe: 'אותו תו, גבוה יותר' },
 ];
 
-export interface IntervalInfo { en: string; he: string; degree: string; feelEn: string; feelHe: string }
+export interface IntervalInfo { en: string; degree: string; feelEn: string; feelHe: string }
 
 /** Names any distance: 3 is a Minor 3rd and 15 a Minor 10th. Past a 13th nobody
  *  counts on, so it is the plain name and its octaves. */
 export function describeInterval(semis: number): IntervalInfo {
   if (semis <= 12) return INTERVALS[semis];
   const octaves = Math.floor(semis / 12), rem = semis % 12;
-  const more = octaves === 1 ? { en: 'octave', he: 'אוקטבה' } : { en: `${octaves} octaves`, he: octaves === 2 ? 'שתי אוקטבות' : `${octaves} אוקטבות` };
-  if (rem === 0) return { ...INTERVALS[12], ...more, en: more.en === '2 octaves' ? 'Two octaves' : more.en };
-  const base = INTERVALS[rem], he = `${base.he} + ${more.he}`;
-  if (octaves > 1 || rem === 6 || rem > 9) return { ...base, he, en: `${base.en} + ${more.en}` };
+  const more = octaves === 1 ? 'octave' : `${octaves} octaves`;
+  if (rem === 0) return { ...INTERVALS[12], en: more === '2 octaves' ? 'Two octaves' : more };
+  const base = INTERVALS[rem];
+  if (octaves > 1 || rem === 6 || rem > 9) return { ...base, en: `${base.en} + ${more}` };
   const up = (s: string) => s.replace(/\d+/, n => String(Number(n) + 7));
-  return { ...base, he, en: up(base.en).replace(/(\d+)\D+$/, '$1th'), degree: up(base.degree) };
+  return { ...base, en: up(base.en).replace(/(\d+)\D+$/, '$1th'), degree: up(base.degree) };
 }
 
 /** The two notes, spelled as the interval spells them (C to E♭, not D♯), with

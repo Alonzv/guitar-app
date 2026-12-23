@@ -11,7 +11,7 @@ export function detectKey(chords: Chord[]): string {
   // One key detector for the whole app (utils/harmonicAnalysis) — the
   // progression panel and VL Studio used to disagree about the same chords.
   if (chords.length === 0) return '';
-  return keyName(detectChordsKey(chords.map(c => c.name)), 'en');
+  return keyName(detectChordsKey(chords.map(c => c.name)));
 }
 
 // Convert a Roman-numeral pattern token (e.g. "IIm7", "bVII7", "Imaj7") to a

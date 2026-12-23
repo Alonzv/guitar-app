@@ -31,8 +31,6 @@ const TRIADS: { display: string; key: string }[] = [
   { display: 'sus4',   key: 'sus4' },
 ];
 
-const TRIAD_HE: Record<string, string> = { M: 'מז׳ור', m: 'מינור', dim: 'מוקטן', aug: 'מוגדל', sus2: 'sus2', sus4: 'sus4' };
-
 const EXTENSIONS: { display: string; key: string }[] = [
   { display: '—',     key: ''     },
   { display: '+7',    key: '7'    },
@@ -197,13 +195,13 @@ export function ChordPickerTab({
       <Chips label={he ? 'שורש' : 'Root'} cols={6} value={selectedRoot} onChange={handleRootSelect}
         items={ROOTS.map(r => ({ id: r, label: r.replace('#', '♯') }))} />
       <Chips label={he ? 'איכות' : 'Quality'} value={selectedTriad} onChange={handleTriadSelect}
-        items={TRIADS.map(t => ({ id: t.key, label: he ? (TRIAD_HE[t.key] ?? t.display) : t.display }))} />
+        items={TRIADS.map(t => ({ id: t.key, label: t.display }))} />
       <Chips label={he ? 'צבע נוסף' : 'Add a colour'} value={selectedExtension} onChange={handleExtensionSelect}
         items={EXTENSIONS.map(e => ({ id: e.key, off: !validExt.includes(e.key), label: e.key === '' ? (he ? 'בלי' : 'None') : e.display.replace('+', '') }))} />
     </div>
   );
 
-  const triadLabel = (k: string | null) => { const t = TRIADS.find(x => x.key === k); return t ? (he ? (TRIAD_HE[t.key] ?? t.display) : t.display) : ''; };
+  const triadLabel = (k: string | null) => TRIADS.find(x => x.key === k)?.display ?? '';
   const extLabel = selectedExtension ? EXTENSIONS.find(e => e.key === selectedExtension)?.display.replace('+', '') : null;
   const fold = (
     <Fold title={he ? 'בניית האקורד' : 'Build the chord'} open={open} onToggle={() => setOpen(o => !o)}

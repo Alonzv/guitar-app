@@ -41,13 +41,15 @@ export function ChordStage({ name, empty, line, desktop }: { name: string | null
   );
 }
 
-/** A scale's name, large, in the chord name's two colours; tapping it chooses another. */
+/** A scale's name, large, in the chord name's two colours; tapping it chooses another.
+ *  Always one line: a long name is written smaller. */
 export function ScaleTitle({ root, kind, label, onClick, desktop }: { root: string; kind: string; label: string; onClick: () => void; desktop?: boolean }) {
+  const size = desktop ? 64 : Math.round(40 * Math.min(1, 14 / (root.length + kind.length)));
   return (
     <button onClick={onClick} aria-haspopup="dialog" aria-label={`${label}: ${root} ${kind}`}
       className="gc-no-bar gc-notation" dir="ltr"
       style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, padding: '4px 16px', borderRadius: 24, color: T.text, maxWidth: '100%' }}>
-      <span style={{ fontFamily: 'var(--su-display)', fontSize: desktop ? 64 : 40, lineHeight: 1.08, fontWeight: 700, letterSpacing: '-0.04em' }}>
+      <span style={{ fontFamily: 'var(--su-display)', fontSize: size, lineHeight: desktop ? 1.08 : '44px', fontWeight: 700, letterSpacing: '-0.04em', whiteSpace: 'nowrap' }}>
         {root} <span style={{ color: T.textMuted }}>{kind}</span>
       </span>
       <span aria-hidden style={{ display: 'flex', flex: 'none', color: T.textMuted }}>{icon(<path d="m6 9 6 6 6-6" />, desktop ? 28 : 22)}</span>
@@ -83,7 +85,7 @@ export function PlayButton({ onPlay, disabled, label }: { onPlay: () => void; di
   const press = () => { onPlay(); strumWave(document.querySelector('[data-strum-board]'), '.gc-dot-face'); };
   return (
     <button onClick={press} disabled={disabled} className="gc-no-bar"
-      style={{ height: 50, padding: '0 26px 0 22px', borderRadius: 25, background: T.text, color: '#000', display: 'flex', alignItems: 'center', gap: 8, fontSize: 17, fontWeight: 600, opacity: disabled ? 0.35 : 1 }}>
+      style={{ height: 50, minWidth: 116, padding: '0 26px 0 22px', borderRadius: 25, background: T.text, color: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: 17, fontWeight: 600, opacity: disabled ? 0.35 : 1 }}>
       <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden><path d="M7 4.5v15l13-7.5z" fill="currentColor" /></svg>
       {label}
     </button>
@@ -138,16 +140,16 @@ export function Chips<V extends string>({ label, items, value, onChange, cols }:
 }
 
 /** Two or three small choices in one glass capsule (Together / One by one). */
-export function Segment<V extends string>({ label, items, value, onChange }: {
-  label: string; items: { id: V; label: string }[]; value: V; onChange: (v: V) => void;
+export function Segment<V extends string>({ label, items, value, onChange, off }: {
+  label: string; items: { id: V; label: string }[]; value: V; onChange: (v: V) => void; off?: boolean;
 }) {
   return (
     <div role="radiogroup" aria-label={label}
-      style={{ display: 'inline-flex', padding: 4, gap: 2, borderRadius: 22, background: 'rgba(255,255,255,0.08)' }}>
+      style={{ display: 'inline-flex', padding: 4, gap: 2, borderRadius: 22, background: 'rgba(255,255,255,0.08)', opacity: off ? 0.35 : 1 }}>
       {items.map(it => {
         const on = it.id === value;
         return (
-          <button key={it.id} role="radio" aria-checked={on} onClick={() => onChange(it.id)} className="gc-no-bar"
+          <button key={it.id} role="radio" aria-checked={on} disabled={off} onClick={() => onChange(it.id)} className="gc-no-bar"
             style={{ height: 36, padding: '0 14px', borderRadius: 18, fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap',
               background: on ? T.text : 'transparent', color: on ? '#000' : T.text }}>
             <bdi dir="auto">{it.label}</bdi>

@@ -13,7 +13,7 @@ import { tonesOf, type Tone } from '../../utils/chordTones';
 import { playBass, playChord, playMidi, unlockAudio } from '../../utils/audioPlayback';
 import { useDragOrder } from '../../motion/useDragOrder';
 import { ChordBox, type BoxDot } from '../Fretboard/ChordBox';
-import { PlayButton, TextBtn, icon } from '../ChordBuilder/Stage';
+import { PlayButton, icon } from '../ChordBuilder/Stage';
 import { dotTexts } from '../ChordBuilder/chordFormula';
 import { AddChord } from './AddChord';
 
@@ -129,20 +129,15 @@ export function VoiceLeading() {
 
   return (
     <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 22, width: '100%', maxWidth: Math.max(560, Math.min(1000, chords.length * 170)), margin: '0 auto' }}>
-      {/* The numbers: tap one to take it off every chord, tap again to bring it back */}
-      <div role="group" aria-label={he ? 'אילו מספרים להציג' : 'Which numbers to show'} dir="ltr" style={{ display: 'flex', justifyContent: 'center', gap: 8, flexWrap: 'wrap' }}>
-        {numbers.map(n => {
-          const on = shown.includes(n);
-          return (
-            <button key={n} onClick={() => toggle(n)} aria-pressed={on} className="gc-no-bar"
-              style={{
-                width: numbers.length > 5 ? 48 : 56, height: 48, borderRadius: 24, fontSize: 19, fontWeight: 700,
-                background: on ? (n === 1 ? T.primary : T.text) : 'rgba(255,255,255,0.08)',
-                color: on ? (n === 1 ? T.onPrimary : '#000') : T.textMuted,
-              }}>{n}</button>
-          );
-        })}
+      {/* The two actions, side by side and alike */}
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <PlayButton onPlay={play} label={playing != null ? (he ? 'עצירה' : 'Stop') : (he ? 'נגנו' : 'Play')} />
+        <button onClick={() => setAdding(a => !a)} aria-expanded={adding} className="gc-no-bar"
+          style={{ height: 50, minWidth: 166, padding: '0 24px 0 20px', borderRadius: 25, background: T.text, color: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: 17, fontWeight: 600 }}>
+          {!adding && icon(<path d="M12 5v14M5 12h14" />, 17)}{adding ? (he ? 'סיום' : 'Done') : (he ? 'הוספת אקורד' : 'Add chord')}
+        </button>
       </div>
+      {adding && picker}
 
       {/* The chords, side by side */}
       <div ref={row} dir="ltr" className="gc-no-scrollbar su-chord-row" style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
@@ -169,8 +164,9 @@ export function VoiceLeading() {
                   {icon(<path d="M6 6l12 12M18 6 6 18" />, 12)}
                 </button>
               </div>
-              {[...shown].reverse().map(n => {
-                const t = c.tones.find(x => x.num === n);
+              {/* A number that is off, or that this chord hasn't, leaves its place empty: nothing moves. */}
+              {[...numbers].reverse().map(n => {
+                const t = shown.includes(n) ? c.tones.find(x => x.num === n) : undefined;
                 if (!t) return <span key={n} aria-hidden style={{ height: 50 }} />;
                 const on = lit === t.pc;
                 return (
@@ -193,11 +189,20 @@ export function VoiceLeading() {
         })}
       </div>
 
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <PlayButton onPlay={play} label={playing != null ? (he ? 'עצירה' : 'Stop') : (he ? 'נגנו' : 'Play')} />
-        <TextBtn onClick={() => setAdding(a => !a)} pressed={adding}>{adding ? (he ? 'סיום' : 'Done') : (he ? 'הוספת אקורד' : 'Add a chord')}</TextBtn>
+      {/* The numbers: tap one to take it off every chord, tap again to bring it back */}
+      <div role="group" aria-label={he ? 'אילו מספרים להציג' : 'Which numbers to show'} dir="ltr" style={{ display: 'flex', justifyContent: 'center', gap: 8, flexWrap: 'wrap' }}>
+        {numbers.map(n => {
+          const on = shown.includes(n);
+          return (
+            <button key={n} onClick={() => toggle(n)} aria-pressed={on} className="gc-no-bar"
+              style={{
+                width: numbers.length > 5 ? 48 : 56, height: 48, borderRadius: 24, fontSize: 19, fontWeight: 700,
+                background: on ? (n === 1 ? T.primary : T.text) : 'rgba(255,255,255,0.08)',
+                color: on ? (n === 1 ? T.onPrimary : '#000') : T.textMuted,
+              }}>{n}</button>
+          );
+        })}
       </div>
-      {adding && picker}
     </div>
   );
 }

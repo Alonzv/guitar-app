@@ -222,19 +222,22 @@ function InSong() {
 
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <PlayButton onPlay={play} label={playing != null ? (he ? 'עצירה' : 'Stop') : (he ? 'נגנו' : 'Play')} />
+        <TextBtn onClick={() => setAdding(a => !a)} pressed={adding}>{adding ? (he ? 'סיום' : 'Done') : (he ? 'הוספת אקורד' : 'Add a chord')}</TextBtn>
+      </div>
+      {/* On its own line, kept free: the buttons above never move when it comes. */}
+      <div style={{ display: 'flex', justifyContent: 'center', minHeight: 50, marginTop: -8 }}>
         {changed && (
           <div role="radiogroup" aria-label={he ? 'איזו גרסה' : 'Which version'} style={{ display: 'flex', padding: 3, borderRadius: 25, background: 'rgba(255,255,255,0.08)' }}>
             {sideBtn('before', he ? 'מקור' : 'Original')}
             {sideBtn('after', he ? 'חדש' : 'New')}
           </div>
         )}
-        <TextBtn onClick={() => setAdding(a => !a)} pressed={adding}>{adding ? (he ? 'סיום' : 'Done') : (he ? 'הוספת אקורד' : 'Add a chord')}</TextBtn>
       </div>
       {adding && <AddChord onAdd={add} />}
 
       {here && (
         <SwapSheet name={here.chord.name} hint={hint} options={options} chosen={here.swap ?? null} onClose={close}
-          onPick={s => (here.swap === s.name ? back() : put(s.name, s.shape))} onBack={here.swap ? back : undefined} />
+          onPick={s => (here.swap === s.name ? back() : put(s.name, s.shape))} onBack={here.swap ? back : null} />
       )}
     </div>
   );

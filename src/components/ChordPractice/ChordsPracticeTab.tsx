@@ -19,15 +19,15 @@ import { useLang } from '../../contexts/LanguageContext';
 // flash; a second wrong on the same chord resets the streak). Colours come only
 // from the palette — never generic green/red.
 
-// Hard-coded theory content (do NOT generate) — names + formulas, en/he.
-const chordData: Record<string, { en: { name: string; formula: string }; he: { name: string; formula: string } }> = {
-  maj:  { en: { name: 'Major',        formula: '1-3-5' },    he: { name: 'מז׳ור',    formula: '1-3-5' } },
-  min:  { en: { name: 'Minor',        formula: '1-b3-5' },   he: { name: 'מינור',    formula: '1-b3-5' } },
-  maj7: { en: { name: 'Major 7',      formula: '1-3-5-7' },  he: { name: 'מז׳ור 7',  formula: '1-3-5-7' } },
-  min7: { en: { name: 'Minor 7',      formula: '1-b3-5-b7' },he: { name: 'מינור 7',  formula: '1-b3-5-b7' } },
-  dom7: { en: { name: 'Dominant 7',   formula: '1-3-5-b7' }, he: { name: 'דומיננט 7',formula: '1-3-5-b7' } },
-  dim:  { en: { name: 'Diminished',   formula: '1-b3-b5' },  he: { name: 'מוקטן',    formula: '1-b3-b5' } },
-  aug:  { en: { name: 'Augmented',    formula: '1-3-#5' },   he: { name: 'מוגדל',    formula: '1-3-#5' } },
+// Hard-coded theory content (do NOT generate) — names + formulas.
+const chordData: Record<string, { name: string; formula: string }> = {
+  maj:  { name: 'Major',        formula: '1-3-5' },
+  min:  { name: 'Minor',        formula: '1-b3-5' },
+  maj7: { name: 'Major 7',      formula: '1-3-5-7' },
+  min7: { name: 'Minor 7',      formula: '1-b3-5-b7' },
+  dom7: { name: 'Dominant 7',   formula: '1-3-5-b7' },
+  dim:  { name: 'Diminished',   formula: '1-b3-b5' },
+  aug:  { name: 'Augmented',    formula: '1-3-#5' },
 };
 const TONAL_SUFFIX: Record<string, string> = {
   maj: '', min: 'm', maj7: 'maj7', min7: 'm7', dom7: '7', dim: 'dim', aug: 'aug',
@@ -51,7 +51,7 @@ function makeChallenge(diff: Diff): Challenge {
     const notes = TonalChord.get(chordName).notes;
     if (!notes.length) continue;
     if (!notes.every(n => BANK.has(n))) continue;   // spelling must be answerable from the bank
-    const degrees = chordData[quality].en.formula.split('-');
+    const degrees = chordData[quality].formula.split('-');
     if (degrees.length !== notes.length) continue;
     // ascending MIDI for playback
     let prev = -Infinity;
@@ -173,8 +173,8 @@ export function ChordsPracticeTab({ desktop, mode, lead }: { desktop?: boolean; 
     }
   };
 
-  const qName = challenge ? chordData[challenge.quality][lang].name : '';
-  const formula = challenge ? chordData[challenge.quality].en.formula : '';
+  const qName = challenge ? chordData[challenge.quality].name : '';
+  const formula = challenge ? chordData[challenge.quality].formula : '';
 
   const he = lang === 'he';
   const t = {
@@ -228,14 +228,14 @@ export function ChordsPracticeTab({ desktop, mode, lead }: { desktop?: boolean; 
                     state={isAnswer ? 'right' : wrongPicks.has(optKey(opt)) ? 'wrong' : 'idle'}>
                     <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
                       <span dir="ltr">{opt.root}{TONAL_SUFFIX[opt.quality]}</span>
-                      <span style={{ fontSize: 13, fontWeight: 500, color: 'inherit', opacity: 0.7 }}>{chordData[opt.quality][lang].name}</span>
+                      <span style={{ fontSize: 13, fontWeight: 500, color: 'inherit', opacity: 0.7 }}>{chordData[opt.quality].name}</span>
                     </span>
                   </AnswerTile>
                 );
               })}
             </div>
             <Status good={revealed && wrongPicks.size < 2}>
-              {revealed && (wrongPicks.size < 2 ? t.done : <>{t.answer} <bdi dir="ltr">{earCh.root}{TONAL_SUFFIX[earCh.quality]}</bdi> · {chordData[earCh.quality][lang].name}</>)}
+              {revealed && (wrongPicks.size < 2 ? t.done : <>{t.answer} <bdi dir="ltr">{earCh.root}{TONAL_SUFFIX[earCh.quality]}</bdi> · {chordData[earCh.quality].name}</>)}
             </Status>
             {revealed && <WhiteButton wide onClick={() => startEar()}>{t.next}</WhiteButton>}
           </>

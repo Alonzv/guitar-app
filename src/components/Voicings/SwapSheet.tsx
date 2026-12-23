@@ -23,7 +23,8 @@ export function SwapSheet({ name, hint, options, chosen, onPick, onBack, onClose
   options: Swap[];
   chosen: string | null;
   onPick: (s: Swap) => void;
-  onBack?: () => void;
+  /** null: nothing to go back to yet; the button keeps its place, dimmed. */
+  onBack?: (() => void) | null;
   onClose: () => void;
 }) {
   const he = useLang().lang === 'he';
@@ -48,9 +49,9 @@ export function SwapSheet({ name, hint, options, chosen, onPick, onBack, onClose
           );
         })}
       </div>
-      {onBack && (
+      {onBack !== undefined && (
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: -10 }}>
-          <TextBtn onClick={onBack}><span>{he ? 'חזרה למקור' : 'Back to the original'}</span></TextBtn>
+          <TextBtn disabled={!onBack} onClick={() => onBack?.()}><span>{he ? 'חזרה למקור' : 'Back to the original'}</span></TextBtn>
         </div>
       )}
     </Sheet>

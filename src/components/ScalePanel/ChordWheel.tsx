@@ -71,7 +71,7 @@ export function ChordWheel({ desktop }: { desktop?: boolean }) {
 
   const root = (minor ? MINOR : MAJOR)[at];
   const chroma = Note.chroma(root) ?? 0;
-  const kind = minor ? (he ? 'מינור' : 'minor') : (he ? 'מז׳ור' : 'major');
+  const kind = minor ? 'Minor' : 'Major';
   const startAngle = (i: number) => -Math.PI / 2 - SLICE / 2 + i * SLICE;
   const onKey = (fn: () => void) => (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } };
 
@@ -87,7 +87,7 @@ export function ChordWheel({ desktop }: { desktop?: boolean }) {
     return (
       <g key={`${inner}${i}`}>
         <path d={inner ? arcPath(sa, R_I_O, R_I_I) : arcPath(sa, R_O_O, R_O_I)} role="button" tabIndex={0} aria-pressed={isKey}
-          aria-label={`${prettyNote(inner ? MINOR[i] : MAJOR[i])} ${inner ? (he ? 'מינור' : 'minor') : (he ? 'מז׳ור' : 'major')}`}
+          aria-label={`${prettyNote(inner ? MINOR[i] : MAJOR[i])} ${inner ? 'Minor' : 'Major'}`}
           fill={isKey ? T.primary : role ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.04)'} stroke="#000" strokeWidth={3} strokeLinejoin="round"
           style={{ cursor: 'pointer', transition: 'fill 500ms ease' }} onClick={pick} onKeyDown={onKey(pick)} />
         <g style={{ pointerEvents: 'none', transform: `rotate(${-turn}deg)`, transformOrigin: `${mid.x}px ${mid.y}px`, transformBox: 'view-box', transition: WHEEL_TURN }}>
@@ -142,7 +142,7 @@ export function ChordWheel({ desktop }: { desktop?: boolean }) {
           <Chips label={he ? 'תו השורש' : 'Root note'} cols={6} value={String(chroma)} onChange={i => goKey(Number(i), minor)}
             items={KEY_ROOTS.map((_, i) => ({ id: String(i), label: prettyNote(keyRoot(i, minor)) }))} />
           <Chips label={he ? 'סוג' : 'Type'} cols={2} value={minor ? 'minor' : 'major'} onChange={m => goKey(chroma, m === 'minor')}
-            items={[{ id: 'major', label: he ? 'מז׳ור' : 'Major' }, { id: 'minor', label: he ? 'מינור' : 'Minor' }]} />
+            items={[{ id: 'major', label: 'Major' }, { id: 'minor', label: 'Minor' }]} />
         </Sheet>
       )}
     </div>

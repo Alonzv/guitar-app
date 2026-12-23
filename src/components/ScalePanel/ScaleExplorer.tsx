@@ -127,7 +127,7 @@ export function ScaleExplorer({ desktop }: { desktop?: boolean } = {}) {
       <div ref={titleRef} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
         <ScaleTitle root={prettyNote(tonic)} kind={scaleLabel(type)} label={he ? 'בחירת סולם' : 'Choose a scale'} onClick={() => setChoosing(true)} desktop={desktop} />
 
-        <div dir="ltr" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', columnGap: 14, rowGap: 4 }}>
+        <div dir="ltr" style={desktop ? { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14 } : { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minHeight: 76 }}>
           <div role="group" aria-label={he ? 'תווי הסולם' : 'The scale\u2019s notes'} style={{ display: 'flex' }}>
             {scale.notes.map((n, i) => (
               <button key={i} aria-pressed={only === i} className="gc-no-bar gc-notation"
@@ -141,7 +141,7 @@ export function ScaleExplorer({ desktop }: { desktop?: boolean } = {}) {
           </div>
           {relative && (
             <>
-              <span aria-hidden style={{ width: 1, height: 18, background: 'rgba(255,255,255,0.28)' }} />
+              {desktop && <span aria-hidden style={{ width: 1, height: 18, background: 'rgba(255,255,255,0.28)' }} />}
               <button onClick={() => { go(relative.root, relative.type); previewRun(octave(relative.root, relative.type)); }} className="gc-no-bar gc-notation"
                 aria-label={`${RELATIVE[type] ? (he ? 'הסולם הרלטיבי' : 'Relative scale') : (he ? 'סולם האם' : 'Parent scale')}: ${prettyNote(spelledScale(relative.root, relative.type).notes[0])} ${scaleLabel(relative.type)}`}
                 style={{ height: 36, padding: '0 6px', borderRadius: 18, fontSize: 17, fontWeight: 500, color: T.textMuted }}>

@@ -42,6 +42,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+
   const value = useMemo(() => ({ lang, setLang, rtl: lang === 'he' }), [lang, setLang]);
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }

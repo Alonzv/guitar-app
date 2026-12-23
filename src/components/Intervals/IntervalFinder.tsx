@@ -107,10 +107,9 @@ export function IntervalFinder({ desktop }: { desktop?: boolean }) {
           </span>
           <span aria-hidden style={{ display: 'flex', flex: 'none', color: T.textMuted }}>{icon(<path d="m6 9 6 6 6-6" />, desktop ? 28 : 22)}</span>
         </button>
-        <div aria-live="polite" aria-atomic="true" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: he ? 84 : 54 }}>
+        <div aria-live="polite" aria-atomic="true" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 54 }}>
           {pair ? (
             <>
-              {he && <span style={{ fontSize: 20, lineHeight: '24px', fontWeight: 600 }}>{info.he}</span>}
               <span style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 17, lineHeight: '24px', fontWeight: 600 }}>
                 <bdi dir="ltr" className="gc-notation">{spelled.join(' · ')}</bdi>
                 <span aria-hidden style={{ width: 1, height: 16, background: 'rgba(255,255,255,0.28)' }} />
@@ -142,10 +141,9 @@ export function IntervalFinder({ desktop }: { desktop?: boolean }) {
               const on = pair && semis === i + 1;
               return (
                 <button key={v.en} role="radio" aria-checked={on} onClick={() => choose(from, i + 1)} className="gc-no-bar"
-                  style={{ minHeight: he ? 56 : 44, padding: '6px 16px', borderRadius: 22, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 1,
+                  style={{ minHeight: 44, padding: '6px 16px', borderRadius: 22, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 1,
                     background: on ? T.text : 'rgba(255,255,255,0.08)', color: on ? '#000' : T.text }}>
                   <span style={{ fontSize: 16, fontWeight: 600 }}>{v.en}</span>
-                  {he && <span style={{ fontSize: 13, opacity: 0.65 }}>{v.he}</span>}
                 </button>
               );
             })}
