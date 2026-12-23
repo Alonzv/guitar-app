@@ -1,58 +1,35 @@
-import React, { useState } from 'react';
-import { Key } from '@tonaljs/tonal';
+import { useState } from 'react';
+import { Note } from '@tonaljs/tonal';
 import { T } from '../../theme';
 import { useLang } from '../../contexts/LanguageContext';
-import { Fold, Chips, icon } from '../ChordBuilder/Stage';
+import { Chips, icon } from '../ChordBuilder/Stage';
 import { StopActions } from '../Transit/StopActions';
-import { formatChordName } from '../../utils/chordIdentifier';
-import { playChord } from '../../utils/audioPlayback';
-import { findChordVoicings } from '../../utils/chordVoicings';
-import { previewVoicing } from '../../utils/previewSound';
+import { Sheet } from '../Workspace/Sheet';
 import { pickOne } from '../../utils/random';
+import { prettyNote } from '../../utils/dotLabels';
+import { KEY_ROOTS, keyRoot } from '../../utils/melodyChords';
 
-// ── Music data ─────────────────────────────────────────────────────────────────
-const ALL_ROOTS = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+// ── Circle of fifths ───────────────────────────────────────────────────────────
+// Tap a note and the wheel turns it to the top: it is the key now, and the
+// chords that belong to it light up around it. The middle opens the full choice.
 
-const COF_ORDER  = ['C','G','D','A','E','B','F#','Db','Ab','Eb','Bb','F'];
-const COF_MINOR  = ['Am','Em','Bm','F#m','C#m','G#m','Ebm','Bbm','Fm','Cm','Gm','Dm'];
+const MAJOR = ['C','G','D','A','E','B','F#','Db','Ab','Eb','Bb','F'];
+const MINOR = ['A','E','B','F#','C#','G#','Eb','Bb','F','C','G','D'];
 
-type Func = 'tonic' | 'subdominant' | 'dominant';
-type Mode = 'major' | 'minor';
+/** The key's chords by their distance from it round the circle: [outer ring, inner ring]. */
+const ROLES: Record<'major' | 'minor', [Record<number, string>, Record<number, string>]> = {
+  major: [{ 0: 'I', 11: 'IV', 1: 'V' }, { 0: 'vi', 11: 'ii', 1: 'iii', 2: 'vii°' }],
+  minor: [{ 0: 'III', 11: 'VI', 1: 'VII' }, { 0: 'i', 11: 'iv', 1: 'v', 2: 'ii°' }],
+};
 
-
-interface HLInfo { chord: string; roman: string; func: Func }
-
-// Compute outer/inner ring highlights from CoF position + mode.
-// Uses Key.majorKey(COF_ORDER[P]) as the relative-major basis for both modes.
-function computeHighlights(cofIdx: number, mode: Mode) {
-  const outer = new Map<number, HLInfo>();
-  const inner = new Map<number, HLInfo>();
-  const P = cofIdx;
-  const t = Key.majorKey(COF_ORDER[P]).triads;
-
-  if (mode === 'major') {
-    outer.set(P,          { chord: t[0], roman: 'I',    func: 'tonic'       });
-    outer.set((P+11)%12,  { chord: t[3], roman: 'IV',   func: 'subdominant' });
-    outer.set((P+1)%12,   { chord: t[4], roman: 'V',    func: 'dominant'    });
-    inner.set(P,          { chord: t[5], roman: 'vi',   func: 'tonic'       });
-    inner.set((P+11)%12,  { chord: t[1], roman: 'ii',   func: 'subdominant' });
-    inner.set((P+1)%12,   { chord: t[2], roman: 'iii',  func: 'tonic'       });
-    inner.set((P+2)%12,   { chord: t[6], roman: 'vii°', func: 'dominant'    });
-  } else {
-    inner.set(P,          { chord: t[5], roman: 'i',    func: 'tonic'       });
-    inner.set((P+11)%12,  { chord: t[1], roman: 'iv',   func: 'subdominant' });
-    inner.set((P+1)%12,   { chord: t[2], roman: 'v',    func: 'dominant'    });
-    inner.set((P+2)%12,   { chord: t[6], roman: 'ii°',  func: 'subdominant' });
-    outer.set(P,          { chord: t[0], roman: 'III',  func: 'tonic'       });
-    outer.set((P+11)%12,  { chord: t[3], roman: 'VI',   func: 'subdominant' });
-    outer.set((P+1)%12,   { chord: t[4], roman: 'VII',  func: 'dominant'    });
-  }
-  return { outerMap: outer, innerMap: inner };
-}
-
-// The wheel turns the new key to the top; its labels turn back by the same
-// amount on the same curve, so they stay upright all the way round.
+// The labels turn back by the same amount on the same curve, so they stay
+// upright all the way round.
 const WHEEL_TURN = 'transform 0.7s cubic-bezier(0.37, 0, 0.63, 1)';
+/** The nearest turn that brings slice `i` to the top. */
+const turnTo = (from: number, i: number) => {
+  const d = (((-i * 30 - from) % 360) + 540) % 360 - 180;
+  return from + d;
+};
 
 // ── Geometry ───────────────────────────────────────────────────────────────────
 const SIZE   = 380;
@@ -80,279 +57,94 @@ function midPt(startAngle: number, r: number) {
   return { x: CX + r * Math.cos(a), y: CY + r * Math.sin(a) };
 }
 
-const OPEN_FREQS = [82.41, 110.0, 146.83, 196.0, 246.94, 329.63];
-
-
-// Conversion maps
-const SHARP_TO_COF:   Record<string, string> = { 'C#':'Db', 'D#':'Eb', 'G#':'Ab', 'A#':'Bb' };
-const FLAT_TO_SHARP:  Record<string, string> = { 'Db':'C#', 'Eb':'D#', 'Ab':'G#', 'Bb':'A#' };
-// D# → Ebm and A# → Bbm because COF_MINOR uses flat spelling for those
-const SHARP_TO_MINOR: Record<string, string> = { 'D#': 'Ebm', 'A#': 'Bbm' };
-
-interface Props {
-  desktop?: boolean;
-}
-
-export const ChordWheel: React.FC<Props> = ({ desktop }) => {
+export function ChordWheel({ desktop }: { desktop?: boolean }) {
   const { lang } = useLang();
   const he = lang === 'he';
-  const [root, setRoot] = useState<string>('C');
-  const [mode, setMode] = useState<Mode>('major');
+  const [at, setAt] = useState(0);            // the key's place on the circle
+  const [minor, setMinor] = useState(false);
+  const [turn, setTurn] = useState(0);
+  const [choosing, setChoosing] = useState(false);
 
-  // CoF position index (0-11)
-  const cofRoot  = COF_ORDER.includes(root) ? root : (SHARP_TO_COF[root] ?? root);
-  const cofIdx   = mode === 'major'
-    ? COF_ORDER.indexOf(cofRoot)
-    : COF_MINOR.indexOf(SHARP_TO_MINOR[root] ?? (root + 'm'));
+  const go = (i: number, m: boolean) => { setAt(i); setMinor(m); setTurn(t => turnTo(t, i)); };
+  const goKey = (chroma: number, m: boolean) => go((m ? MINOR : MAJOR).findIndex(n => Note.chroma(n) === chroma), m);
+  const roll = () => go(pickOne(MAJOR.map((_, i) => i).filter(i => i !== at)), pickOne([true, false]));
 
-  const { outerMap, innerMap } = computeHighlights(Math.max(0, cofIdx), mode);
-
-  const rotationDeg = cofIdx >= 0 ? -(cofIdx * 30) : 0;
-
-  const getVoicing = (chordName: string) => {
-    const stdTuning = ['E2','A2','D3','G3','B3','E4'];
-    const voicings  = findChordVoicings(chordName, 4, stdTuning);
-    return voicings[0] ?? [];
-  };
-
-  // ── The chord you tapped ─────────────────────────────────────────────────
-  // A slice plays its chord and shows its name under the wheel. The
-  // key is chosen below the wheel (major/minor and the twelve keys).
-  const [picked, setPicked] = useState<{ chord: string; ring: 'outer' | 'inner'; i: number } | null>(null);
-  const [seenPickKey, setSeenPickKey] = useState(`${root}:${mode}`);
-  if (seenPickKey !== `${root}:${mode}`) { setSeenPickKey(`${root}:${mode}`); setPicked(null); }
-
-  const handlePlayChord = (chordName: string) => {
-    const fp = getVoicing(chordName);
-    if (fp.length) playChord(fp, OPEN_FREQS, 0);
-  };
-  const pick = (chord: string, ring: 'outer' | 'inner', i: number) => {
-    setPicked({ chord, ring, i });
-    handlePlayChord(chord);
-  };
-
-  const roll = () => {
-    const r = pickOne(ALL_ROOTS);
-    const m = pickOne<Mode>(['major', 'minor']);
-    setRoot(r); setMode(m); hearKey(r, m);
-  };
-
-  // Choosing a key sounds its tonic chord.
-  const hearKey = (r: string, m: Mode) => {
-    const fp = getVoicing(m === 'minor' ? `${r}m` : r);
-    if (fp.length) previewVoicing(fp, OPEN_FREQS);
-  };
-
+  const root = (minor ? MINOR : MAJOR)[at];
+  const chroma = Note.chroma(root) ?? 0;
+  const kind = minor ? (he ? 'מינור' : 'minor') : (he ? 'מז׳ור' : 'major');
   const startAngle = (i: number) => -Math.PI / 2 - SLICE / 2 + i * SLICE;
+  const onKey = (fn: () => void) => (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } };
 
-  // ── The wheel: an ink line drawing. The key you are in is the one cobalt
-  // slice; its other chords are drawn in ink; the rest of the circle is grey.
-  const wheelSvg = (
-    <svg viewBox={`-10 -10 ${SIZE + 20} ${SIZE + 20}`} role="group" aria-label={he ? 'מעגל החמישיות' : 'Circle of fifths'}
-      style={{ display: 'block', width: '100%', maxWidth: SIZE + 20 }}>
-      <g style={{
-        transform: `rotate(${rotationDeg}deg)`,
-        transformOrigin: `${CX}px ${CY}px`,
-        transformBox: 'view-box',
-        transition: WHEEL_TURN,
-        willChange: 'transform',
-      } as React.CSSProperties}>
-        {Array.from({ length: TOTAL }, (_, i) => {
-          const sa        = startAngle(i);
-          const outerInfo = outerMap.get(i);
-          const innerInfo = innerMap.get(i);
-          const oKey      = mode === 'major' && i === cofIdx;
-          const iKey      = mode === 'minor' && i === cofIdx;
-          const mp_o      = midPt(sa, (R_O_O + R_O_I) / 2);
-          const mp_i      = midPt(sa, (R_I_O + R_I_I) / 2);
-          const textRot   = -rotationDeg;
-
-          // Root names for click handlers
-          const cofNote       = COF_ORDER[i];
-          const selectRoot    = ALL_ROOTS.includes(cofNote) ? cofNote : (FLAT_TO_SHARP[cofNote] ?? cofNote);
-          const minorName     = COF_MINOR[i];
-          const minorRootCof  = minorName.slice(0, -1); // strip 'm'
-          const minorSelectRoot = ALL_ROOTS.includes(minorRootCof) ? minorRootCof : (FLAT_TO_SHARP[minorRootCof] ?? minorRootCof);
-          // In the key, a slice plays the key's own chord there (the vii° is
-          // diminished); outside it, the plain major or minor chord.
-          const outerChord = outerInfo?.chord ?? selectRoot;
-          const innerChord = innerInfo?.chord ?? `${minorSelectRoot}m`;
-          const pickMajor = () => pick(outerChord, 'outer', i);
-          const pickMinor = () => pick(innerChord, 'inner', i);
-          const oPicked = picked?.ring === 'outer' && picked.i === i;
-          const iPicked = picked?.ring === 'inner' && picked.i === i;
-          const keyDown = (fn: () => void) => (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } };
-          const ink = (info: HLInfo | undefined, key: boolean, on: boolean) => on ? '#000' : key ? T.onPrimary : info ? T.text : T.textMuted;
-          // Slices are soft tiles: the key purple, its chords lit, the rest faint; the tapped one white.
-          const fillOf = (info: HLInfo | undefined, key: boolean, on: boolean) => on ? T.text : key ? T.primary : info ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.04)';
-
-          return (
-            <g key={i}>
-              {/* Outer arc — tap to set major key */}
-              <path
-                d={arcPath(sa, R_O_O, R_O_I)} role="button" tabIndex={0} aria-pressed={oPicked}
-                aria-label={`${he ? 'נגן' : 'Play'} ${outerChord}`}
-                fill={fillOf(outerInfo, oKey, oPicked)} stroke="#000" strokeWidth={3} strokeLinejoin="round"
-                style={{ cursor: 'pointer', transition: 'fill 220ms ease' }}
-                onClick={pickMajor} onKeyDown={keyDown(pickMajor)}
-              />
-              {/* Inner arc — tap to set minor key */}
-              <path
-                d={arcPath(sa, R_I_O, R_I_I)} role="button" tabIndex={0} aria-pressed={iPicked}
-                aria-label={`${he ? 'נגן' : 'Play'} ${innerChord}`}
-                fill={fillOf(innerInfo, iKey, iPicked)} stroke="#000" strokeWidth={3} strokeLinejoin="round"
-                style={{ cursor: 'pointer', transition: 'fill 220ms ease' }}
-                onClick={pickMinor} onKeyDown={keyDown(pickMinor)}
-              />
-
-              {/* Outer text group — counter-rotated to stay upright */}
-              <g style={{
-                pointerEvents: 'none',
-                transform: `rotate(${textRot}deg)`, transformOrigin: `${mp_o.x}px ${mp_o.y}px`, transformBox: 'view-box',
-                transition: WHEEL_TURN,
-              } as React.CSSProperties}>
-                <text
-                  x={mp_o.x} y={outerInfo ? mp_o.y - 5 : mp_o.y}
-                  textAnchor="middle" dominantBaseline="middle"
-                  fontSize={outerInfo ? 17 : 13} fontWeight={outerInfo ? 700 : 500}
-                  fontFamily="var(--su-display)"
-                  fill={ink(outerInfo, oKey, oPicked)}
-                >
-                  {cofNote}
-                </text>
-                {outerInfo && (
-                  <text
-                    x={mp_o.x} y={mp_o.y + 10}
-                    textAnchor="middle" dominantBaseline="middle"
-                    fontSize={10} fontWeight={500} fontStyle="italic" fontFamily="'New York', ui-serif, Georgia, serif"
-                    fill={ink(outerInfo, oKey, oPicked)}
-                  >
-                    {outerInfo.roman}
-                  </text>
-                )}
-              </g>
-
-              {/* Inner text group — counter-rotated to stay upright */}
-              <g style={{
-                pointerEvents: 'none',
-                transform: `rotate(${textRot}deg)`, transformOrigin: `${mp_i.x}px ${mp_i.y}px`, transformBox: 'view-box',
-                transition: WHEEL_TURN,
-              } as React.CSSProperties}>
-                <text
-                  x={mp_i.x} y={innerInfo ? mp_i.y - 5 : mp_i.y}
-                  textAnchor="middle" dominantBaseline="middle"
-                  fontSize={innerInfo ? 14 : 11} fontWeight={innerInfo ? 700 : 500}
-                  fontFamily="var(--su-display)"
-                  fill={ink(innerInfo, iKey, iPicked)}
-                >
-                  {minorName}
-                </text>
-                {innerInfo && (
-                  <text
-                    x={mp_i.x} y={mp_i.y + 9}
-                    textAnchor="middle" dominantBaseline="middle"
-                    fontSize={9} fontWeight={500} fontStyle="italic" fontFamily="'New York', ui-serif, Georgia, serif"
-                    fill={ink(innerInfo, iKey, iPicked)}
-                  >
-                    {innerInfo.roman}
-                  </text>
-                )}
-              </g>
-            </g>
-          );
-        })}
-
-      </g>
-
-      {/* The key's marker — fixed at the top, outside the outer ring for major,
-          inside the inner ring for minor */}
-      {cofIdx >= 0 && (() => {
-        const arcR = mode === 'major' ? R_O_O + 7 : R_I_I - 7;
-        const sa   = -Math.PI / 2 - SLICE / 2 + GAP;
-        const ea   = -Math.PI / 2 + SLICE / 2 - GAP;
-        const p1   = polar(sa, arcR);
-        const p2   = polar(ea, arcR);
-        return (
-          <path d={`M${p1.x} ${p1.y} A${arcR} ${arcR} 0 0 1 ${p2.x} ${p2.y}`} fill="none" stroke={T.text} strokeWidth={3} strokeLinecap="round" />
-        );
-      })()}
-
-      {/* Center label */}
-      <text x={CX} y={CY + 6} textAnchor="middle" fontSize={46} fontWeight={700} letterSpacing="-1.5"
-        fontFamily="var(--su-display)" fill={T.text}>{root}</text>
-      <text x={CX} y={CY + 28} textAnchor="middle" fontSize={13} fontWeight={500}
-        fill={T.textMuted} fontFamily="var(--gc-font)">
-        {mode === 'major' ? (he ? 'מז׳ור' : 'Major') : (he ? 'מינור' : 'Minor')}
-      </text>
-    </svg>
-  );
-
-  // Under the wheel: the chord you tapped.
-  const pickedRow = (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 14, minHeight: 76, borderRadius: 26, background: T.bgCard, padding: '12px 14px 12px 20px' }}>
-      <span aria-live="polite" style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-        {picked ? (
-          <>
-            <span className="gc-notation" dir="ltr" style={{ fontFamily: 'var(--su-display)', fontSize: 30, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.1, alignSelf: 'flex-start' }}>{formatChordName(picked.chord)}</span>
-            <span style={{ fontSize: 13, color: T.textMuted }}>{he ? 'הקישו שוב כדי לשמוע' : 'Tap it again to hear it'}</span>
-          </>
-        ) : (
-          <span style={{ fontSize: 15, color: T.textMuted }}>{he ? 'הקישו על אקורד בגלגל כדי לשמוע אותו' : 'Tap a chord on the wheel to hear it'}</span>
-        )}
-      </span>
-    </div>
-  );
-
-  const [open, setOpen] = useState(false);
-  const keyControls = (
-    <Fold title={he ? 'בחירת סולם' : 'Choose a key'} open={open} onToggle={() => setOpen(o => !o)}
-      summary={<span dir="ltr">{root.replace('#', '♯')} {mode === 'major' ? (he ? 'מז׳ור' : 'major') : (he ? 'מינור' : 'minor')}</span>}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <Chips label={he ? 'סוג' : 'Quality'} value={mode} onChange={m => { setMode(m); hearKey(root, m); }}
-          items={[{ id: 'major' as Mode, label: he ? 'מז׳ור' : 'Major' }, { id: 'minor' as Mode, label: he ? 'מינור' : 'Minor' }]} />
-        <Chips label={he ? 'טוניקה' : 'Key'} cols={6} value={root} onChange={n => { setRoot(n); hearKey(n, mode); }}
-          items={ALL_ROOTS.map(n => ({ id: n, label: n.replace('#', '♯') }))} />
-      </div>
-    </Fold>
-  );
-
-  const toolbar = (
-    <StopActions>
-      <button onClick={roll} className="lg lg-circle gc-no-bar" aria-label={he ? 'סולם אקראי' : 'Random key'} style={{ color: T.text }}>
-        {icon(<><rect x="4" y="4" width="16" height="16" rx="4" /><circle cx="9" cy="9" r="0.6" fill="currentColor" /><circle cx="15" cy="15" r="0.6" fill="currentColor" /><circle cx="15" cy="9" r="0.6" fill="currentColor" /><circle cx="9" cy="15" r="0.6" fill="currentColor" /></>)}
-      </button>
-    </StopActions>
-  );
-  const hint = <span style={{ fontSize: 13, color: T.textMuted, textAlign: 'center' }}>{he ? 'האקורדים המוארים שייכים לסולם. המספרים מראים את התפקיד של כל אחד.' : 'The lit chords belong to the key. The numbers show each one\'s role.'}</span>;
-
-  const wheel = (
-    <div dir="ltr" style={{ width: '100%', maxWidth: desktop ? 520 : 360, margin: '0 auto' }}>
-      {wheelSvg}
-    </div>
-  );
-
-  if (desktop) {
+  const slice = (i: number, inner: boolean) => {
+    const sa = startAngle(i);
+    const role = ROLES[minor ? 'minor' : 'major'][inner ? 1 : 0][(i - at + 12) % 12];
+    const isKey = inner === minor && i === at;
+    // Inside the key this one is diminished, not minor.
+    const name = inner ? `${prettyNote(MINOR[i])}${role?.endsWith('°') ? '°' : 'm'}` : prettyNote(MAJOR[i]);
+    const mid = midPt(sa, inner ? (R_I_O + R_I_I) / 2 : (R_O_O + R_O_I) / 2);
+    const ink = isKey ? T.onPrimary : role ? T.text : T.textMuted;
+    const pick = () => go(i, inner);
     return (
-      <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-        {toolbar}
-        {keyControls}
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 520px) minmax(280px, 1fr)', gap: 40, alignItems: 'center' }}>
-          {wheel}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {pickedRow}
-            {hint}
-          </div>
-        </div>
-      </div>
+      <g key={`${inner}${i}`}>
+        <path d={inner ? arcPath(sa, R_I_O, R_I_I) : arcPath(sa, R_O_O, R_O_I)} role="button" tabIndex={0} aria-pressed={isKey}
+          aria-label={`${prettyNote(inner ? MINOR[i] : MAJOR[i])} ${inner ? (he ? 'מינור' : 'minor') : (he ? 'מז׳ור' : 'major')}`}
+          fill={isKey ? T.primary : role ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.04)'} stroke="#000" strokeWidth={3} strokeLinejoin="round"
+          style={{ cursor: 'pointer', transition: 'fill 500ms ease' }} onClick={pick} onKeyDown={onKey(pick)} />
+        <g style={{ pointerEvents: 'none', transform: `rotate(${-turn}deg)`, transformOrigin: `${mid.x}px ${mid.y}px`, transformBox: 'view-box', transition: WHEEL_TURN }}>
+          <text x={mid.x} y={role ? mid.y - 5 : mid.y} textAnchor="middle" dominantBaseline="middle" fontFamily="var(--su-display)"
+            fontSize={(inner ? 11 : 13) + (role ? (inner ? 3 : 4) : 0)} fontWeight={role ? 700 : 500} fill={ink}>{name}</text>
+          {role && (
+            <text x={mid.x} y={mid.y + (inner ? 9 : 10)} textAnchor="middle" dominantBaseline="middle" fontSize={inner ? 9 : 10} fontWeight={500}
+              fontStyle="italic" fontFamily="'New York', ui-serif, Georgia, serif" fill={ink}>{role}</text>
+          )}
+        </g>
+      </g>
     );
-  }
+  };
+
+  // The key's marker stays at the top: outside the outer ring for major, inside the inner one for minor.
+  const arcR = minor ? R_I_I - 7 : R_O_O + 7;
+  const p1 = polar(startAngle(0) + GAP, arcR), p2 = polar(startAngle(1) - GAP, arcR);
+
   return (
-    <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      {toolbar}
-      {keyControls}
-      {wheel}
-      {hint}
-      {pickedRow}
+    <div className="su-in" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18 }}>
+      <StopActions>
+        <button onClick={roll} className="lg lg-circle gc-no-bar" aria-label={he ? 'סולם אקראי' : 'Random key'} style={{ color: T.text }}>
+          {icon(<><rect x="4" y="4" width="16" height="16" rx="4" /><circle cx="9" cy="9" r="0.6" fill="currentColor" /><circle cx="15" cy="15" r="0.6" fill="currentColor" /><circle cx="15" cy="9" r="0.6" fill="currentColor" /><circle cx="9" cy="15" r="0.6" fill="currentColor" /></>)}
+        </button>
+      </StopActions>
+
+      <svg viewBox={`-10 -10 ${SIZE + 20} ${SIZE + 20}`} role="group" aria-label={he ? 'מעגל החמישיות' : 'Circle of fifths'} direction="ltr"
+        style={{ display: 'block', width: '100%', maxWidth: desktop ? 580 : 420 }}>
+        <g style={{ transform: `rotate(${turn}deg)`, transformOrigin: `${CX}px ${CY}px`, transformBox: 'view-box', transition: WHEEL_TURN, willChange: 'transform' }}>
+          {MAJOR.map((_, i) => slice(i, false))}
+          {MINOR.map((_, i) => slice(i, true))}
+        </g>
+        <path d={`M${p1.x} ${p1.y} A${arcR} ${arcR} 0 0 1 ${p2.x} ${p2.y}`} fill="none" stroke={T.text} strokeWidth={3} strokeLinecap="round" />
+
+        {/* The middle: the key, and the way to choose another */}
+        <g role="button" tabIndex={0} aria-haspopup="dialog" aria-label={`${he ? 'בחירת סולם' : 'Choose a key'}: ${prettyNote(root)} ${kind}`}
+          onClick={() => setChoosing(true)} onKeyDown={onKey(() => setChoosing(true))} style={{ cursor: 'pointer' }}>
+          <circle cx={CX} cy={CY} r={56} fill="rgba(255,255,255,0.08)" />
+          <text x={CX} y={CY + 6} textAnchor="middle" fontSize={42} fontWeight={700} letterSpacing="-1.5" fontFamily="var(--su-display)" fill={T.text}>{prettyNote(root)}</text>
+          <text x={CX} y={CY + 25} textAnchor="middle" fontSize={13} fontWeight={500} fill={T.textMuted} fontFamily="var(--gc-font)">{kind}</text>
+          <path d={`M${CX - 5} ${CY + 36} l5 5 l5 -5`} fill="none" stroke={T.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      </svg>
+
+      <span style={{ fontSize: 14, color: T.textMuted, textAlign: 'center' }}>
+        {he ? 'הקישו על תו כדי לעבור אליו. האקורדים המוארים שייכים לסולם.' : 'Tap a note to move to it. The lit chords belong to the key.'}
+      </span>
+
+      {choosing && (
+        <Sheet onClose={() => setChoosing(false)} maxWidth={400} title={he ? 'בחירת סולם' : 'Choose a key'}>
+          <Chips label={he ? 'סוג' : 'Type'} cols={2} value={minor ? 'minor' : 'major'} onChange={m => goKey(chroma, m === 'minor')}
+            items={[{ id: 'major', label: he ? 'מז׳ור' : 'Major' }, { id: 'minor', label: he ? 'מינור' : 'Minor' }]} />
+          {/* Choosing the note closes the window, so the turn is seen. */}
+          <Chips label={he ? 'תו השורש' : 'Root note'} cols={6} value={String(chroma)} onChange={i => { goKey(Number(i), minor); setChoosing(false); }}
+            items={KEY_ROOTS.map((_, i) => ({ id: String(i), label: prettyNote(keyRoot(i, minor)) }))} />
+        </Sheet>
+      )}
     </div>
   );
-};
+}

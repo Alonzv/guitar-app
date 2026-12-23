@@ -123,12 +123,12 @@ export const HELP: Record<string, HelpEntry> = {
   },
   'scales:wheel': {
     en: {
-      title: 'Chord Wheel',
-      body: 'The circle of fifths as an interactive wheel: see related keys, their diatonic chords and how they connect. Tap a chord to hear it.',
+      title: 'Circle of Fifths',
+      body: 'Tap a note and the wheel turns it to the top: that is your key. The lit chords are the ones that belong to it, and the numeral under each is its place in the key: I is home, V pulls back to it. The outer ring is major, the inner one minor. Tap the middle to choose any key, major or minor.',
     },
     he: {
-      title: 'גלגל האקורדים',
-      body: 'מעגל הקווינטות כגלגל אינטראקטיבי: רואים טוניקות קרובות, האקורדים הדיאטוניים שלהן והקשרים ביניהם. הקשה על אקורד משמיעה אותו.',
+      title: 'מעגל החמישיות',
+      body: 'הקישו על תו והגלגל יסתובב כך שהוא למעלה: זה הסולם שלכם. האקורדים המוארים שייכים אליו, והמספר מתחת לכל אחד הוא המקום שלו בסולם: I הוא הבית, V מושך חזרה אליו. הטבעת החיצונית מז׳ורית והפנימית מינורית. הקשה על האמצע פותחת בחירה של כל סולם, מז׳ור או מינור.',
     },
   },
 
