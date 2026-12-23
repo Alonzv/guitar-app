@@ -11,9 +11,11 @@ import { TextBtn } from '../ChordBuilder/Stage';
 import { buildChromaColorMap } from '../ChordBuilder/chordColors';
 import { MiniFretboard } from '../Fretboard/MiniFretboard';
 import { Sheet } from '../Workspace/Sheet';
+import { fitFrame, fitText } from './fitFrame';
 
 // The window over one chord: the same chord in other colours. A tap plays one;
-// `chosen` is what stands there now.
+// `chosen` is what stands there now. The frame says how a colour sits with the
+// rest of the song, from green to red.
 
 export function SwapSheet({ name, hint, options, chosen, onPick, onBack, onClose }: {
   name: string;
@@ -34,10 +36,10 @@ export function SwapSheet({ name, hint, options, chosen, onPick, onBack, onClose
           const on = chosen === s.name;
           const colors = buildChromaColorMap(withoutBass(s.name));
           return (
-            <button key={s.name} aria-pressed={on} onClick={() => onPick(s)} className="gc-no-bar"
+            <button key={s.name} aria-pressed={on} aria-label={formatChordName(s.name) + fitText(s.fit, he)} onClick={() => onPick(s)} className="gc-no-bar"
               style={{
-                borderRadius: 18, padding: '10px 6px', minWidth: 0, color: T.text, background: on ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
-                boxShadow: on ? `inset 0 0 0 2px ${T.text}` : undefined, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
+                borderRadius: 18, padding: '10px 6px', minWidth: 0, color: T.text, background: on ? 'rgba(255,255,255,0.26)' : 'rgba(255,255,255,0.06)',
+                boxShadow: fitFrame(s.fit) ?? (on ? `inset 0 0 0 2px ${T.text}` : undefined), transition: 'background 200ms ease, box-shadow 200ms ease', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
               }}>
               <span className="gc-notation" style={{ fontSize: s.name.length > 6 ? 15 : 18, fontWeight: 700, lineHeight: '24px', whiteSpace: 'nowrap' }}>{formatChordName(s.name)}</span>
               <MiniFretboard voicing={s.shape} tuning={tuning.notes} plain

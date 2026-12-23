@@ -5,12 +5,15 @@ import type { Key } from './melodyChords';
 
 // ── Other colours for the chord you have ─────────────────────────────────────
 // The chord stays itself (same root, still major or minor); what changes is the
-// note or two on top, or the bass. A colour is offered only when its new notes
-// belong to the key and connect to the chords beside it: held over from the one
-// before, already there for the one after, or a step away from it. Everything is
-// worked out here, and only shapes a hand can hold get through.
+// note or two on top, or the bass. Each colour is measured against the song as it
+// stands now: its new notes held over from the chord before, already there for
+// the one after or a step away from it, and in the spirit of the other colours
+// chosen. Everything is worked out here, and only shapes a hand can hold get
+// through.
 
-export interface Swap { name: string; shape: FretPosition[] }
+/** How a colour sits with the rest of the song. */
+export type Fit = 'good' | 'part' | 'bad';
+export interface Swap { name: string; shape: FretPosition[]; fit: Fit | null }
 
 const pc = (n: number) => ((n % 12) + 12) % 12;
 const chroma = (n: string) => Note.chroma(n) ?? 0;
@@ -95,17 +98,20 @@ const COLORS: Record<string, string[]> = {
   sus4: ['', '7sus4', 'sus2'], sus2: ['', 'add9', 'sus4'], '7sus4': ['7', '9', 'sus4'], add9: ['', 'maj9', '6', 'sus2'], '6': ['', 'maj7', 'add9'],
   '9': ['7', '13', '7sus4'], '13': ['9', '7', '7sus4'], m9: ['m7', 'm11', 'madd9'], m11: ['m7', 'm9'], m6: ['m', 'm7'], maj9: ['maj7', 'add9', '6'],
 };
-const RICH = /9|11|13|7sus/;
+const RICH = /(?<!add)9|11|13|7sus/;
 const MOST = 6;
+const GOOD = 0.65, PART = 0.2;
+const step = (a: number, b: number) => [1, 2, 10, 11].includes(pc(a - b));
 
-/** Chord `i` of a song in other colours, the best connected to its neighbours
- *  first. `song` is what now stands in it; it is taken to go round, so the last
- *  chord leads to the first. `name` is the chord itself when something else
- *  stands in its place. */
-export function colorsFor(song: string[], i: number, at: { key: Key; tuning: string[]; name?: string; near?: FretPosition[] | null }): Swap[] {
-  const name = at.name ?? song[i];
+/** The spirit of a chord: open (sus, add9), jazzier (7ths, 6ths, 9ths) or plain. */
+const spirit = (c: Parsed) => (/^m?$|dim/.test(c.suffix) ? null : /^(sus|add|madd)/.test(c.suffix) ? 'open' : 'seventh');
+
+/** What chord `i` of a song is measured against: the song as it now stands,
+ *  going round, so the last chord leads to the first. `name` is the chord
+ *  itself when another colour stands in its place. */
+function measure(song: string[], i: number, key: Key, name: string) {
   const target = parse(name);
-  if (!target) return [];
+  if (!target) return null;
   /** The nearest chord on one side that is not this one again. Coming round
    *  again is a looser connection than standing right beside it. */
   const side = (dir: 1 | -1) => {
@@ -117,62 +123,103 @@ export function colorsFor(song: string[], i: number, at: { key: Key; tuning: str
   };
   const before = side(-1), after = side(1);
   const alone = !before && !after;
-  const scale = new Set(scaleOf(at.key).map(chroma));
+  const scale = new Set(scaleOf(key).map(chroma));
+  const others = song.filter((_, j) => j !== i).map(parse).filter((c): c is Parsed => !!c && c.root !== target.root);
+  const spirits = others.map(spirit).filter(Boolean);
   // A song already in 7ths takes richer colours than one in plain chords.
-  const richSong = song.filter(n => (parse(n)?.tones.length ?? 0) > 3).length * 2 > song.length;
+  const richSong = target.tones.length > 3 || others.filter(c => c.tones.length > 3).length * 2 >= Math.max(1, others.length);
 
-  /** How well a new note ties the chord to the ones beside it; 0 = not at all. */
+  /** How well a new note ties the chord to the ones beside it, 0 to 1. */
   const link = (n: number) => {
-    let v = 0;
-    if (before?.tones.includes(n)) v += before.weight;
+    let v = before?.tones.includes(n) ? before.weight : 0;
     if (after) {
       const to = (d: number) => after.tones.includes(pc(n + d));
-      if (to(0)) v += after.weight;
-      else if (to(-1) || to(1)) v += 0.9 * after.weight;
-      else if (to(-2)) v += 0.6 * after.weight;
+      v += after.weight * (to(0) ? 1 : to(-1) || to(1) ? 0.9 : to(-2) ? 0.6 : 0);
     }
-    return v;
+    return v / ((before?.weight ?? 0) + (after?.weight ?? 0) || 1);
   };
 
-  const ideas: { name: string; score: number; rich: boolean }[] = [];
-  const spare: typeof ideas = [];
-  (COLORS[target.suffix] ?? []).forEach((suffix, i) => {
-    const c = parse(target.tonic + suffix);
-    if (!c) return;
+  /** 0 to about 1.2; null when it is no colour for this chord here. */
+  const score = (option: string): number | null => {
+    const c = parse(option);
+    if (!c || c.root !== target.root) return null;
+    if (c.bass !== c.root) {
+      if (!before?.beside && !after?.beside) return null;
+      // Another bass is there to make the bass walk: C → G/B → Am.
+      const into = after?.beside ? step(c.bass, after.bass) : false, from = before?.beside ? step(c.bass, before.bass) : false;
+      return into && from ? 1.1 : into ? 0.5 : from ? 0.3 : 0.1;
+    }
     const added = c.tones.filter(t => !target.tones.includes(t));
-    if (added.some(t => !scale.has(t))) return;
-    // A 7th pulls to the chord a fourth up: G7 → C.
-    const pull = suffix === '7' && after?.root === pc(target.root + 5) ? after.weight : 0;
-    const links = added.map(t => Math.max(link(t), pull));
-    const rich = RICH.test(suffix);
-    let score = links.length ? links.reduce((a, b) => a + b, 0) / links.length : 0.5;
-    score += pull - i * 0.06 - (rich && !richSong ? 0.5 : 0) - (suffix === 'm6' ? 0.6 : 0);
+    if (alone) return added.some(t => !scale.has(t)) ? null : 0.5;
+    // A 7th pulls to the chord a fourth up: G7 → C, and C7 → F though its 7th is not in the key.
+    const pull = /^(7|9|13)$/.test(c.suffix) && after?.root === pc(target.root + 5) ? after.weight : 0;
+    // A note from outside the key clashes, unless it pulls onward or a chord beside it has it too.
+    const strange = added.filter(t => !scale.has(t));
+    if (strange.length) {
+      if (pull === 1 && strange.every(t => t === pc(target.root + 10))) return c.suffix === '7' ? 0.6 : 0.4;
+      return strange.every(t => before?.tones.includes(t) || after?.tones.includes(t)) ? 0.3 : 0;
+    }
+    const links = added.map(t => (pull && c.suffix === '7' ? Math.max(link(t), 0.5 + pull / 2) : link(t)));
+    let v = links.length ? (links.reduce((a, b) => a + b, 0) / links.length + Math.min(...links)) / 2 : 0.45;
+    // Colours chosen elsewhere in the song set its spirit, and its notes.
+    if (spirits.length) v += 0.25 * spirits.filter(x => x === spirit(c)).length / spirits.length;
+    if (added.length) v += 0.05 * others.filter(o => added.every(t => o.tones.includes(t))).length / others.length;
+    if (RICH.test(c.suffix) && !richSong) v -= 0.25;
+    if (c.suffix === 'm6') v -= 0.2;
     // Without its third a chord drifts further from what it was.
-    if (/sus/.test(suffix) && !/sus/.test(target.suffix)) score -= 0.3;
-    (alone || links.every(v => v >= 0.45) ? ideas : spare).push({ name: target.tonic + suffix, score, rich });
-  });
+    if (/sus/.test(c.suffix) && !/sus/.test(target.suffix)) v -= 0.15;
+    // Notes of the key never clash; at worst they add little.
+    return Math.max(v, PART);
+  };
+  return { target, after, alone, richSong, score };
+}
 
-  // Another bass, when it makes the bass walk: C → G/B → Am.
+const fitFor = (score: number): Fit => (score >= GOOD ? 'good' : score >= PART ? 'part' : 'bad');
+
+/** How the colour standing at `i` sits with the song around it. */
+export function fitAt(song: string[], i: number, key: Key, name: string): Fit | null {
+  const m = measure(song, i, key, name);
+  const v = m && !m.alone ? m.score(song[i]) : null;
+  return v == null ? null : fitFor(v);
+}
+
+/** Chord `i` of a song in other colours, from the best fit to the worst. Most
+ *  are worth playing; one or two that clash close the list. */
+export function colorsFor(song: string[], i: number, at: { key: Key; tuning: string[]; name?: string; near?: FretPosition[] | null }): Swap[] {
+  const name = at.name ?? song[i];
+  const m = measure(song, i, at.key, name);
+  if (!m) return [];
+  const { target, after, alone, richSong } = m;
+  const names = (COLORS[target.suffix] ?? []).map(x => target.tonic + x);
   if (/^m?$/.test(target.suffix)) {
-    const step = (a: number, b: number) => [1, 2, 10, 11].includes(pc(a - b));
     for (const raw of Chord.get(target.tonic + target.suffix).notes.slice(1)) {
-      const n = Note.simplify(raw) || raw, b = chroma(n);
-      const into = !!after?.beside && step(b, after.bass), from = !!before?.beside && step(b, before.bass);
-      if (into) ideas.push({ name: `${target.tonic}${target.suffix}/${n}`, score: from ? 2.2 : 0.9, rich: false });
+      const n = Note.simplify(raw) || raw;
+      if (after?.beside && step(chroma(n), after.bass)) names.push(`${target.tonic}${target.suffix}/${n}`);
     }
   }
+  // What stands there now is always in the window, whatever has changed around it.
+  const now = song[i];
+  if (now !== name && !names.includes(now) && parse(now)?.root === target.root) names.push(now);
 
-  const best = (list: typeof ideas) => list.sort((a, b) => b.score - a.score);
-  const out: Swap[] = [];
+  const all = names.flatMap((n, order) => {
+    const score = m.score(n);
+    if (score == null) return [];
+    const shape = closestShape(n, at.near ?? null, at.tuning);
+    if (!shape.length || Math.min(...shape.map(p => p.fret)) > 9) return [];
+    const c = parse(n)!;
+    const notes = c.tones.filter(t => !target.tones.includes(t)).join() + (c.bass === c.root ? '' : `/${c.bass}`);
+    return [{ name: n, shape, order, fit: fitFor(score), score: score - order * 0.01, rich: RICH.test(c.suffix), notes }];
+  });
+  // The chosen one first in line for a place, then by fit.
+  const line = [...all].sort((a, b) => Number(b.name === now) - Number(a.name === now) || b.score - a.score);
+  const bad = line.filter(x => x.fit === 'bad').sort((a, b) => Number(b.name === now) - Number(a.name === now) || a.order - b.order);
+  const fine = line.filter(x => x.fit !== 'bad');
   let rich = 0;
-  // Colours of the key with no tie to the neighbours only fill a short list.
-  const ranked = [...best(ideas).map(x => ({ ...x, upTo: MOST })), ...best(spare).map(x => ({ ...x, upTo: 3 }))];
-  for (const x of ranked) {
-    if (out.length >= x.upTo || (x.rich && rich === (richSong ? 3 : 1))) continue;
-    const shape = closestShape(x.name, at.near ?? null, at.tuning);
-    if (!shape.length || Math.min(...shape.map(p => p.fret)) > 9) continue;
-    if (x.rich) rich++;
-    out.push({ name: x.name, shape });
-  }
-  return out;
+  const plain = fine.filter(x => !x.rich || x.name === now || ++rich <= (richSong ? 3 : 1));
+  // Two chords with the same new note (sus2, add9) only when there is room for both.
+  const first = plain.filter((x, k) => !x.notes || !plain.slice(0, k).some(y => y.notes === x.notes));
+  const room = MOST - Math.min(bad.length, 1);
+  const kept = [...first, ...plain.filter(x => !first.includes(x))].slice(0, room);
+  const worst = bad.slice(0, Math.min(2, MOST - kept.length));
+  return [...kept.sort((a, b) => b.score - a.score), ...worst].map(x => ({ name: x.name, shape: x.shape, fit: alone ? null : x.fit }));
 }

@@ -33,6 +33,10 @@ export const T = {
   successSoft:     'var(--gc-success-soft)',
   error:           'var(--gc-error)',
   errorSoft:       'var(--gc-error-soft)',
+  // How a chord colour sits with the song around it (Chord Variations)
+  fitGood:         'var(--gc-fit-good)',
+  fitPart:         'var(--gc-fit-part)',
+  fitBad:          'var(--gc-fit-bad)',
   // Transit
   hairline:        'var(--su-hairline)',
   onPrimary:       'var(--su-on-primary)',

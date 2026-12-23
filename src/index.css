@@ -315,6 +315,10 @@ svg [role="button"] { transform-box: fill-box; transform-origin: center; }
   --gc-success-soft:    rgba(94,92,230,0.20);
   --gc-error:           #F5F5F7;
   --gc-error-soft:      rgba(255,255,255,0.12);
+  /* How a chord colour sits with the song (Chord Variations only) */
+  --gc-fit-good:        #30D158;
+  --gc-fit-part:        #FFD60A;
+  --gc-fit-bad:         #FF453A;
   --gc-offset:          none;
   --gc-offset-sm:       none;
   --gc-bar-color:       transparent;

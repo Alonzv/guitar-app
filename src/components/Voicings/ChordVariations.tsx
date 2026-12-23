@@ -5,7 +5,7 @@ import { useLang } from '../../contexts/LanguageContext';
 import { useSetup } from '../../utils/setup';
 import type { ChordInProgression, FretPosition } from '../../types/music';
 import { swappedChords, useChordList } from '../../utils/chordLists';
-import { chordsOfKey, closestShape, colorsFor, keyOfChords, shapesThrough } from '../../utils/chordSwaps';
+import { chordsOfKey, closestShape, colorsFor, fitAt, keyOfChords, shapesThrough } from '../../utils/chordSwaps';
 import type { Key } from '../../utils/melodyChords';
 import { fretToNote } from '../../utils/musicTheory';
 import { formatChordName } from '../../utils/chordIdentifier';
@@ -22,12 +22,13 @@ import { SaveToLibraryButton } from '../Workspace/SaveToLibraryButton';
 import { StopActions } from '../Transit/StopActions';
 import { AddChord } from './AddChord';
 import { KeyName, KeySheet } from './KeySheet';
+import { fitFrame, fitText } from './fitFrame';
 import { SwapSheet } from './SwapSheet';
 
 // ── Chord variations ─────────────────────────────────────────────────────────
 // Tap a chord and hear it in other colours. "In my song" starts from the
-// player's own chords, picks colours that connect to the chords beside it, and
-// compares with the original; "By key" starts from the seven chords of a key.
+// player's own chords, measures each colour against the song as it now stands
+// (green to red), and compares with the original; "By key" starts from the seven chords of a key.
 // Both open the same window. The chord always stays itself.
 //
 // Left out on purpose: other chords in its place, styles, levels, explanations,
@@ -102,6 +103,8 @@ function InSong() {
     after: shapesThrough(list.map(nowOf), tuning.notes),
   }), [list, tuning.notes]);
   const key = useMemo(() => keyOfChords(list.map(c => c.chord.name)), [list]);
+  // Each chosen colour is measured again whenever anything around it changes.
+  const fits = useMemo(() => list.map((c, i) => (c.swap ? fitAt(list.map(nowOf), i, key, c.chord.name) : null)), [list, key]);
 
   // ── Playing it through ─────────────────────────────────────────────────
   // The side is read as each chord comes up, so it can be flipped on the way.
@@ -147,9 +150,9 @@ function InSong() {
   };
   const back = () => { if (here) put(undefined, closestShape(here.chord.name, nearShape, tuning.notes)); };
   const chordText = (c: ChordInProgression) => <bdi dir="ltr" className="gc-notation">{formatChordName(nowOf(c))}</bdi>;
-  const hint = prev && next ? (he ? <>גוונים שמתחברים ל־{chordText(prev)} שלפניו ול־{chordText(next)} שאחריו</> : <>Colours that connect {chordText(prev)} before it to {chordText(next)} after it</>)
-    : next ? (he ? <>גוונים שמתחברים ל־{chordText(next)} שאחריו</> : <>Colours that connect to {chordText(next)} after it</>)
-    : prev ? (he ? <>גוונים שמתחברים ל־{chordText(prev)} שלפניו</> : <>Colours that connect to {chordText(prev)} before it</>) : null;
+  const hint = prev && next ? (he ? <>לפי {chordText(prev)} שלפניו ו־{chordText(next)} שאחריו</> : <>Between {chordText(prev)} and {chordText(next)}</>)
+    : next ? (he ? <>לפי {chordText(next)} שאחריו</> : <>Before {chordText(next)}</>)
+    : prev ? (he ? <>לפי {chordText(prev)} שלפניו</> : <>After {chordText(prev)}</>) : null;
   const openAt = (i: number) => { stop(); setSide('after'); setOpen(list[i].id); hear([{ shape: after[i], at: 0 }]); };
   const close = useCallback(() => setOpen(null), []);
 
@@ -197,8 +200,8 @@ function InSong() {
           const now = showNew ? nowOf(c) : c.chord.name;
           const { style: moved, ...handlers } = card(i);
           return (
-            <section key={c.id} aria-label={formatChordName(now)} {...handlers} style={{
-              flex: '1 0 82px', boxSizing: 'border-box', borderRadius: 22, padding: 6, position: 'relative',
+            <section key={c.id} aria-label={formatChordName(now) + fitText(showNew ? fits[i] : null, he)} {...handlers} style={{
+              flex: '1 0 82px', boxSizing: 'border-box', borderRadius: 22, padding: 6, position: 'relative', boxShadow: showNew ? fitFrame(fits[i]) : undefined,
               paddingTop: 32, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0, background: dragging === i ? T.bgInput : T.bgCard, ...moved,
             }}>
               <ChordCard name={now} shape={(showNew ? after : before)[i]} lit={playing === i} onOpen={() => openAt(i)}
