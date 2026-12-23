@@ -180,7 +180,7 @@ export function ChordsPracticeTab({ desktop }: { desktop?: boolean } = {}) {
 
   const he = lang === 'he';
   const t = {
-    en: { theory: 'Theory', ear: 'Ear training', basic: 'Basic', advanced: 'Advanced',
+    en: { theory: 'Theory', ear: 'By ear', basic: 'Basic', advanced: 'Advanced',
       startTitle: 'Spell chords', startHint: 'You get a chord name and write its notes from the formula, one by one.', start: 'Start',
       earTitle: 'Chords by ear', earHint: 'Hear a chord and pick it from four options.', earStart: 'Play a chord',
       spell: 'Spell the chord', done: 'Correct!', formula: 'Formula', nextNote: 'The next note',
@@ -203,7 +203,7 @@ export function ChordsPracticeTab({ desktop }: { desktop?: boolean } = {}) {
   return (
     <PracticeColumn desktop={desktop} rtl={rtl}>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-        <Segment label={he ? 'סוג תרגול' : 'Drill'} value={mode} onChange={setMode}
+        <Segment label={he ? 'סוג אימון' : 'Kind of training'} value={mode} onChange={setMode}
           items={[{ id: 'theory' as Mode, label: t.theory }, { id: 'ear' as Mode, label: t.ear }]} />
         <Segment label={he ? 'רמה' : 'Level'} value={diff}
           onChange={d => { setDiff(d); if (challenge) start(d); if (earCh) startEar(d); }}

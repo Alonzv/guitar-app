@@ -41,31 +41,31 @@ export const HELP: Record<string, HelpEntry> = {
   },
   'intervals:practice': {
     en: {
-      title: 'Practice',
-      body: 'Ear training: two notes are played and you name the interval, with no diagram to read off. Choose whether they sound together or one after the other, pick a difficulty, and build a streak — it only grows on a first-try answer, so the number reflects what you actually hear rather than what you got on the retry.',
+      title: 'Ear Training',
+      body: 'Two notes are played and you name the interval, with no diagram to read off. Choose whether they sound together or one after the other, pick a difficulty, and build a streak — it only grows on a first-try answer, so the number reflects what you actually hear rather than what you got on the retry.',
     },
     he: {
-      title: 'תרגול',
-      body: 'אימון שמיעה: מושמעים שני תווים ואתם מזהים את האינטרוול, בלי תרשים להיעזר בו. אפשר לבחור אם הם נשמעים יחד או בזה אחר זה, לבחור רמת קושי ולבנות רצף — הרצף גדל רק על תשובה נכונה מניסיון ראשון, כך שהמספר משקף מה באמת שמעתם ולא מה שתיקנתם בניסיון השני.',
+      title: 'אימון שמיעה',
+      body: 'מושמעים שני תווים ואתם מזהים את האינטרוול, בלי תרשים להיעזר בו. אפשר לבחור אם הם נשמעים יחד או בזה אחר זה, לבחור רמת קושי ולבנות רצף — הרצף גדל רק על תשובה נכונה מניסיון ראשון, כך שהמספר משקף מה באמת שמעתם ולא מה שתיקנתם בניסיון השני.',
     },
   },
   'chords:practice': {
     en: {
-      title: 'Practice',
-      body: 'Two drills for chords. Theory asks you to spell a chord from its formula, note by note, from a bank of notes. Ear Training plays a chord and asks you to pick it — the whole chord, root and quality, out of four options. Difficulty widens the pool of chord types; the streak grows only on a first-try answer, and a first mistake is forgiven before it resets.',
+      title: 'Chord Training',
+      body: 'Two drills for chords. Theory asks you to spell a chord from its formula, note by note, from a bank of notes. By ear plays a chord and asks you to pick it — the whole chord, root and quality, out of four options. Difficulty widens the pool of chord types; the streak grows only on a first-try answer, and a first mistake is forgiven before it resets.',
     },
     he: {
-      title: 'תרגול',
+      title: 'אימון אקורדים',
       body: 'שני תרגילים לאקורדים. ב"תאוריה" מאייתים אקורד מהנוסחה שלו, תו אחר תו, מתוך בנק תווים. ב"שמיעה" מושמע אקורד ובוחרים אותו — את האקורד המלא, שורש וסוג, מתוך ארבע אפשרויות. רמת הקושי מרחיבה את מגוון סוגי האקורדים; הרצף גדל רק על תשובה נכונה מניסיון ראשון, וטעות ראשונה נסלחת לפני שהוא מתאפס.',
     },
   },
   'scales:practice': {
     en: {
-      title: 'Practice',
-      body: 'Two drills for scales. Theory asks you to spell a scale from its formula, note by note, with the interval pattern shown as a reminder. Ear Training plays a scale and asks you to pick it — root and type together, out of four options. Difficulty adds the pentatonics; the streak grows only on a first-try answer.',
+      title: 'Scale Training',
+      body: 'Two drills for scales. Theory asks you to spell a scale from its formula, note by note, with the interval pattern shown as a reminder. By ear plays a scale and asks you to pick it — root and type together, out of four options. Difficulty adds the pentatonics; the streak grows only on a first-try answer.',
     },
     he: {
-      title: 'תרגול',
+      title: 'אימון סולמות',
       body: 'שני תרגילים לסולמות. ב"תאוריה" מאייתים סולם מהנוסחה שלו, תו אחר תו, עם תבנית המרווחים כתזכורת. ב"שמיעה" מושמע סולם ובוחרים אותו — שורש וסוג יחד, מתוך ארבע אפשרויות. רמת הקושי מוסיפה את הפנטטוניים; הרצף גדל רק על תשובה נכונה מניסיון ראשון.',
     },
   },
@@ -177,12 +177,12 @@ export const HELP: Record<string, HelpEntry> = {
   },
   'tools:tabbuilder': {
     en: {
-      title: 'Tab Builder',
+      title: 'Tab Writer',
       body: 'Write guitar tablature by placing fret numbers on a six-string grid, add bars and techniques, then play it back, export a PDF/MIDI or save it to your Library.',
     },
     he: {
-      title: 'בונה הטאבים',
-      body: 'כותבים טבלטורה לגיטרה ע״י הצבת מספרי שריגים על גריד של שישה מיתרים, מוסיפים תיבות וטכניקות, ואז מנגנים, מייצאים PDF/MIDI או שומרים לאזור האישי.',
+      title: 'כתיבת טאבים',
+      body: 'כותבים טבלטורה לגיטרה ע״י הצבת מספרי שריגים על גריד של שישה מיתרים, מוסיפים תיבות וטכניקות, ואז מנגנים, מייצאים PDF/MIDI או שומרים לספרייה.',
     },
   },
   'tools:audiotab': {

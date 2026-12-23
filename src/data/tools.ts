@@ -6,7 +6,7 @@
 // language — "which chord is this" lands on Chord Builder › By ear even though
 // those words appear nowhere on it.
 
-export type LineId = 'L1' | 'L2' | 'L3' | 'L4';
+export type LineId = 'L1' | 'L2' | 'L3';
 
 export interface Line {
   id: LineId;
@@ -37,8 +37,7 @@ export interface Stop {
 export const LINES: Line[] = [
   { id: 'L1', name: { en: 'Harmony',  he: 'הרמוניה' }, color: 'var(--gc-text)',    onColor: 'var(--gc-white)' },
   { id: 'L2', name: { en: 'Theory',   he: 'תיאוריה' }, color: 'var(--gc-coral)',   onColor: 'var(--gc-bg-deep)' },
-  { id: 'L3', name: { en: 'Write',    he: 'כתיבה' },   color: 'var(--gc-primary)', onColor: 'var(--su-on-primary)' },
-  { id: 'L4', name: { en: 'Practice', he: 'תרגול' },   color: 'var(--gc-text)',    onColor: 'var(--gc-white)' },
+  { id: 'L3', name: { en: 'Tools & Training', he: 'כלים ואימון' }, color: 'var(--gc-text)', onColor: 'var(--gc-white)' },
 ];
 
 export const STOPS: Stop[] = [
@@ -90,7 +89,7 @@ export const STOPS: Stop[] = [
     ask: ['circle of fifths', 'wheel', 'key', 'chords that go together', 'progression', 'מעגל החמישיות', 'גלגל', 'מהלך'],
     help: 'scales:wheel' },
 
-  // ── L3 Write ──────────────────────────────────────────────────────────────
+  // ── L3 Tools & Training ───────────────────────────────────────────────────
   { id: 'tab-writer', line: 'L3',
     name: { en: 'Tab Writer', he: 'כתיבת טאבים' },
     meta: { en: 'write · play · export', he: 'כתיבה · נגינה · ייצוא' },
@@ -102,28 +101,26 @@ export const STOPS: Stop[] = [
     name: { en: 'Library', he: 'ספרייה' },
     meta: { en: 'your saved work', he: 'מה ששמרתם' },
     ask: ['library', 'saved', 'workspace', 'my tabs', 'my progressions', 'ספרייה', 'שמורים', 'אזור אישי'] },
-
-  // ── L4 Practice ───────────────────────────────────────────────────────────
-  { id: 'tuner', line: 'L4',
+  { id: 'tuner', line: 'L3',
     name: { en: 'Tuner', he: 'טיונר' },
     meta: { en: 'chromatic', he: 'כרומטי' },
     ask: ['tune', 'tuning', 'out of tune', 'לכוון', 'כיוון', 'מזויף'], help: 'tools:tuner' },
-  { id: 'metronome', line: 'L4',
+  { id: 'metronome', line: 'L3',
     name: { en: 'Metronome', he: 'מטרונום' },
     meta: { en: 'tap · trainer', he: 'טאפ · מאמן מהירות' },
     ask: ['tempo', 'bpm', 'click', 'beat', 'time', 'טמפו', 'קצב', 'קליק'], help: 'tools:metronome' },
-  { id: 'chord-practice', line: 'L4',
-    name: { en: 'Chord Practice', he: 'תרגול אקורדים' },
+  { id: 'chord-practice', line: 'L3',
+    name: { en: 'Chord Training', he: 'אימון אקורדים' },
     meta: { en: 'spell · hear', he: 'איות · שמיעה' },
-    ask: ['quiz', 'train', 'exercise', 'spell chords', 'חידון', 'תרגול אקורדים'], help: 'chords:practice' },
-  { id: 'scale-practice', line: 'L4',
-    name: { en: 'Scale Practice', he: 'תרגול סולמות' },
+    ask: ['quiz', 'train', 'exercise', 'practice', 'spell chords', 'חידון', 'תרגול אקורדים'], help: 'chords:practice' },
+  { id: 'scale-practice', line: 'L3',
+    name: { en: 'Scale Training', he: 'אימון סולמות' },
     meta: { en: 'spell · hear', he: 'איות · שמיעה' },
-    ask: ['quiz', 'train', 'spell scales', 'חידון', 'תרגול סולמות'], help: 'scales:practice' },
-  { id: 'ear-training', line: 'L4',
+    ask: ['quiz', 'train', 'practice', 'spell scales', 'חידון', 'תרגול סולמות'], help: 'scales:practice' },
+  { id: 'ear-training', line: 'L3',
     name: { en: 'Ear Training', he: 'אימון שמיעה' },
     meta: { en: 'name the interval', he: 'זיהוי אינטרוולים' },
-    ask: ['ear', 'listen', 'intervals quiz', 'אוזן', 'שמיעה'], help: 'intervals:practice' },
+    ask: ['ear', 'listen', 'practice', 'intervals quiz', 'אוזן', 'שמיעה', 'תרגול'], help: 'intervals:practice' },
 ];
 
 /** What the menu lists. */

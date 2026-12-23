@@ -353,13 +353,13 @@ TabData (grid: column × string × fret)
 
 ## הפאנלים והכלים
 
-| פאנל | כלים |
+| קטגוריה | כלים |
 |------|------|
-| **CHORDS** | By Name · By Ear · Practice |
-| **SCALES** | Explorer · Triads · Wheel · Practice |
-| **INTERVALS** | Explore · Measure · In a Chord · Practice |
-| **VOICINGS** | Voice Leading · Harmonize · Chord Variations |
-| **TOOLS** | Tuner · Metronome · Tab Builder |
+| **הרמוניה** | בונה אקורדים · טריאדות · הולכת קולות · הרמוניה למלודיה · גיוון אקורדים |
+| **תיאוריה** | סולמות · אינטרוולים · מעגל החמישיות |
+| **כלים ואימון** | כתיבת טאבים · טיונר · מטרונום · אימון אקורדים · אימון סולמות · אימון שמיעה |
+
+שלושת כלי התרגול נקראים כולם "אימון" (Training), בעברית ובאנגלית.
 
 לכל כלי כפתור "?" עם הסבר (`content/helpContent.ts`; `scripts/check-help.mjs` מוודא שלאף טאב לא חסר הסבר).
 

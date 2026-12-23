@@ -136,7 +136,7 @@ export function ScalesPracticeTab({ desktop }: { desktop?: boolean } = {}) {
 
   const he = lang === 'he';
   const t = {
-    en: { theory: 'Theory', ear: 'Ear training', basic: 'Basic', advanced: 'Advanced',
+    en: { theory: 'Theory', ear: 'By ear', basic: 'Basic', advanced: 'Advanced',
       startTitle: 'Spell scales', startHint: 'You get a scale name and write its notes from the formula, one by one.', start: 'Start',
       earTitle: 'Scales by ear', earHint: 'Hear a scale and pick it from four options.', earStart: 'Play a scale',
       spell: 'Spell the scale', done: 'Correct!', formula: 'Formula', nextNote: 'The next note',
@@ -158,7 +158,7 @@ export function ScalesPracticeTab({ desktop }: { desktop?: boolean } = {}) {
   return (
     <PracticeColumn desktop={desktop} rtl={rtl}>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-        <Segment label={he ? 'סוג תרגול' : 'Drill'} value={mode} onChange={setMode}
+        <Segment label={he ? 'סוג אימון' : 'Kind of training'} value={mode} onChange={setMode}
           items={[{ id: 'theory' as Mode, label: t.theory }, { id: 'ear' as Mode, label: t.ear }]} />
         <Segment label={he ? 'רמה' : 'Level'} value={diff} onChange={onDiff}
           items={diffs.map(d => ({ id: d, label: d === 'basic' ? t.basic : t.advanced }))} />
