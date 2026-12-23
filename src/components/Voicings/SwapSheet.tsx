@@ -42,7 +42,7 @@ export function SwapSheet({ name, hint, options, chosen, onPick, onBack, onClose
                 boxShadow: fitFrame(s.fit) ?? (on ? `inset 0 0 0 2px ${T.text}` : undefined), transition: 'background 200ms ease, box-shadow 200ms ease', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
               }}>
               <span className="gc-notation" style={{ fontSize: s.name.length > 6 ? 15 : 18, fontWeight: 700, lineHeight: '24px', whiteSpace: 'nowrap' }}>{formatChordName(s.name)}</span>
-              <MiniFretboard voicing={s.shape} tuning={tuning.notes} plain
+              <MiniFretboard voicing={s.shape} tuning={tuning.notes} plain position
                 dotColors={s.shape.map(p => colors.get(Note.chroma(fretToNote(p.string, p.fret, tuning.notes)) ?? -1) ?? T.secondary)} />
             </button>
           );

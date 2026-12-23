@@ -5,7 +5,7 @@ import { flipDotLabels, useDotNames } from '../../utils/dotLabels';
 
 // ── Chord box ────────────────────────────────────────────────────────────────
 // A shape the way chord books draw it: strings standing up, low E on the left,
-// the nut on top. Narrow, so a whole progression fits side by side on a phone — and small enough
+// the nut on top, and the number of the lowest fret played beside it. Narrow, so a whole progression fits side by side on a phone — and small enough
 // there that a tap anywhere on it switches the dots between numbers and notes.
 
 export interface BoxDot extends FretPosition {
@@ -22,7 +22,8 @@ export function ChordBox({ dots, label }: { dots: BoxDot[]; label: string }) {
   const fretted = dots.map(d => d.fret).filter(f => f > 0);
   const highest = Math.max(0, ...fretted);
   const first = highest <= 4 ? 1 : Math.min(...fretted);
-  const LEFT = first > 1 ? 21 : 10;   // room for the fret number
+  const lowest = fretted.length ? Math.min(...fretted) : null;
+  const LEFT = 28;   // room for the fret number
   const rows = Math.max(4, highest - first + 1);
   const across = SP * (STRING_COUNT - 1), down = FRET * rows;
   const x = (s: number) => LEFT + s * SP;
@@ -38,8 +39,8 @@ export function ChordBox({ dots, label }: { dots: BoxDot[]; label: string }) {
       {Array.from({ length: STRING_COUNT }, (_, s) => (
         <line key={`s${s}`} x1={x(s)} x2={x(s)} y1={TOP} y2={TOP + down} stroke="var(--gc-fretboard-str)" strokeWidth={1.6 - s * 0.14} />
       ))}
-      {first > 1 && (
-        <text x={LEFT - 14} y={y(first) + 3.5} textAnchor="middle" fontSize={10} fontWeight={600} fill={T.textMuted}>{first}</text>
+      {lowest != null && (
+        <text x={LEFT - 19} y={y(lowest) + 6} textAnchor="middle" fontSize={17} fontWeight={700} fill={T.text}>{lowest}</text>
       )}
       {dots.map(d => {
         const text = names ? d.note : d.degree;

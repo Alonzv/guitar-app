@@ -22,6 +22,8 @@ interface Props {
   chord?: string | null;
   /** A small preview: no text on it at all, just the shape. */
   plain?: boolean;
+  /** One number under the neck: the lowest fret played. Large, for small cards. */
+  position?: boolean;
   /** Drawn inside a button (a card): a dot still flips the labels, the rest is the card's. */
   nested?: boolean;
   hideFretLabel?: boolean;
@@ -31,7 +33,7 @@ interface Props {
 
 export const MiniFretboard: React.FC<Props> = ({
   voicing, dotColor = T.secondary, dotColors, tuning,
-  chord, plain, nested, hideFretLabel, showStringLabels, showFretNumbers,
+  chord, plain, position, nested, hideFretLabel, showStringLabels, showFretNumbers,
 }) => {
   const names = useDotNames();
   const texts = plain ? null : dotTexts(voicing, chord, tuning);
@@ -48,7 +50,7 @@ export const MiniFretboard: React.FC<Props> = ({
   const fretCount = displayMax - displayMin;
 
   // Room under the strings for fret numbers, so a low-E dot never covers one.
-  const W = 200, H = showFretNumbers ? 100 : 90;
+  const W = 200, H = position ? 116 : showFretNumbers ? 100 : 90;
   const strLabelW = showStringLabels ? 14 : 0;
   const NUT_W = 6;
 
@@ -135,6 +137,11 @@ export const MiniFretboard: React.FC<Props> = ({
           fontSize={6.5} fontWeight={700} fill={T.textMuted} fontFamily="var(--gc-mono)"
         >{STRING_NAMES[s]}</text>
       ))}
+
+      {/* Where on the neck it is played */}
+      {position && minFret > 0 && (
+        <text x={fretX(minFret)} y={H - 5} textAnchor="middle" fontSize={26} fontWeight={700} fill={T.text}>{minFret}</text>
+      )}
 
       {/* Fret number labels at the bottom */}
       {showFretNumbers && Array.from({ length: fretCount }).map((_, i) => {
