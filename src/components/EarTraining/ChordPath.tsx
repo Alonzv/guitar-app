@@ -161,8 +161,9 @@ function Round({ stage, desktop, onFinish, onStart, onLeave }: {
         setTurns(ts => [...ts.slice(0, at + 4), { q, of, again: true }, ...ts.slice(at + 4)]);
       }
     }
-    // Heard again with its notes in sight; after a mistake, next to what was chosen.
-    play(compared(q, next).map(c => c.sound), 450);
+    // A mistake is heard next to what was chosen. A right answer stays quiet: played
+    // again, it ran into the next question and sounded like one chord struck twice.
+    if (ok) hush(); else play(compared(q, next).map(c => c.sound), 450);
   };
 
   const score = marks.filter(m => m === 'right').length;

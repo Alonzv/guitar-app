@@ -4,7 +4,7 @@ import { familiarShape, findChordVoicings } from '../../utils/chordVoicings';
 import { pickOne } from '../../utils/random';
 
 // ── Chords by ear: the path ──────────────────────────────────────────────────
-// Five stages from one chord on one root to finding the Minor inside a
+// Five stages from staying a while on each root to finding the Minor inside a
 // progression. A round is ten questions; eight right at the first try open the
 // next stage. Only Major and Minor, and never "which root was it", which would
 // take perfect pitch.
@@ -14,7 +14,7 @@ export const PASS = 8;
 
 export type StageId = 'same' | 'roots' | 'neck' | 'two' | 'song';
 export const STAGES: { id: StageId; name: { en: string; he: string }; line: { en: string; he: string } }[] = [
-  { id: 'same',  name: { en: 'One root', he: 'שורש אחד' },            line: { en: 'The same root all along', he: 'אותו שורש לאורך כל הסיבוב' } },
+  { id: 'same',  name: { en: 'Root by root', he: 'שורש אחרי שורש' },  line: { en: 'A few times on each root', he: 'כמה פעמים על כל שורש' } },
   { id: 'roots', name: { en: 'Changing roots', he: 'שורש מתחלף' },     line: { en: 'Another root every time', he: 'שורש אחר בכל פעם' } },
   { id: 'neck',  name: { en: 'Along the neck', he: 'לאורך הצוואר' },   line: { en: 'Low, high and in other shapes', he: 'נמוך, גבוה ובצורות שונות' } },
   { id: 'two',   name: { en: 'Two in a row', he: 'שניים ברצף' },       line: { en: 'What was each one?', he: 'מה היה כל אחד?' } },
@@ -32,7 +32,10 @@ export interface Question {
 
 // A fourth apart, so any two neighbours follow each other well.
 const ROOTS = ['B', 'E', 'A', 'D', 'G', 'C', 'F', 'Bb', 'Eb'];
-const OPEN_ROOTS = ['E', 'A', 'D'];
+const FIRST_ROOTS = ['E', 'A', 'D', 'G', 'C'];
+/** The first stage: how many questions in a row stay on a root. */
+const STAYS = [3, 3, 4];
+let lastRoots: string[] = [];
 const KEYS = ['C', 'G', 'D', 'A', 'F'];
 /** Familiar progressions in Major with one Minor chord, by where it stands. */
 const SONGS: string[][] = [
@@ -101,8 +104,16 @@ const ask = (picked: { pair: Pair; minor: boolean }[]): Question => ({
 
 export function makeRound(stage: StageId, tuning: string[]): Question[] {
   if (stage === 'same') {
-    const pair = pairs(pickOne(OPEN_ROOTS), tuning)[0];
-    return qualities().map(minor => ask([{ pair, minor }]));
+    // The two roots the last round left out come first, so no round repeats another.
+    const fresh = shuffled(FIRST_ROOTS.filter(r => !lastRoots.includes(r)));
+    lastRoots = [...fresh, ...shuffled(FIRST_ROOTS.filter(r => lastRoots.includes(r)))].slice(0, STAYS.length);
+    const on = STAYS.flatMap((n, i) => Array.from({ length: n }, () => i));
+    const sound = lastRoots.map(root => pairs(root, tuning)[0]);
+    // Every root is heard both ways: that is what there is to compare.
+    for (;;) {
+      const minors = qualities();
+      if (STAYS.every((_, i) => new Set(minors.filter((_m, k) => on[k] === i)).size === 2)) return minors.map((minor, k) => ask([{ pair: sound[on[k]], minor }]));
+    }
   }
   if (stage === 'roots' || stage === 'neck') {
     const roots = dealt(ROOTS);
