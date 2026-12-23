@@ -42,12 +42,12 @@ export const Card = forwardRef<HTMLDivElement, { title?: ReactNode; aside?: Reac
 );
 
 /** White pill: the one main action. */
-export function WhiteButton({ onClick, children, wide, icon }: { onClick: () => void; children: ReactNode; wide?: boolean; icon?: ReactNode }) {
+export function WhiteButton({ onClick, children, wide, icon, minWidth }: { onClick: () => void; children: ReactNode; wide?: boolean; icon?: ReactNode; minWidth?: number }) {
   return (
     <button onClick={onClick} className="gc-no-bar" style={{
       height: 50, padding: '0 26px', borderRadius: 25, background: T.text, color: '#000', border: 'none', cursor: 'pointer',
       display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: 17, fontWeight: 600,
-      width: wide ? '100%' : undefined, flex: 'none',
+      width: wide ? '100%' : undefined, minWidth, flex: 'none',
     }}>
       {icon}{children}
     </button>
@@ -74,10 +74,10 @@ export function StartPanel({ glyph, title, hint, label, onStart, foot }: {
 }
 
 /** The question, centred: a quiet line, the big title, a line under it. */
-export function Ask({ kicker, title, name, line, desktop, notation }: {
-  kicker: ReactNode; title: ReactNode; name?: ReactNode; line?: ReactNode; desktop?: boolean; notation?: boolean;
+export function Ask({ kicker, title, name, line, desktop, notation, size: given }: {
+  kicker: ReactNode; title: ReactNode; name?: ReactNode; line?: ReactNode; desktop?: boolean; notation?: boolean; size?: number;
 }) {
-  const size = notation ? (desktop ? 84 : 64) : (desktop ? 52 : 40);
+  const size = given ?? (notation ? (desktop ? 84 : 64) : (desktop ? 52 : 40));
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 4, minWidth: 0 }}>
       <span style={{ fontSize: 15, fontWeight: 600, color: T.textMuted }}>{kicker}</span>
@@ -107,7 +107,7 @@ export function SpellBoxes({ notes, filled, labels, done, small }: {
               width: box, height: box, borderRadius: small ? 16 : 18, display: 'flex', alignItems: 'center', justifyContent: 'center',
               fontSize: small ? 20 : 24, fontWeight: 700, letterSpacing: '-0.02em',
               background: done ? T.success : isFilled ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.05)',
-              color: done ? T.white : T.text,
+              color: done ? T.onPrimary : T.text,
               boxShadow: isCurrent ? `inset 0 0 0 2px ${T.text}` : undefined,
               transition: 'background var(--gc-dur-base) var(--gc-ease-out)',
             }}>{isFilled ? n : ''}</div>
@@ -119,18 +119,19 @@ export function SpellBoxes({ notes, filled, labels, done, small }: {
   );
 }
 
-export type TileState = 'idle' | 'right' | 'wrong' | 'flash';
+export type TileState = 'idle' | 'right' | 'wrong' | 'flash' | 'picked';
 
-/** A rounded answer tile. Right lights up, a missed guess fades out. */
+/** A rounded answer tile. Right lights up, a missed guess fades out,
+ *  one chosen while more is asked is outlined. */
 export function AnswerTile({ state = 'idle', onClick, disabled, children, height = 48, size = 17 }: {
   state?: TileState; onClick: () => void; disabled?: boolean; children: ReactNode; height?: number; size?: number;
 }) {
-  const bg = state === 'right' ? T.success : state === 'flash' ? T.errorSoft : state === 'wrong' ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.08)';
+  const bg = state === 'right' ? T.success : state === 'flash' || state === 'picked' ? T.errorSoft : state === 'wrong' ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.08)';
   return (
     <button onClick={onClick} disabled={disabled} className="gc-no-bar gc-notation" style={{
       minHeight: height, padding: '6px 8px', borderRadius: height >= 60 ? 20 : 16, border: 'none', cursor: disabled ? 'default' : 'pointer',
-      background: bg, color: state === 'right' ? T.white : state === 'wrong' ? T.textMuted : T.text,
-      boxShadow: state === 'flash' ? `inset 0 0 0 2px ${T.text}` : undefined,
+      background: bg, color: state === 'right' ? T.onPrimary : state === 'wrong' ? T.textMuted : T.text,
+      boxShadow: state === 'flash' || state === 'picked' ? `inset 0 0 0 2px ${T.text}` : undefined,
       textDecoration: state === 'wrong' ? 'line-through' : undefined,
       fontSize: size, fontWeight: 600, letterSpacing: '-0.01em', minWidth: 0,
       transition: 'background var(--gc-dur-base) var(--gc-ease-out)',

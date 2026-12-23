@@ -119,7 +119,7 @@ export const STOPS: Stop[] = [
     name: { en: 'Metronome', he: 'מטרונום' },
     meta: { en: 'tap · trainer', he: 'טאפ · מאמן מהירות' },
     ask: ['tempo', 'bpm', 'click', 'beat', 'time', 'טמפו', 'קצב', 'קליק'], help: 'tools:metronome' },
-  // The switch is App's to show: only one of its drills has a neck.
+  // The switch is App's to show: only some of its drills have a neck.
   { id: 'training', line: 'L3',
     name: { en: 'Training', he: 'אימון' },
     meta: { en: 'chords · scales · ear', he: 'אקורדים · סולמות · שמיעה' },

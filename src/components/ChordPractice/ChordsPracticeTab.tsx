@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chord as TonalChord, Note } from '@tonaljs/tonal';
 import { NOTE_BANK, pcOf } from '../ScaleTrainer/engine';
 import { playMidi } from '../../utils/audioPlayback';
@@ -9,12 +9,11 @@ import { useMicNotes } from '../../practice/useMicNotes';
 import { T } from '../../theme';
 import { icon, SoftButton } from '../ChordBuilder/Stage';
 import { Segment } from '../ChordBuilder/Stage';
-import { PracticeColumn, StartPanel, Ask, SpellBoxes, AnswerTile, Status, Card, WhiteButton, playGlyph } from '../Practice/kit';
+import { PracticeColumn, StartPanel, Ask, SpellBoxes, AnswerTile, Status, Card, WhiteButton } from '../Practice/kit';
 import { useLang } from '../../contexts/LanguageContext';
 
 // ── Training: chords ─────────────────────────────────────────────────────────
-// Two drills, picked by Training.tsx: spelling a chord (the Chords tab) and
-// naming one by ear (the Ear tab). Difficulty toggle + the shared
+// Spelling a chord. (Hearing one is EarTraining/ChordPath.) Difficulty toggle + the shared
 // second-chance streak (first wrong answer is forgiven with a palette-Error
 // flash; a second wrong on the same chord resets the streak). Colours come only
 // from the palette — never generic green/red.
@@ -67,7 +66,7 @@ const STORE = 'scaleup_chord_practice';
 const loadBest = () => { try { return JSON.parse(localStorage.getItem(STORE) || '{}').best ?? 0; } catch { return 0; } };
 const saveBest = (best: number) => { try { localStorage.setItem(STORE, JSON.stringify({ best })); } catch { /* private mode */ } };
 
-export function ChordsPracticeTab({ desktop, mode, lead }: { desktop?: boolean; mode: 'theory' | 'ear'; lead?: ReactNode }) {
+export function ChordsPracticeTab({ desktop }: { desktop?: boolean }) {
   const { lang, rtl } = useLang();
   const [diff, setDiff] = useState<Diff>('basic');
   const [challenge, setChallenge] = useState<Challenge | null>(null);
@@ -133,46 +132,6 @@ export function ChordsPracticeTab({ desktop, mode, lead }: { desktop?: boolean; 
     handlePick(pcOf(expected) === pc ? expected : (NOTE_BANK.find(n => pcOf(n) === pc) ?? expected));
   });
 
-  // ── Ear training — play a chord, pick the whole chord from 4 options ────────
-  const [earCh, setEarCh] = useState<Challenge | null>(null);
-  const [earOpts, setEarOpts] = useState<Challenge[]>([]);
-  const [wrongPicks, setWrongPicks] = useState<Set<string>>(new Set());
-  const [revealed, setRevealed] = useState(false);
-  const arpTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  useEffect(() => () => arpTimers.current.forEach(clearTimeout), []);
-
-  const optKey = (c: Challenge) => `${c.root}|${c.quality}`;
-  const playHarmonic = (ch: Challenge) => ch.midis.forEach(m => playMidi(m, 1.3));
-  const playArpeggio = (ch: Challenge) => {
-    arpTimers.current.forEach(clearTimeout); arpTimers.current = [];
-    ch.midis.forEach((m, i) => arpTimers.current.push(setTimeout(() => playMidi(m, 0.7), i * 300)));
-  };
-  const startEar = useCallback((d: Diff = diff) => {
-    const correct = makeChallenge(d);
-    const seen = new Set([optKey(correct)]);
-    const opts = [correct];
-    for (let g = 0; opts.length < 4 && g < 300; g++) {
-      const dis = makeChallenge(d);
-      if (!seen.has(optKey(dis))) { seen.add(optKey(dis)); opts.push(dis); }
-    }
-    for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
-    setEarCh(correct); setEarOpts(opts); setWrongPicks(new Set()); setRevealed(false);
-    setTimeout(() => playHarmonic(correct), 140);
-  }, [diff]);
-  const guess = (opt: Challenge) => {
-    if (!earCh || revealed) return;
-    if (opt.root === earCh.root && opt.quality === earCh.quality) {
-      setRevealed(true);
-      answeredRight();
-      if (wrongPicks.size === 0)   // first-try correct only
-        setStreak(s => { const v = s + 1; setBest(b => { const nb = Math.max(b, v); if (nb !== b) saveBest(nb); return nb; }); return v; });
-    } else {
-      answeredWrong(answerArea.current);
-      const nw = new Set(wrongPicks); nw.add(optKey(opt)); setWrongPicks(nw);
-      if (nw.size >= 2) { setStreak(0); setRevealed(true); }   // second wrong → reset + reveal
-    }
-  };
-
   const qName = challenge ? chordData[challenge.quality].name : '';
   const formula = challenge ? chordData[challenge.quality].formula : '';
 
@@ -180,67 +139,31 @@ export function ChordsPracticeTab({ desktop, mode, lead }: { desktop?: boolean; 
   const t = {
     en: { basic: 'Basic', advanced: 'Advanced',
       startTitle: 'Spell chords', startHint: 'You get a chord name and write its notes from the formula, one by one.', start: 'Start',
-      earTitle: 'Chords by ear', earHint: 'Hear a chord and pick it from four options.', earStart: 'Play a chord',
       spell: 'Spell the chord', done: 'Correct!', formula: 'Formula', nextNote: 'The next note',
       retry: 'That note isn’t in this chord. Try again.', wrongSpot: 'That note is in the chord, but not in this spot.', reset: 'Streak reset. Check the formula.',
-      next: 'Next chord', hear: 'Hear the chord', listen: 'Listen and choose', which: 'Which chord?',
-      again: 'Play again', arp: 'Note by note', answer: 'The answer:' },
+      next: 'Next chord', hear: 'Hear the chord' },
     he: { basic: 'בסיסי', advanced: 'מתקדם',
       startTitle: 'אייתו אקורדים', startHint: 'מקבלים שם של אקורד וכותבים את התווים שלו לפי הנוסחה, תו אחרי תו.', start: 'התחלה',
-      earTitle: 'אקורדים בשמיעה', earHint: 'שומעים אקורד ובוחרים אותו מתוך ארבע אפשרויות.', earStart: 'השמעת אקורד',
       spell: 'אייתו את האקורד', done: 'נכון!', formula: 'נוסחה', nextNote: 'התו הבא',
       retry: 'התו הזה לא באקורד. נסו שוב.', wrongSpot: 'התו הזה באקורד, אבל לא במקום הזה.', reset: 'הרצף התאפס. בדקו את הנוסחה.',
-      next: 'האקורד הבא', hear: 'השמעת האקורד', listen: 'האזינו ובחרו', which: 'איזה אקורד?',
-      again: 'השמעה שוב', arp: 'תו אחרי תו', answer: 'התשובה:' },
+      next: 'האקורד הבא', hear: 'השמעת האקורד' },
   }[lang];
 
   const diffs = ['basic', 'advanced'] as Diff[];
   const chordGlyph = icon(<><circle cx="7" cy="17" r="2.5" /><circle cx="17" cy="15" r="2.5" /><path d="M9.5 17V6l10-2v11" /></>, 32);
-  const earGlyph = icon(<><path d="M4 15v-3a8 8 0 0 1 16 0v3" /><rect x="3" y="14" width="5" height="7" rx="2" /><rect x="16" y="14" width="5" height="7" rx="2" /></>, 32);
 
   return (
-    <PracticeColumn desktop={desktop} rtl={rtl} side={!!desktop && mode === 'theory' && !!challenge} top={<>
+    <PracticeColumn desktop={desktop} rtl={rtl} side={!!desktop && !!challenge} top={<>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-        {lead}
         <Segment label={he ? 'רמה' : 'Level'} value={diff}
-          onChange={d => { setDiff(d); if (challenge) start(d); if (earCh) startEar(d); }}
+          onChange={d => { setDiff(d); if (challenge) start(d); }}
           items={diffs.map(d => ({ id: d, label: d === 'basic' ? t.basic : t.advanced }))} />
       </div>
 
       <StreakBoard streak={streak} best={best} lang={lang} flush />
     </>}>
 
-      {mode === 'ear' ? (
-        !earCh ? (
-          <StartPanel glyph={earGlyph} title={t.earTitle} hint={t.earHint} label={t.earStart} onStart={() => startEar()} />
-        ) : (
-          <>
-            <Ask desktop={desktop} kicker={t.listen} title={t.which} />
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-              <WhiteButton onClick={() => playHarmonic(earCh)} icon={playGlyph}>{t.again}</WhiteButton>
-              <SoftButton onClick={() => playArpeggio(earCh)}>{t.arp}</SoftButton>
-            </div>
-            <div ref={answerArea} style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-              {earOpts.map(opt => {
-                const isAnswer = revealed && opt.root === earCh.root && opt.quality === earCh.quality;
-                return (
-                  <AnswerTile key={optKey(opt)} onClick={() => guess(opt)} disabled={revealed} height={64} size={19}
-                    state={isAnswer ? 'right' : wrongPicks.has(optKey(opt)) ? 'wrong' : 'idle'}>
-                    <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
-                      <span dir="ltr">{opt.root}{TONAL_SUFFIX[opt.quality]}</span>
-                      <span style={{ fontSize: 13, fontWeight: 500, color: 'inherit', opacity: 0.7 }}>{chordData[opt.quality].name}</span>
-                    </span>
-                  </AnswerTile>
-                );
-              })}
-            </div>
-            <Status good={revealed && wrongPicks.size < 2}>
-              {revealed && (wrongPicks.size < 2 ? t.done : <>{t.answer} <bdi dir="ltr">{earCh.root}{TONAL_SUFFIX[earCh.quality]}</bdi> · {chordData[earCh.quality].name}</>)}
-            </Status>
-            {revealed && <WhiteButton wide onClick={() => startEar()}>{t.next}</WhiteButton>}
-          </>
-        )
-      ) : !challenge ? (
+      {!challenge ? (
         <StartPanel glyph={chordGlyph} title={t.startTitle} hint={t.startHint} label={t.start} onStart={() => start()} />
       ) : (
         <>

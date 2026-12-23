@@ -42,11 +42,11 @@ export const HELP: Record<string, HelpEntry> = {
   'intervals:practice': {
     en: {
       title: 'Training: ear',
-      body: 'Listen and name what you heard. Choose what is played: an interval (two notes, the first one marked on the neck), a chord or a scale. For intervals, Settings says whether the notes sound together or one after the other. The streak grows only on a first-try answer.',
+      body: 'Listen and say what you heard. Chords is a path of five stages: is it Major or Minor, first on one root and in the end inside a progression. A round is ten questions, and eight right open the next stage. After a mistake you hear what you chose and then what it was, and the question comes back later in the round. Tap a chord to hear it again. Intervals plays two notes, the first one marked on the neck, and Settings says whether they sound together or one after the other. Scales plays a scale to name.',
     },
     he: {
       title: 'אימון: שמיעה',
-      body: 'מאזינים ואומרים מה שמעתם. בוחרים מה יושמע: אינטרוול (שני תווים, הראשון מסומן על הצוואר), אקורד או סולם. באינטרוולים אפשר לקבוע בהגדרות אם התווים נשמעים יחד או בזה אחר זה. הרצף גדל רק על תשובה נכונה מניסיון ראשון.',
+      body: 'מאזינים ואומרים מה שמעתם. באקורדים יש מסלול של חמישה שלבים: האם זה Major או Minor, בהתחלה מאותו שורש ובסוף בתוך מהלך. בכל סיבוב עשר שאלות, ושמונה נכונות פותחות את השלב הבא. אחרי טעות שומעים את מה שבחרתם ואז את מה שזה היה, והשאלה חוזרת בהמשך הסיבוב. הקשה על אקורד משמיעה אותו שוב. באינטרוולים שומעים שני תווים, הראשון מסומן על הצוואר, ובהגדרות קובעים אם הם נשמעים יחד או בזה אחר זה. בסולמות שומעים סולם ובוחרים מה הוא.',
     },
   },
   'chords:practice': {

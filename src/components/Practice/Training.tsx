@@ -2,6 +2,7 @@ import { useLang } from '../../contexts/LanguageContext';
 import { Segment } from '../ChordBuilder/Stage';
 import { ChordsPracticeTab } from '../ChordPractice/ChordsPracticeTab';
 import { ScalesPracticeTab } from '../ScalePractice/ScalesPracticeTab';
+import { ChordPath } from '../EarTraining/ChordPath';
 import { EarTrainingTab } from '../EarTraining/EarTrainingTab';
 
 // ── Training ─────────────────────────────────────────────────────────────────
@@ -15,7 +16,7 @@ export function Training({ view, heard, onHeard, desktop }: {
   view: string; heard: Heard; onHeard: (h: Heard) => void; desktop?: boolean;
 }) {
   const he = useLang().lang === 'he';
-  if (view === 'chords') return <ChordsPracticeTab key="write" mode="theory" desktop={desktop} />;
+  if (view === 'chords') return <ChordsPracticeTab desktop={desktop} />;
   if (view === 'scales') return <ScalesPracticeTab key="write" mode="theory" desktop={desktop} />;
   const lead = (
     <Segment label={he ? 'מה שומעים' : 'What you hear'} value={heard} onChange={onHeard} items={[
@@ -24,7 +25,7 @@ export function Training({ view, heard, onHeard, desktop }: {
       { id: 'scales' as Heard, label: he ? 'סולמות' : 'Scales' },
     ]} />
   );
-  if (heard === 'chords') return <ChordsPracticeTab key="hear" mode="ear" lead={lead} desktop={desktop} />;
+  if (heard === 'chords') return <ChordPath lead={lead} desktop={desktop} />;
   if (heard === 'scales') return <ScalesPracticeTab key="hear" mode="ear" lead={lead} desktop={desktop} />;
   return <EarTrainingTab lead={lead} desktop={desktop} />;
 }
