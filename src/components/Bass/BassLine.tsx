@@ -7,7 +7,8 @@ import type { Tone } from '../../utils/chordTones';
 import { CHROMATIC } from '../../utils/musicTheory';
 import { prettyNote } from '../../utils/dotLabels';
 import { playBass } from '../../utils/audioPlayback';
-import { PlayButton, Segment, SoftButton, icon } from '../ChordBuilder/Stage';
+import { PlayButton, Segment, icon } from '../ChordBuilder/Stage';
+import { TopActions, TopButton } from '../Voicings/ChordActions';
 import { areaItems, feelItems } from './areas';
 import type { Playhead } from './TheBass';
 
@@ -82,6 +83,14 @@ export function BassLine({ chords, open, strings, bars, area, onArea, feel, onFe
 
   return (
     <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 24, width: '100%' }}>
+      <TopActions>
+        <PlayButton onPlay={() => { setSel(null); onPlay(); }} label={playing ? (he ? 'עצירה' : 'Stop') : (he ? 'נגנו' : 'Play')} />
+        <TopButton onClick={onAnother}>{he ? 'ליין אחר' : 'Another line'}</TopButton>
+        <button onClick={onBack} disabled={!onBack} className="gc-no-bar" aria-label={he ? 'חזרה לליין הקודם' : 'Back to the line before'} title={he ? 'חזרה לליין הקודם' : 'Back to the line before'}
+          style={{ width: 50, height: 50, borderRadius: 25, background: 'rgba(255,255,255,0.08)', color: T.text, opacity: onBack ? 1 : 0.35, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          {icon(<><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></>)}
+        </button>
+      </TopActions>
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <Segment label={he ? 'אופי הליין' : 'Character'} items={feelItems(he)} value={feel} onChange={onFeel} />
         <Segment label={he ? 'אזור בצוואר' : 'Part of the neck'} items={areaItems(he)} value={area} onChange={onArea} />
@@ -107,15 +116,6 @@ export function BassLine({ chords, open, strings, bars, area, onArea, feel, onFe
             })}
           </div>
         </>) : <span className="su-sub" style={{ fontSize: 14 }}>{he ? 'הקישו על תו כדי להחליף אותו' : 'Tap a note to change it'}</span>}
-      </div>
-
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <PlayButton onPlay={() => { setSel(null); onPlay(); }} label={playing ? (he ? 'עצירה' : 'Stop') : (he ? 'נגנו' : 'Play')} />
-        <SoftButton onClick={onAnother}>{he ? 'ליין אחר' : 'Another line'}</SoftButton>
-        <button onClick={onBack} disabled={!onBack} className="gc-no-bar" aria-label={he ? 'חזרה לליין הקודם' : 'Back to the line before'} title={he ? 'חזרה לליין הקודם' : 'Back to the line before'}
-          style={{ width: 50, height: 50, borderRadius: 25, background: 'rgba(255,255,255,0.08)', color: T.text, opacity: onBack ? 1 : 0.35, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          {icon(<><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></>)}
-        </button>
       </div>
     </div>
   );

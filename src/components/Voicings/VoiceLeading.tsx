@@ -13,9 +13,10 @@ import { tonesOf, type Tone } from '../../utils/chordTones';
 import { playBass, playChord, playMidi, unlockAudio } from '../../utils/audioPlayback';
 import { useDragOrder } from '../../motion/useDragOrder';
 import { ChordBox, type BoxDot } from '../Fretboard/ChordBox';
-import { PlayButton, icon } from '../ChordBuilder/Stage';
+import { icon } from '../ChordBuilder/Stage';
 import { dotTexts } from '../ChordBuilder/chordFormula';
 import { AddChord } from './AddChord';
+import { ChordActions } from './ChordActions';
 
 // ── Voice leading ────────────────────────────────────────────────────────────
 // The player's chords side by side, each with its 1, 3 and 5 (and 7, when a
@@ -129,14 +130,7 @@ export function VoiceLeading() {
 
   return (
     <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 22, width: '100%', maxWidth: Math.max(560, Math.min(1000, chords.length * 170)), margin: '0 auto' }}>
-      {/* The two actions, side by side and alike */}
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <PlayButton onPlay={play} label={playing != null ? (he ? 'עצירה' : 'Stop') : (he ? 'נגנו' : 'Play')} />
-        <button onClick={() => setAdding(a => !a)} aria-expanded={adding} className="gc-no-bar"
-          style={{ height: 50, minWidth: 166, padding: '0 24px 0 20px', borderRadius: 25, background: T.text, color: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: 17, fontWeight: 600 }}>
-          {!adding && icon(<path d="M12 5v14M5 12h14" />, 17)}{adding ? (he ? 'סיום' : 'Done') : (he ? 'הוספת אקורד' : 'Add chord')}
-        </button>
-      </div>
+      <ChordActions playing={playing != null} onPlay={play} open={adding} onToggle={() => setAdding(a => !a)} />
       {adding && picker}
 
       {/* The chords, side by side */}

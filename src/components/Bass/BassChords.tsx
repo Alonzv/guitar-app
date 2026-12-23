@@ -8,8 +8,9 @@ import { CHROMATIC } from '../../utils/musicTheory';
 import { prettyNote } from '../../utils/dotLabels';
 import { useDragOrder } from '../../motion/useDragOrder';
 import { Neck, type NeckDot } from '../Fretboard/Neck';
-import { PlayButton, Segment, TextBtn, icon } from '../ChordBuilder/Stage';
+import { Segment, icon } from '../ChordBuilder/Stage';
 import { AddChord } from '../Voicings/AddChord';
+import { ChordActions } from '../Voicings/ChordActions';
 import { areaItems } from './areas';
 import type { Playhead } from './TheBass';
 
@@ -76,6 +77,7 @@ export function BassChords({ chords, open, strings, area, onArea, playing, head,
 
   return (
     <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 22, width: '100%', maxWidth: 760, margin: '0 auto' }}>
+      <ChordActions edit playing={playing} onPlay={onPlay} open={editing} onToggle={() => onEditing(!editing)} />
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px 8px', flexWrap: 'wrap' }}>
         <div ref={row} dir="ltr" role="group" aria-label={he ? 'האקורדים' : 'The chords'} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '14px 8px' }}>
           {chords.map((c, i) => {
@@ -99,9 +101,6 @@ export function BassChords({ chords, open, strings, area, onArea, playing, head,
             );
           })}
         </div>
-        <TextBtn onClick={() => onEditing(!editing)} pressed={editing}>
-          {editing ? (he ? 'סיום' : 'Done') : (he ? 'עריכת אקורדים' : 'Edit chords')}
-        </TextBtn>
       </div>
 
       {editing ? <AddChord onAdd={onAdd} more />
@@ -119,7 +118,6 @@ export function BassChords({ chords, open, strings, area, onArea, playing, head,
           })}
         </div>
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-          <PlayButton onPlay={onPlay} label={playing ? (he ? 'עצירה' : 'Stop') : (he ? 'נגנו' : 'Play')} />
           <Segment label={he ? 'אזור בצוואר' : 'Part of the neck'} items={areaItems(he)} value={area} onChange={onArea} />
         </div>
       </>)}

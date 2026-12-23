@@ -19,12 +19,13 @@ import { playChord, unlockAudio } from '../../utils/audioPlayback';
 import { soundEnabled } from '../../utils/previewSound';
 import { useDragOrder } from '../../motion/useDragOrder';
 import { ChordBox, type BoxDot } from '../Fretboard/ChordBox';
-import { PlayButton, ScaleTitle, TextBtn, icon } from '../ChordBuilder/Stage';
+import { ScaleTitle, icon } from '../ChordBuilder/Stage';
 import { buildChromaColorMap } from '../ChordBuilder/chordColors';
 import { dotTexts } from '../ChordBuilder/chordFormula';
 import { SaveToLibraryButton } from '../Workspace/SaveToLibraryButton';
 import { StopActions } from '../Transit/StopActions';
 import { AddChord } from './AddChord';
+import { ChordActions } from './ChordActions';
 import { KeySheet } from './KeySheet';
 import { fitFrame, fitText } from './fitFrame';
 import { SwapSheet } from './SwapSheet';
@@ -196,6 +197,9 @@ function InSong() {
         )}
       </StopActions>
 
+      <ChordActions playing={playing != null} onPlay={play} open={adding} onToggle={() => setAdding(a => !a)} />
+      {adding && <AddChord onAdd={add} />}
+
       <span className="su-sub" style={{ textAlign: 'center' }}>{he ? 'הקישו על שם של אקורד כדי לשמוע אותו בגוונים נוספים.' : 'Tap a chord’s name to hear it in other colours.'}</span>
 
       <div ref={row} dir="ltr" className="gc-no-scrollbar su-chord-row" style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
@@ -220,12 +224,8 @@ function InSong() {
         })}
       </div>
 
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <PlayButton onPlay={play} label={playing != null ? (he ? 'עצירה' : 'Stop') : (he ? 'נגנו' : 'Play')} />
-        <TextBtn onClick={() => setAdding(a => !a)} pressed={adding}>{adding ? (he ? 'סיום' : 'Done') : (he ? 'הוספת אקורד' : 'Add a chord')}</TextBtn>
-      </div>
-      {/* On its own line, kept free: the buttons above never move when it comes. */}
-      <div style={{ display: 'flex', justifyContent: 'center', minHeight: 50, marginTop: -8 }}>
+      {/* Its room is kept, so nothing moves when it comes. */}
+      <div style={{ display: 'flex', justifyContent: 'center', minHeight: 50 }}>
         {changed && (
           <div role="radiogroup" aria-label={he ? 'איזו גרסה' : 'Which version'} style={{ display: 'flex', padding: 3, borderRadius: 25, background: 'rgba(255,255,255,0.08)' }}>
             {sideBtn('before', he ? 'מקור' : 'Original')}
@@ -233,7 +233,6 @@ function InSong() {
           </div>
         )}
       </div>
-      {adding && <AddChord onAdd={add} />}
 
       {here && (
         <SwapSheet name={here.chord.name} hint={hint} options={options} chosen={here.swap ?? null} onClose={close}
