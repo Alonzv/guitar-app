@@ -9,7 +9,6 @@ import { BAR, midiAt, withJoints, writeLine, type AreaId, type BassNote, type Fe
 import { playBassLoop, type LoopNote } from '../../utils/audioPlayback';
 import { SaveToLibraryButton } from '../Workspace/SaveToLibraryButton';
 import { StopActions } from '../Transit/StopActions';
-import { ExampleChips } from '../ExampleChips';
 import { AddChord } from '../Voicings/AddChord';
 import { BassChords } from './BassChords';
 import { BassLine } from './BassLine';
@@ -107,7 +106,6 @@ export function TheBass({ view, onView }: { view: string; onView: (v: string) =>
       <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 22, width: '100%', maxWidth: 640, margin: '0 auto' }}>
         <span className="su-sub">{he ? 'הוסיפו עד 4 אקורדים, וקבלו ליין בס שעובר ביניהם.' : 'Add up to 4 chords and get a bass line that runs through them.'}</span>
         <AddChord onAdd={name => { add(name); onView('chords'); }} more />
-        <ExampleChips onPick={names => { setNames(names); setCur(0); setEditing(false); }} title={he ? 'מהלכים מוכרים' : 'Familiar progressions'} />
       </div>
     );
   }
