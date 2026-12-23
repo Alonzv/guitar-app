@@ -11,7 +11,7 @@ import { PlayToAnswer } from '../Practice/PlayToAnswer';
 import { useMicNotes } from '../../practice/useMicNotes';
 import { icon, SoftButton } from '../ChordBuilder/Stage';
 import { Segment } from '../ChordBuilder/Stage';
-import { PracticeColumn, StartPanel, Ask, SpellBoxes, AnswerTile, Status, Card, WhiteButton } from '../Practice/kit';
+import { BackButton, PracticeColumn, StartPanel, Ask, SpellBoxes, AnswerTile, Status, Card, WhiteButton } from '../Practice/kit';
 import { useLang } from '../../contexts/LanguageContext';
 
 // ── Training: scales ─────────────────────────────────────────────────────────
@@ -119,7 +119,8 @@ export function ScalesPracticeTab({ desktop }: { desktop?: boolean }) {
 
   return (
     <PracticeColumn desktop={desktop} rtl={rtl} side={!!desktop && !!ch} top={<>
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', justifyContent: ch ? 'space-between' : 'center' }}>
+        {ch && <BackButton onClick={() => { mic.stop(); setCh(null); }} />}
         <Segment label={he ? 'רמה' : 'Level'} value={diff} onChange={onDiff}
           items={diffs.map(d => ({ id: d, label: d === 'basic' ? t.basic : t.advanced }))} />
       </div>

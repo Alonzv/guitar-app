@@ -7,9 +7,9 @@ import type { FretPosition } from '../../types/music';
 import { MiniFretboard } from '../Fretboard/MiniFretboard';
 import { rootColors } from '../ChordBuilder/chordColors';
 import type { DotText } from '../ChordBuilder/chordFormula';
-import { SoftButton, TextBtn, icon } from '../ChordBuilder/Stage';
+import { SoftButton, icon } from '../ChordBuilder/Stage';
 import { TopActions } from '../Voicings/ChordActions';
-import { Ask, PracticeColumn, WhiteButton, playGlyph } from './kit';
+import { Ask, BackButton, PracticeColumn, WhiteButton, playGlyph } from './kit';
 import { PASS, ROUND, isOpen, loadBest, saveBest, type Stage } from './stages';
 import type { Mark } from './useRound';
 
@@ -103,7 +103,7 @@ export function RoundTop({ marks, of, over, onLeave }: { marks: Mark[]; of: numb
   const he = useLang().lang === 'he';
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 44 }}>
-      <TextBtn onClick={onLeave}>{he ? 'לשלבים' : 'Stages'}</TextBtn>
+      <BackButton onClick={onLeave} />
       <div role="img" aria-label={he ? `שאלה ${of + 1} מתוך ${ROUND}` : `Question ${of + 1} of ${ROUND}`} style={{ flex: 1, display: 'flex', gap: 5 }}>
         {marks.map((m, i) => {
           const here = i === of && !over;

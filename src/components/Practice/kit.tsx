@@ -1,5 +1,6 @@
 import { forwardRef, type ReactNode } from 'react';
 import { T } from '../../theme';
+import { useLang } from '../../contexts/LanguageContext';
 
 // ── Practice parts ───────────────────────────────────────────────────────────
 // The shared look of the three practice tools, in the same language as the
@@ -21,6 +22,21 @@ export function PracticeColumn({ desktop, rtl, top, side, children }: {
       <div style={side ? column : { display: 'contents' }}>{top}</div>
       <div style={side ? column : { display: 'contents' }}>{children}</div>
     </div>
+  );
+}
+
+/** Out of a drill, back to where it was chosen. The arrow points the way back. */
+export function BackButton({ onClick }: { onClick: () => void }) {
+  const { lang, rtl } = useLang();
+  return (
+    <button onClick={onClick} className="gc-no-bar" style={{
+      flex: 'none', height: 44, padding: rtl ? '0 12px 0 18px' : '0 18px 0 12px', borderRadius: 22, background: 'rgba(255,255,255,0.08)', color: T.text,
+      display: 'flex', alignItems: 'center', gap: 6, fontSize: 16, fontWeight: 600,
+    }}>
+      <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden fill="none" stroke="currentColor" strokeWidth="2.4"
+        strokeLinecap="round" strokeLinejoin="round" style={rtl ? { transform: 'scaleX(-1)' } : undefined}><path d="M12.5 4 L6.5 10 L12.5 16" /></svg>
+      {lang === 'he' ? 'חזור' : 'Back'}
+    </button>
   );
 }
 
