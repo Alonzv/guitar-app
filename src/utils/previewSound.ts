@@ -1,5 +1,6 @@
 import { Note as TonalNote, Chord as TonalChord } from '@tonaljs/tonal';
 import { playBass, playChord, playMidi, unlockAudio, getSharedContext, getOutputNode, emitNotes } from './audioPlayback';
+import { damp, pluckSample } from './samples';
 import type { FretPosition } from '../types/music';
 
 // ── Selection sounds ─────────────────────────────────────────────────────────
@@ -89,12 +90,14 @@ export function strum(midis: number[], gap = 0.05) {
   unlockAudio().then(() => {
     const ctx = getSharedContext();
     const t0 = ctx.currentTime + 0.05;
+    damp(t0);
     midis.forEach((m, i) => pluck(ctx, m, t0 + i * gap));
     emitNotes(midis.map((midi, i) => ({ midi, delayMs: 50 + i * gap * 1000, durMs: Math.max(260, gap * 1000) })));
   });
 }
 
 function pluck(ctx: AudioContext, midi: number, t: number) {
+  if (pluckSample(ctx, 'guitar', midi, t, getOutputNode(), { ring: true })) return;
   const freq = 440 * Math.pow(2, (midi - 69) / 12);
   const osc = ctx.createOscillator();
   const filter = ctx.createBiquadFilter();

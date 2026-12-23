@@ -6,6 +6,7 @@ import App from './App.tsx'
 import { AuthProvider } from './contexts/AuthContext'
 import { LanguageProvider } from './contexts/LanguageContext'
 import { unlockAudio } from './utils/audioPlayback'
+import { loadSamples } from './utils/samples'
 import { installMotion } from './motion'
 import { installDesktopAuth } from './services/desktopAuth'
 
@@ -46,6 +47,9 @@ if ('serviceWorker' in navigator) {
     if (document.visibilityState === 'visible') checkForUpdate();
   });
 }
+
+// The recorded strings come in behind the app, never before it.
+window.addEventListener('load', () => setTimeout(() => void loadSamples(), 300), { once: true });
 
 installDesktopAuth()
 

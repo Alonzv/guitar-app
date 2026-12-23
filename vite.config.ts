@@ -30,7 +30,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,m4a}'],
         // Without these, a freshly deployed service worker sits in "waiting"
         // until every tab closes — users kept getting the previous build from
         // cache (e.g. the email-confirmation link opened a stale app with no

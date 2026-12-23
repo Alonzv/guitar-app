@@ -51,6 +51,7 @@ src/
 │   ├── musicTheory.ts       # CHROMATIC, TUNINGS, המרות note↔fret
 │   ├── harmonicAnalysis.ts  # זיהוי סולם אחד לכל האפליקציה + ספרות רומיות
 │   ├── audioPlayback.ts     # Web Audio + "אוטובוס" התווים שמנגנים (playhead)
+│   ├── samples.ts           # ההקלטות של הגיטרה והבס
 │   ├── previewSound.ts      # צלילי בחירה (ההשתקה בכותרת שולטת בהם)
 │   ├── pitch.ts             # זיהוי גובה YIN — טיונר ותשובות בנגינה
 │   └── …                    # chordVoicings, voiceLeading, chordSwaps, audioToTab, export
@@ -347,11 +348,11 @@ TabData (grid: column × string × fret)
 
 ### audioPlayback.ts
 
-**סינתזה Web Audio — Singleton AudioContext.**
+**Web Audio — Singleton AudioContext.** כל תו ואקורד מנוגנים מהקלטות אמיתיות (`utils/samples.ts`, הקבצים ב-`public/sounds`): גיטרה אקוסטית, הקלטה לכל תו מ-D2 עד D5, ובס חשמלי, הקלטה לכל תו שלישי. תו בלי הקלטה משלו מנוגן מהקרובה אליו. ההקלטות נטענות אחרי שהאפליקציה נפתחה (כ-1.3MB, נשמרות גם בלי רשת), ועד אז נשמע הצליל המסונתז הישן. פריטה חדשה משתיקה את הקודמת (`damp`). המטרונום, צליל ההצלחה וצליל הטעות נשארו מסונתזים. מקור: University of Iowa ו-Karoryfer דרך tonejs-instruments, ברישיון CC BY 3.0, ולכן שורת הקרדיט בחלון העזרה חייבת להישאר.
 
 - iOS unlock: `navigator.audioSession.type = 'playback'`
-- **playChord()** — arpeggio מנים נמוך לגבוה, sawtooth + lowpass filter, envelope דינמי
-- **playScale()** — sine wave סדרתי, envelope עדין
+- **playChord()** — פריטה מהנמוך לגבוה, מההקלטות
+- **playScale()** — התווים בזה אחר זה, מההקלטות
 - **onNotes / emitNotes** — כל תו שמושמע מוכרז (גובה, מיקום, הצורה שהוא שייך לה, מתי ולכמה זמן) — זה מה שמניע את ה-playhead על הצוואר, במגש ובאריחים
 
 ---

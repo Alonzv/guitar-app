@@ -1,3 +1,5 @@
+import { damp, pluckSample } from './samples';
+
 // Guitar open-string frequencies — standard tuning E-A-D-G-B-E
 const STANDARD_OPEN_FREQS = [82.41, 110.0, 146.83, 196.0, 246.94, 329.63];
 
@@ -197,7 +199,8 @@ const freqToMidi = (f: number) => Math.round(69 + 12 * Math.log2(f / 440));
  *  gets a voice that has them. */
 const BASS_BELOW = 60;   // Hz: only a bass has an open string this low
 
-function synthesizeBassNote(ctx: AudioContext, midi: number, t: number, dur: number, out: AudioNode, { from, soft }: { from?: number; soft?: boolean } = {}): void {
+function synthesizeBassNote(ctx: AudioContext, midi: number, t: number, dur: number, out: AudioNode, { from, soft, ring }: { from?: number; soft?: boolean; ring?: boolean } = {}): void {
+  if (pluckSample(ctx, 'bass', midi, t, out, { dur: ring ? undefined : dur, from, level: soft ? 0.65 : 1, ring })) return;
   const hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
   const osc = ctx.createOscillator(), gain = ctx.createGain(), filter = ctx.createBiquadFilter();
   const peak = soft ? 0.24 : 0.34;
@@ -217,7 +220,9 @@ function synthesizeBassNote(ctx: AudioContext, midi: number, t: number, dur: num
   osc.stop(t + dur + 0.25);
 }
 
+// The voices below are what is heard until the recordings are in.
 function synthesizeNote(ctx: AudioContext, freq: number, startTime: number): void {
+  if (pluckSample(ctx, 'guitar', freqToMidi(freq), startTime, getOutputNode(), { ring: true })) return;
   const osc    = ctx.createOscillator();
   const gain   = ctx.createGain();
   const filter = ctx.createBiquadFilter();
@@ -241,6 +246,7 @@ function synthesizeNote(ctx: AudioContext, freq: number, startTime: number): voi
 }
 
 function synthesizeScaleNote(ctx: AudioContext, freq: number, startTime: number): void {
+  if (pluckSample(ctx, 'guitar', freqToMidi(freq), startTime, getOutputNode(), { dur: 0.42 })) return;
   const osc  = ctx.createOscillator();
   const gain = ctx.createGain();
   osc.type = 'sine';
@@ -281,6 +287,7 @@ export function playScale(midiNotes: number[], bass = false): void {
 function synthesizeIntervalNote(
   ctx: AudioContext, midi: number, startTime: number, dur: number,
 ): void {
+  if (pluckSample(ctx, 'guitar', midi, startTime, getOutputNode(), { dur })) return;
   const freq = 440 * Math.pow(2, (midi - 69) / 12);
   const osc    = ctx.createOscillator();
   const gain   = ctx.createGain();
@@ -415,6 +422,7 @@ export function playBassLoop(bass: LoopNote[], pads: LoopNote[], length: number,
     const pass = (t0: number) => {
       const lead = (t0 - ctx.currentTime) * 1000;
       for (const p of pads) {
+        if (pluckSample(ctx, 'guitar', p.midi, t0 + p.at, out, { dur: p.dur, level: 0.4 })) continue;
         const osc = ctx.createOscillator(), gain = ctx.createGain(), t = t0 + p.at;
         osc.type = 'triangle';
         osc.frequency.value = 440 * Math.pow(2, (p.midi - 69) / 12);
@@ -457,9 +465,10 @@ export function playChord(
     // Low notes struck together are mud: a bass plays its chord note by note.
     const bass = openFreqs[0] < BASS_BELOW ? 0.5 : 0;
     const gap = bass && !together ? 0.22 : 0.065;
+    damp(ctx.currentTime + 0.3);
     sorted.forEach((pos, i) => {
       const freq = openFreqs[pos.string] * Math.pow(2, (pos.fret + capo) / 12);
-      if (bass) synthesizeBassNote(ctx, freqToMidi(freq), ctx.currentTime + 0.3 + i * gap, bass, getOutputNode());
+      if (bass) synthesizeBassNote(ctx, freqToMidi(freq), ctx.currentTime + 0.3 + i * gap, i === sorted.length - 1 ? bass * 2 : bass, getOutputNode(), { ring: together });
       else synthesizeNote(ctx, freq, ctx.currentTime + 0.3 + i * gap);
     });
     emitNotes(sorted.map((pos, i) => ({

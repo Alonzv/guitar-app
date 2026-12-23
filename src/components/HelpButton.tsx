@@ -74,6 +74,14 @@ export function HelpButton({ topic }: { topic: string }) {
               <p style={{
                 margin: 0, fontSize: 14, lineHeight: 1.6, color: T.text, fontWeight: 400,
               }}>{text.body}</p>
+              {/* The recordings' licence asks for this line. */}
+              <p style={{ margin: '18px 0 0', fontSize: 12, lineHeight: 1.5, color: T.textMuted }}>
+                {lang === 'he' ? 'הקלטות: גיטרה מ-' : 'Recordings: guitar by '}<bdi>University of Iowa</bdi>
+                {lang === 'he' ? ', בס מ-' : ', bass by '}<bdi>Karoryfer</bdi>
+                {lang === 'he' ? ', דרך ' : ', from '}<a href="https://github.com/nbrosowsky/tonejs-instruments" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}><bdi>tonejs-instruments</bdi></a>
+                {' · '}<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}><bdi>CC BY 3.0</bdi></a>
+                {lang === 'he' ? ', בעריכה.' : ', edited.'}
+              </p>
             </div>
           </div>
         </div>,

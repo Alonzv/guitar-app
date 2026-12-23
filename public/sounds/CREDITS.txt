@@ -1,0 +1,5 @@
+Recordings, trimmed, levelled and re-encoded for ScaleUp.
+guitar: acoustic guitar, University of Iowa Electronic Music Studios (theremin.music.uiowa.edu)
+bass: electric bass, Karoryfer Samples (karoryfer.com)
+Both from tonejs-instruments by Nicholaus P. Brosowsky (github.com/nbrosowsky/tonejs-instruments)
+License: CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
