@@ -17,7 +17,8 @@ import { voiceLeadingChords } from './utils/chordLists';
 
 import { ScaleExplorer }     from './components/ScalePanel/ScaleExplorer';
 import { TriadsGenerator }   from './components/Triads/TriadsGenerator';
-import { IntervalsTab }      from './components/Intervals/IntervalsTab';
+import { IntervalFinder }    from './components/Intervals/IntervalFinder';
+import { EarTrainingTab }    from './components/EarTraining/EarTrainingTab';
 import { ChordWheel }        from './components/ScalePanel/ChordWheel';
 
 import { MelodyChords } from './components/Voicings/MelodyChords';
@@ -71,10 +72,9 @@ function writeLS(key: string, val: string) {
 }
 
 const LAST_STOP_KEY = 'scaleup_last_stop';
-const INTERVAL_VIEWS = ['explore', 'measure', 'inchord'];
 // Stops whose tool draws its own poster title (the chord name, the scale, the
 // tuner's note, the tempo, the tab's title) — the shell skips the stop name.
-const OWN_POSTER = new Set(['scales', 'tuner', 'metronome', 'tab-writer']);
+const OWN_POSTER = new Set(['scales', 'intervals', 'tuner', 'metronome', 'tab-writer']);
 
 // ════════════════════════════════════════════════════════════════════════════
 export default function App() {
@@ -107,20 +107,13 @@ export default function App() {
   const shown = stop === 'home' && isDesktop ? lastStop : stop;
 
   // Each stop with views keeps its own. The chord builder always opens on
-  // "By name"; Intervals remembers its view.
+  // "By name".
   const [chordView, setChordView] = useState('name');
   const [variationView, setVariationView] = useState('song');
-  const [intervalView, setIntervalView] = useState(() => {
-    const v = readLS('scaleup_seg_intervals', 'explore');
-    // 'identify' promised a quiz and delivered a ruler; it is now 'measure'.
-    if (v === 'identify') return 'measure';
-    return INTERVAL_VIEWS.includes(v) ? v : 'explore';
-  });
-  const subOf = (id: string) => id === 'chord-builder' ? chordView : id === 'chord-variations' ? variationView : id === 'intervals' ? intervalView : undefined;
+  const subOf = (id: string) => id === 'chord-builder' ? chordView : id === 'chord-variations' ? variationView : undefined;
   const setSub = (id: string, s: string) => {
     if (id === 'chord-builder') setChordView(s);
     if (id === 'chord-variations') setVariationView(s);
-    if (id === 'intervals' && INTERVAL_VIEWS.includes(s)) { setIntervalView(s); writeLS('scaleup_seg_intervals', s); }
   };
 
   // On mobile a stop is a page: the phone's back button returns to the map.
@@ -196,7 +189,7 @@ export default function App() {
       case 'harmonize':  return <MelodyChords tuning={tuning} desktop={d} />;
       case 'chord-variations': return <ChordVariations sub={variationView} />;
       case 'scales':        return <ScaleExplorer desktop={d} />;
-      case 'intervals':     return <IntervalsTab desktop={d} sub={intervalView} />;
+      case 'intervals':     return <IntervalFinder desktop={d} />;
       case 'chord-wheel':   return <ChordWheel desktop={d} />;
       case 'tab-writer':    return <TabBuilder desktop={d} />;
       case 'audio-tab':     return <AudioToTab desktop={d} />;
@@ -205,7 +198,7 @@ export default function App() {
       case 'metronome':     return <Metronome />;
       case 'chord-practice': return <ChordsPracticeTab desktop={d} />;
       case 'scale-practice': return <ScalesPracticeTab desktop={d} />;
-      case 'ear-training':  return <IntervalsTab desktop={d} sub="practice" />;
+      case 'ear-training':  return <EarTrainingTab desktop={d} />;
       default:              return null;
     }
   };

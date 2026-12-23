@@ -4,7 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { sendPasswordReset } from '../../services/auth';
 import { useLang } from '../../contexts/LanguageContext';
 import { Sheet } from '../Workspace/Sheet';
-import { Segment } from '../Intervals/names';
+import { Segment } from '../ChordBuilder/Stage';
 
 // Sign-in providers enabled in the Supabase project. Email always works.
 const SOCIAL: ('google' | 'apple')[] = [];

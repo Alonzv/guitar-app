@@ -166,6 +166,10 @@ button { border: none; background: none; cursor: pointer; font-family: inherit; 
 /* SVG buttons (neck dots, wheel slices, chart dots) scale around themselves. */
 svg [role="button"] { transform-box: fill-box; transform-origin: center; }
 /* Isolating a degree: other dots dim and shrink, and come back on the spring. */
+/* An empty spot on a neck you can tap. */
+.su-neck-spot { fill: transparent; cursor: pointer; }
+@media (hover: hover) { .su-neck-spot:hover { fill: rgba(255, 255, 255, 0.12); } }
+.su-neck-spot:focus-visible { stroke: var(--gc-primary); stroke-width: 2px; }
 .su-neck-dot { transition: opacity .4s var(--ease), scale .55s var(--spring) !important; }
 /* Reduce motion wins over the two !important rules above. */
 @media (prefers-reduced-motion: reduce) {

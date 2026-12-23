@@ -120,6 +120,34 @@ export function Chips<V extends string>({ label, items, value, onChange, cols }:
   );
 }
 
+/** Two or three small choices in one glass capsule (Together / One by one). */
+export function Segment<V extends string>({ label, items, value, onChange }: {
+  label: string; items: { id: V; label: string }[]; value: V; onChange: (v: V) => void;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label}
+      style={{ display: 'inline-flex', padding: 4, gap: 2, borderRadius: 22, background: 'rgba(255,255,255,0.08)' }}>
+      {items.map(it => {
+        const on = it.id === value;
+        return (
+          <button key={it.id} role="radio" aria-checked={on} onClick={() => onChange(it.id)} className="gc-no-bar"
+            style={{ height: 36, padding: '0 14px', borderRadius: 18, fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap',
+              background: on ? T.text : 'transparent', color: on ? '#000' : T.text }}>
+            <bdi dir="auto">{it.label}</bdi>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Neck legend: a coloured dot and its word. */
+export const legendDot = (fill: string, label: React.ReactNode) => (
+  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 600, color: T.textMuted }}>
+    <span aria-hidden style={{ width: 11, height: 11, borderRadius: '50%', background: fill, display: 'inline-block' }} />{label}
+  </span>
+);
+
 /** A row of small shapes with nothing written on them; tapping one draws it
  *  large, with its frets and notes. */
 export function ShapeStrip({ voicings, selected, onSelect, chordName, tuning }: {

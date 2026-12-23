@@ -31,32 +31,12 @@ export const HELP: Record<string, HelpEntry> = {
   },
   'intervals:explore': {
     en: {
-      title: 'Explore',
-      body: 'An interval is simply the distance between two notes. Pick a starting note and an interval and this shows you what it looks like on the neck and what it sounds like, along with its name, its size in semitones and whether it sits consonant or tense. Start here when you meet an interval you do not know yet.',
+      title: 'Intervals',
+      body: 'An interval is the distance between two notes. Heard a name, like minor 3rd? Tap the name at the top, choose it and the note it starts from, and you see its notes, its size and how it looks on the neck. The arrows show the same two notes in other places. Saw two notes in a solo or a riff? Tap them on the neck and the name at the top is the interval between them. Another tap starts a new pair. Play sounds the notes one after the other, then together. Tap a dot to switch between numbers and note names.',
     },
     he: {
-      title: 'חקירה',
-      body: 'אינטרוול הוא פשוט המרחק בין שני תווים. בוחרים תו התחלה ואינטרוול, והכלי מראה איך הוא נראה על הצוואר ואיך הוא נשמע — יחד עם השם שלו, המרחק בחצאי־טונים והאופי שלו (עיצורי או מתוח). מכאן מתחילים כשפוגשים אינטרוול שעדיין לא מכירים.',
-    },
-  },
-  'intervals:measure': {
-    en: {
-      title: 'Measure',
-      body: 'Tap any two notes on the neck and it names the distance between them. It measures the real pitches, not just the note names, so an E low down and a G high up read as a Minor 10th rather than a Minor 3rd. A third tap drops the oldest note, so you are always measuring a pair.',
-    },
-    he: {
-      title: 'מדידה',
-      body: 'נוגעים בשני תווים על הצוואר והכלי אומר מה המרחק ביניהם. הוא מודד את הצלילים האמיתיים ולא רק את שמות התווים, ולכן מי תחתון וסול גבוה יקראו דצימה מינורית ולא טרצה מינורית. נגיעה שלישית מוחקת את הישן ביותר, כך שתמיד מודדים זוג.',
-    },
-  },
-  'intervals:inchord': {
-    en: {
-      title: 'In a Chord',
-      body: 'Pick a chord and see every interval inside it, one row each — the interval, the chord-tone pairs that form it, and its size. An interval formed by more than one pair stays a single row, so the list stays short even for a 9th chord. Open a row to see that interval on the neck: every playable placement is marked, one highlighted at a time so the diagram never turns into a tangle. This is where you find out why a chord sounds the way it does.',
-    },
-    he: {
-      title: 'בתוך אקורד',
-      body: 'בוחרים אקורד ורואים את כל האינטרוולים שבתוכו, שורה לכל אחד — האינטרוול, זוגות התווים שיוצרים אותו, והמרחק שלו. אינטרוול שנוצר מיותר מזוג אחד נשאר שורה אחת, כך שהרשימה נשארת קצרה גם באקורד תשיעי. פתיחת שורה מראה את האינטרוול על הצוואר: כל המיקומים הנגישים מסומנים, ואחד מודגש בכל פעם כדי שהתרשים לא יהפוך לסבך. כאן מבינים למה אקורד נשמע כמו שהוא נשמע.',
+      title: 'אינטרוולים',
+      body: 'אינטרוול הוא המרחק בין שני תווים. שמעתם שם, למשל minor 3rd? הקישו על השם למעלה, בחרו אותו ומאיזה תו הוא מתחיל, ותראו את התווים, את המרחק ואיך הוא נראה על הצוואר. החיצים מראים את אותם שני תווים במקומות אחרים. ראיתם שני תווים בסולו או בריף? הקישו עליהם על הצוואר, והשם למעלה הוא האינטרוול ביניהם. הקשה נוספת מתחילה זוג חדש. "נגנו" משמיע את התווים אחד אחרי השני ואז ביחד. הקשה על נקודה מחליפה בין מספרים לשמות תווים.',
     },
   },
   'intervals:practice': {

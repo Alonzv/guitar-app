@@ -66,6 +66,12 @@ interface Props {
   shapes?: NeckShape[];
   /** Names the strings at the nut; the ones listed here stand out. */
   inUse?: readonly number[];
+  /** Every empty spot can be tapped, to put a note there. */
+  onPlace?: (spot: { string: number; fret: number }) => void;
+  /** A line joins the first two dots. */
+  linked?: boolean;
+  /** Frets closer together, so a whole vertical neck fits a phone. */
+  short?: boolean;
 }
 
 const FRET_MARKS = [3, 5, 7, 9, 12, 15, 17, 19, 21];
@@ -89,7 +95,7 @@ function outline(points: { x: number; y: number }[], r: number): string {
 
 export function Neck({
   dots, from = 0, to = 15, vertical, openMidi = STANDARD_OPEN_MIDI, capo = 0,
-  onDot, silent, bracket, label, maxHeight, shapes, inUse,
+  onDot, silent, bracket, label, maxHeight, shapes, inUse, onPlace, linked, short,
 }: Props) {
   const sounding = useSounding();
   const { lang } = useLang();
@@ -98,7 +104,7 @@ export function Neck({
   const frets = to - from;                 // fret spaces drawn
   const open = from === 0;                 // a nut and an open-string column
   const SP_STR = 26;                       // string spacing
-  const SP_FRET = vertical ? 46 : 50;
+  const SP_FRET = short ? 28 : vertical ? 46 : 50;
   const OPEN = open ? 34 : 14;             // room before the first fret line
   const PAD = 18;
   const R = 11;
@@ -180,6 +186,23 @@ export function Neck({
             fill={T.text} fillOpacity={sh.chosen ? 0.18 : 0.1} stroke={sh.chosen ? T.text : 'none'} strokeWidth={2} />
         </g>
       ))}
+
+      {linked && dots.length > 1 && (() => {
+        const [p, q] = dots.map(d => xy(fretMid(d.fret), strC(d.string)));
+        return <line x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={T.text} strokeWidth={2} />;
+      })()}
+
+      {/* Empty spots, under the dots */}
+      {onPlace && Array.from({ length: strings }, (_, s) => Array.from({ length: to - from + 1 }, (_, i) => from + i).map(f => {
+        const p = xy(fretMid(f), strC(s));
+        const w = vertical ? SP_STR : f === 0 ? OPEN : SP_FRET, h = vertical ? (f === 0 ? OPEN : SP_FRET) : SP_STR;
+        const press = () => onPlace({ string: s, fret: f });
+        return (
+          <rect key={`p${s}-${f}`} x={p.x - w / 2} y={p.y - h / 2} width={w} height={h} rx={10} className="su-neck-spot"
+            role="button" tabIndex={0} aria-label={lang === 'he' ? `מיתר ${6 - s} סריג ${f}` : `string ${6 - s} fret ${f}`}
+            onClick={press} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(); } }} />
+        );
+      }))}
 
       {/* Dots */}
       {dots.filter(d => d.fret >= from && d.fret <= to && d.string < strings).map(d => {

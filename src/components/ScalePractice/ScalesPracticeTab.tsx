@@ -10,7 +10,7 @@ import { StreakBoard } from '../Practice/StreakBoard';
 import { PlayToAnswer } from '../Practice/PlayToAnswer';
 import { useMicNotes } from '../../practice/useMicNotes';
 import { icon, SoftButton } from '../ChordBuilder/Stage';
-import { Segment } from '../Intervals/names';
+import { Segment } from '../ChordBuilder/Stage';
 import { PracticeColumn, StartPanel, Ask, SpellBoxes, AnswerTile, Status, Card, WhiteButton, playGlyph } from '../Practice/kit';
 import { useLang } from '../../contexts/LanguageContext';
 

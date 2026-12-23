@@ -1,5 +1,5 @@
 import { Note as TonalNote, Chord as TonalChord } from '@tonaljs/tonal';
-import { playChord, playMidi, playInterval, unlockAudio, getSharedContext, getOutputNode, emitNotes } from './audioPlayback';
+import { playChord, playMidi, unlockAudio, getSharedContext, getOutputNode, emitNotes } from './audioPlayback';
 import type { FretPosition } from '../types/music';
 
 // ── Selection sounds ─────────────────────────────────────────────────────────
@@ -51,11 +51,6 @@ export function previewFret(pos: FretPosition, openFreqs: number[], capo = 0) {
 /** A shaped chord on the neck. */
 export function previewVoicing(positions: FretPosition[], openFreqs?: number[], capo = 0) {
   if (enabled && positions.length) playChord(positions, openFreqs, capo);
-}
-
-/** Two notes by MIDI, one after the other. */
-export function previewInterval(a: number, b: number, mode: 'melodic' | 'harmonic' = 'melodic') {
-  if (enabled) playInterval(a, b, mode);
 }
 
 /**

@@ -309,6 +309,23 @@ export function playInterval(
   });
 }
 
+/** Two notes one after the other, then together. */
+export function playIntervalTwice(low: number, high: number): void {
+  unlockAudio().then(() => {
+    const ctx = getSharedContext();
+    const t0 = ctx.currentTime + 0.12;
+    synthesizeIntervalNote(ctx, low, t0, 0.7);
+    synthesizeIntervalNote(ctx, high, t0 + 0.62, 0.9);
+    synthesizeIntervalNote(ctx, low, t0 + 1.6, 1.5);
+    synthesizeIntervalNote(ctx, high, t0 + 1.6, 1.5);
+    emitNotes([
+      { midi: low, delayMs: 120, durMs: 560 }, { midi: high, delayMs: 740, durMs: 700 },
+      { midi: low, delayMs: 1720, durMs: 900 }, { midi: high, delayMs: 1720, durMs: 900 },
+    ]);
+    suppressNowPlaying(3800);
+  });
+}
+
 /** Short low error buzz — wrong-answer feedback in the practice tools. */
 export function playError(): void {
   unlockAudio().then(() => {

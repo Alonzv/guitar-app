@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { T } from '../../theme';
 import { icon, SoftButton, Fold } from '../ChordBuilder/Stage';
-import { legendDot, Segment } from '../Intervals/names';
+import { legendDot, Segment } from '../ChordBuilder/Stage';
 import { PracticeColumn, StartPanel, Ask, AnswerTile, Status, Card, WhiteButton, playGlyph } from '../Practice/kit';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLang } from '../../contexts/LanguageContext';
