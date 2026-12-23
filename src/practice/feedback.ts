@@ -1,22 +1,4 @@
-import { playError, unlockAudio, getSharedContext, getOutputNode } from '../utils/audioPlayback';
-import { shake } from '../motion';
-import { recordSolved } from './daily';
-
-// ── Answer feedback ──────────────────────────────────────────────────────────
-// What every Practice tab does on an answer, in one place: a right answer
-// rings a short rising chime and counts toward today's goal; a wrong one
-// buzzes, shakes the answer area and buzzes the phone.
-
-export function answeredRight(): void {
-  recordSolved();
-  chime();
-}
-
-export function answeredWrong(area?: Element | null): void {
-  playError();
-  navigator.vibrate?.(30);
-  shake(area);
-}
+import { unlockAudio, getSharedContext, getOutputNode } from '../utils/audioPlayback';
 
 /** Two quick rising notes — a perfect fifth, bright and short. */
 export function chime(): void {

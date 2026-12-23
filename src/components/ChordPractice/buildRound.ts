@@ -1,9 +1,9 @@
 import { Note } from '@tonaljs/tonal';
-import type { FretPosition } from '../../types/music';
 import { prettyNote } from '../../utils/dotLabels';
 import { INTERVALS } from '../../utils/intervals';
 import { pickOne } from '../../utils/random';
 import { ROUND, ltr, shuffled, type Stage } from '../Practice/stages';
+import { step, type BuildQuestion, type Mistaken, type Option, type Tone } from '../Practice/building';
 
 // ── Building chords: the path ────────────────────────────────────────────────
 // A chord on the neck with a note missing, to be put in by name. First the 3 of
@@ -29,19 +29,7 @@ const OFFERED: Record<number, number[]> = { 0: [0, 2, 10, 11], 3: [2, 3, 4, 5], 
 /** For a whole chord the same eight notes whatever it is, both 3s and both 7s among them. */
 const OFFERED_WHOLE = [0, 2, 3, 4, 5, 7, 10, 11];
 
-export interface Tone { semis: number; degree: string; note: string; pos: FretPosition }
-export interface Option { semis: number; note: string }
-export interface Question {
-  root: string; quality: Quality;
-  /** "C Major", "Cmaj7"; its root is a question mark while the root is what is missing. */
-  name: string; asked: string;
-  tones: Tone[];
-  /** Which of the tones are missing, as indexes. */
-  missing: number[];
-  options: Option[];
-  /** The part of the neck every answer fits in. */
-  from: number; to: number;
-}
+export interface Question extends BuildQuestion { root: string; quality: Quality }
 
 /** Shapes with each tone once: the strings, and on each of them which tone and how
  *  many octaves up. Triads stand 1-3-5; sevenths are the shapes everybody plays. */
@@ -58,12 +46,19 @@ function spell(root: string, semis: number): string {
   return prettyNote(/^([A-G](##|bb)|[EB]#|[FC]b)$/.test(strict) ? Note.simplify(strict) : strict);
 }
 
-/** From a tone to an offered note, the short way round. */
-export const step = (from: number, to: number) => ((to - from + 18) % 12) - 6;
-
 /** The tone a wrong note was put in place of: the one missing, or the nearest. */
-export const slotOf = (tones: number[], missing: number[], picked: number) =>
+const slotOf = (tones: number[], missing: number[], picked: number) =>
   [...missing].sort((a, b) => Math.abs(step(tones[a], picked)) - Math.abs(step(tones[b], picked)))[0];
+
+/** The chord with the wrong note in it, where it would be on the same string. */
+export function mistaken(q: Question, picked: Option): Mistaken {
+  const slot = slotOf(q.tones.map(t => t.semis), q.missing, picked.semis);
+  return {
+    slot, wrongAt: slot,
+    shape: q.tones.map((t, i) => (i === slot ? { ...t.pos, fret: t.pos.fret + step(t.semis, picked.semis) } : t.pos)),
+    texts: q.tones.map((t, i) => (i === slot ? { degree: INTERVALS[picked.semis].degree, note: picked.note } : t)),
+  };
+}
 
 function build(root: string, quality: Quality, missing: number[], whole: boolean, open: readonly number[]): Question {
   const semis = TONES[quality], chroma = Note.chroma(root)!;

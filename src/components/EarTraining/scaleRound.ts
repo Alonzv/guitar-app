@@ -48,7 +48,7 @@ export interface Question {
 
 const NATURAL: Record<number, string> = { 0: 'C', 2: 'D', 4: 'E', 5: 'F', 7: 'G', 9: 'A', 11: 'B' };
 
-function runFrom(kind: Kind, root: string, home: FretPosition, open: readonly number[]): Run {
+export function runFrom(kind: Kind, root: string, home: FretPosition, open: readonly number[]): Run {
   // The hand's place: Major reaches a fret behind the root, Minor one further ahead.
   const last = home.fret + (kind === 'major' ? 2 : 3), at = open[home.string] + home.fret;
   let s = home.string;

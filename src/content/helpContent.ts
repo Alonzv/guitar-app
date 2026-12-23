@@ -62,11 +62,11 @@ export const HELP: Record<string, HelpEntry> = {
   'scales:practice': {
     en: {
       title: 'Training: scales',
-      body: 'You get the name of a scale and write its notes one by one, with the step pattern shown as a reminder. Advanced adds the pentatonics. The streak grows only on a first-try answer.',
+      body: 'A scale is on the neck with a question mark where a note is missing. Pick the note that completes it, and hear the scale. A path of five stages: one note missing in Major, then in Minor, then two missing, then only the 1, 3 and 5 are given, and in the end the whole scale from its name, in any order. A round is ten questions, and eight right open the next stage. After a mistake you hear the scale with what you chose and then as it is, and the question comes back later in the round.',
     },
     he: {
       title: 'אימון: סולמות',
-      body: 'מקבלים שם של סולם וכותבים את התווים שלו אחד אחרי השני, עם תבנית המרווחים כתזכורת. ברמה המתקדמת מצטרפים הפנטטוניים. הרצף גדל רק על תשובה נכונה מניסיון ראשון.',
+      body: 'על הצוואר מופיע סולם, ובמקום אחד מתוכו סימן שאלה. בוחרים את התו שמשלים אותו, ושומעים את הסולם. יש מסלול של חמישה שלבים: קודם חסר תו אחד ב-Major, אחר כך ב-Minor, אחר כך חסרים שניים, אחר כך מקבלים רק 1, 3 ו-5, ובסוף סולם שלם לפי השם, בכל סדר. בכל סיבוב עשר שאלות, ושמונה נכונות פותחות את השלב הבא. אחרי טעות שומעים את הסולם עם מה שבחרתם ואז כמו שהוא, והשאלה חוזרת בהמשך הסיבוב.',
     },
   },
   'chords:analyzer': {

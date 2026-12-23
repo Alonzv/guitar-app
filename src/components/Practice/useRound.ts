@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { chime } from '../../practice/feedback';
-import { recordSolved } from '../../practice/daily';
 import { shake } from '../../motion';
 import { PASS, ROUND } from './stages';
 
 // ── A round ──────────────────────────────────────────────────────────────────
-// The rules every ear path shares: ten questions with an end to them, and a
+// The rules every training shares: ten questions with an end to them, and a
 // missed one comes back once, three questions on. Only first tries count.
 
 export type Mark = 'right' | 'wrong' | 'fixed' | null;
@@ -23,7 +22,7 @@ export function useRound<Q, Miss>(make: () => Q[], onFinish: (score: number) => 
 
   const answer = (ok: boolean, area: Element | null, miss: Miss[]) => {
     setMarks(m => m.map((x, k) => (k === of ? (again ? (ok ? 'fixed' : x) : ok ? 'right' : 'wrong') : x)));
-    if (ok) { recordSolved(); return; }
+    if (ok) return;
     navigator.vibrate?.(30);
     shake(area);
     if (again) return;

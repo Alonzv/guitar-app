@@ -1,14 +1,14 @@
 import { useLang } from '../../contexts/LanguageContext';
 import { Segment } from '../ChordBuilder/Stage';
 import { ChordBuildPath } from '../ChordPractice/ChordBuildPath';
-import { ScalesPracticeTab } from '../ScalePractice/ScalesPracticeTab';
+import { ScaleBuildPath } from '../ScalePractice/ScaleBuildPath';
 import { ChordPath } from '../EarTraining/ChordPath';
 import { IntervalPath } from '../EarTraining/IntervalPath';
 import { ScalePath } from '../EarTraining/ScalePath';
 
 // ── Training ─────────────────────────────────────────────────────────────────
-// One tool, three kinds of training: find a chord's missing note, write the
-// notes of a scale, or name what you hear. Everything by ear lives in the Ear
+// One tool, three kinds of training: find a chord's missing note, or a
+// scale's, or name what you hear. Everything by ear lives in the Ear
 // tab, where one more choice says what is played.
 
 export type Heard = 'intervals' | 'chords' | 'scales';
@@ -18,7 +18,7 @@ export function Training({ view, heard, onHeard, desktop }: {
 }) {
   const he = useLang().lang === 'he';
   if (view === 'chords') return <ChordBuildPath desktop={desktop} />;
-  if (view === 'scales') return <ScalesPracticeTab desktop={desktop} />;
+  if (view === 'scales') return <ScaleBuildPath desktop={desktop} />;
   const lead = (
     <Segment label={he ? 'מה שומעים' : 'What you hear'} value={heard} onChange={onHeard} items={[
       { id: 'chords' as Heard, label: he ? 'אקורדים' : 'Chords' },

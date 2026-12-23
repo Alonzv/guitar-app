@@ -230,7 +230,6 @@ export default function App() {
       userMenu={<UserMenu inline={!isDesktop} onOpenWorkspace={() => go('library')} />}
       sharedBanner={sharedBanner}
       ownPoster={OWN_POSTER.has(shown)}
-      noNeck={shown === 'training' && training.view === 'scales'}
     >
       <ErrorBoundary key={shown} label={stopName}>
         {renderStop(shown)}
