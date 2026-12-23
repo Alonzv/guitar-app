@@ -208,7 +208,7 @@ function Round({ stage, desktop, onFinish, onStart, onLeave }: {
               ? <BigShape voicing={shown[0].sound.shape} name={shown[0].sound.name} tuning={tuning.notes} />
               : <div dir={q.sounds.length === 2 ? 'ltr' : undefined} style={{ display: 'flex', justifyContent: 'center', gap: 10 }}>
                   {shown.map((c, i) => (
-                    <Heard key={i} sound={c.sound} tuning={tuning.notes} lit={sounding === i} onPlay={() => play([c.sound])}
+                    <Heard key={i} sound={c.sound} tuning={tuning.notes} lit={sounding === i} wrong={c.role === 'chosen'} onPlay={() => play([c.sound])}
                       label={c.role === 'chosen' ? (he ? 'בחרתם' : 'You chose') : c.role === 'was' ? (he ? 'זה היה' : 'It was') : kind(c.sound.minor)} />
                   ))}
                 </div>}
@@ -261,8 +261,8 @@ function compared(q: Question, picks: (boolean | number)[]): { sound: Sound; rol
   return picks[0] === q.sounds[0].minor ? [{ sound: q.sounds[0] }] : [{ sound: q.others[0], role: 'chosen' }, { sound: q.sounds[0], role: 'was' }];
 }
 
-/** A small card with a chord on it; a tap plays it. */
-function Heard({ sound, label, tuning, lit, onPlay }: { sound: Sound; label: string; tuning: string[]; lit: boolean; onPlay: () => void }) {
+/** A small card with a chord on it; a tap plays it. The one chosen by mistake is red. */
+function Heard({ sound, label, tuning, lit, wrong, onPlay }: { sound: Sound; label: string; tuning: string[]; lit: boolean; wrong: boolean; onPlay: () => void }) {
   return (
     <button onClick={onPlay} className="gc-no-bar" data-press="soft" style={{
       flex: '1 1 0', minWidth: 0, maxWidth: 240, borderRadius: 18, padding: '10px 10px 6px', background: 'rgba(255,255,255,0.06)', color: T.text,
@@ -270,10 +270,10 @@ function Heard({ sound, label, tuning, lit, onPlay }: { sound: Sound; label: str
     }}>
       <span style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, padding: '0 4px' }}>
         <bdi dir="ltr" className="gc-notation" style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.02em' }}>{sound.name}</bdi>
-        <span style={{ fontSize: 13, fontWeight: 600, color: T.textMuted }}>{label}</span>
+        <span style={{ fontSize: 13, fontWeight: 600, color: wrong ? T.fitBad : T.textMuted }}>{label}</span>
       </span>
       <span dir="ltr" style={{ display: 'block' }}>
-        <MiniFretboard voicing={sound.shape} tuning={tuning} chord={sound.name} dotColors={rootColors(sound.shape, sound.name, tuning)} nested />
+        <MiniFretboard voicing={sound.shape} tuning={tuning} chord={sound.name} dotColors={wrong ? sound.shape.map(() => T.fitBad) : rootColors(sound.shape, sound.name, tuning)} nested />
       </span>
     </button>
   );
