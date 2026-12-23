@@ -23,11 +23,11 @@ import {
 } from '../../services/earTraining';
 import type { EarTrainingData, EarPlayback, EarDirection } from '../../services/earTraining';
 
-interface Props { desktop?: boolean }
+interface Props { desktop?: boolean; lead?: React.ReactNode }
 
 
 // ════════════════════════════════════════════════════════════════════════════
-export const EarTrainingTab: React.FC<Props> = ({ desktop }) => {
+export const EarTrainingTab: React.FC<Props> = ({ desktop, lead }) => {
   const { user } = useAuth();
 
   const [data, setData] = useState<EarTrainingData>(() => loadLocal());
@@ -107,8 +107,8 @@ export const EarTrainingTab: React.FC<Props> = ({ desktop }) => {
         recordResult={recordResult}
         playExercise={playExercise}
         onNewBest={(best) => setData(d => (best > d.bestStreak ? { ...d, bestStreak: best } : d))}
-        signedIn={!!user}
         desktop={desktop}
+        lead={lead}
         rtl={rtl}
       />
     </>
@@ -125,8 +125,8 @@ interface PracticeProps {
   recordResult: (interval: IntervalId, correct: boolean) => void;
   playExercise: (ex: Exercise) => void;
   onNewBest: (best: number) => void;
-  signedIn: boolean;
   desktop?: boolean;
+  lead?: React.ReactNode;
   rtl?: boolean;
 }
 
@@ -134,7 +134,7 @@ interface PracticeProps {
 const BASIC_IVS: IntervalId[] = ['m3', 'M3', 'P4', 'P5', 'M6', 'P8'];
 
 const PracticeMode: React.FC<PracticeProps> = ({
-  lang, data, setPrefs, recordResult, playExercise, onNewBest, signedIn, desktop, rtl,
+  lang, data, setPrefs, recordResult, playExercise, onNewBest, desktop, lead, rtl,
 }) => {
   const { bass, neck } = useSetup();
   const t = UI[lang];
@@ -274,6 +274,7 @@ const PracticeMode: React.FC<PracticeProps> = ({
 
   return (
     <PracticeColumn desktop={desktop} rtl={rtl} side={side} top={<>
+      {lead && <div style={{ display: 'flex', justifyContent: 'center' }}>{lead}</div>}
       {settings}
       <StreakBoard streak={streak} best={data.bestStreak} lang={lang} flush />
       {side && hard}
@@ -282,8 +283,7 @@ const PracticeMode: React.FC<PracticeProps> = ({
       {!exercise ? (
         <StartPanel glyph={earGlyph} title={he ? 'אינטרוולים בשמיעה' : 'Intervals by ear'}
           hint={he ? 'שומעים שני תווים ומזהים את המרחק ביניהם. התו הראשון מסומן על הצוואר.' : 'Hear two notes and name the distance between them. The first note is marked on the neck.'}
-          label={he ? 'התחלה' : 'Start'} onStart={() => nextExercise()}
-          foot={!signedIn ? (he ? 'התחברו כדי לשמור את השיא שלכם ולהתאים את התרגול אליכם.' : t.signInHint) : undefined} />
+          label={he ? 'התחלה' : 'Start'} onStart={() => nextExercise()} />
       ) : (
         <>
           <Ask desktop={desktop} kicker={he ? 'האזינו ובחרו' : 'Listen and choose'}

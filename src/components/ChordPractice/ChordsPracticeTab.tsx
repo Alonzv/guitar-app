@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Chord as TonalChord, Note } from '@tonaljs/tonal';
 import { NOTE_BANK, pcOf } from '../ScaleTrainer/engine';
 import { playMidi } from '../../utils/audioPlayback';
@@ -12,9 +12,9 @@ import { Segment } from '../ChordBuilder/Stage';
 import { PracticeColumn, StartPanel, Ask, SpellBoxes, AnswerTile, Status, Card, WhiteButton, playGlyph } from '../Practice/kit';
 import { useLang } from '../../contexts/LanguageContext';
 
-// ── Chords → Practice ────────────────────────────────────────────────────────
-// Two drills: a Chord Speller (Theory) and Ear Training, both built out.
-// Difficulty toggle + the shared
+// ── Training: chords ─────────────────────────────────────────────────────────
+// Two drills, picked by Training.tsx: spelling a chord (the Chords tab) and
+// naming one by ear (the Ear tab). Difficulty toggle + the shared
 // second-chance streak (first wrong answer is forgiven with a palette-Error
 // flash; a second wrong on the same chord resets the streak). Colours come only
 // from the palette — never generic green/red.
@@ -38,7 +38,6 @@ const ADVANCED: string[] = [...BASIC, 'dim', 'aug'];
 const ROOT_POOL = ['C', 'G', 'D', 'A', 'E', 'F', 'Bb', 'Eb'];
 const BANK = new Set<string>(NOTE_BANK as readonly string[]);
 
-type Mode = 'theory' | 'ear';
 type Diff = 'basic' | 'advanced';
 
 interface Challenge { root: string; quality: string; chordName: string; notes: string[]; degrees: string[]; midis: number[] }
@@ -68,9 +67,8 @@ const STORE = 'scaleup_chord_practice';
 const loadBest = () => { try { return JSON.parse(localStorage.getItem(STORE) || '{}').best ?? 0; } catch { return 0; } };
 const saveBest = (best: number) => { try { localStorage.setItem(STORE, JSON.stringify({ best })); } catch { /* private mode */ } };
 
-export function ChordsPracticeTab({ desktop }: { desktop?: boolean } = {}) {
+export function ChordsPracticeTab({ desktop, mode, lead }: { desktop?: boolean; mode: 'theory' | 'ear'; lead?: ReactNode }) {
   const { lang, rtl } = useLang();
-  const [mode, setMode] = useState<Mode>('theory');
   const [diff, setDiff] = useState<Diff>('basic');
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [filled, setFilled] = useState(1);          // degree 1 (root) pre-filled
@@ -180,14 +178,14 @@ export function ChordsPracticeTab({ desktop }: { desktop?: boolean } = {}) {
 
   const he = lang === 'he';
   const t = {
-    en: { theory: 'Theory', ear: 'By ear', basic: 'Basic', advanced: 'Advanced',
+    en: { basic: 'Basic', advanced: 'Advanced',
       startTitle: 'Spell chords', startHint: 'You get a chord name and write its notes from the formula, one by one.', start: 'Start',
       earTitle: 'Chords by ear', earHint: 'Hear a chord and pick it from four options.', earStart: 'Play a chord',
       spell: 'Spell the chord', done: 'Correct!', formula: 'Formula', nextNote: 'The next note',
       retry: 'That note isn’t in this chord. Try again.', wrongSpot: 'That note is in the chord, but not in this spot.', reset: 'Streak reset. Check the formula.',
       next: 'Next chord', hear: 'Hear the chord', listen: 'Listen and choose', which: 'Which chord?',
       again: 'Play again', arp: 'Note by note', answer: 'The answer:' },
-    he: { theory: 'תאוריה', ear: 'שמיעה', basic: 'בסיסי', advanced: 'מתקדם',
+    he: { basic: 'בסיסי', advanced: 'מתקדם',
       startTitle: 'אייתו אקורדים', startHint: 'מקבלים שם של אקורד וכותבים את התווים שלו לפי הנוסחה, תו אחרי תו.', start: 'התחלה',
       earTitle: 'אקורדים בשמיעה', earHint: 'שומעים אקורד ובוחרים אותו מתוך ארבע אפשרויות.', earStart: 'השמעת אקורד',
       spell: 'אייתו את האקורד', done: 'נכון!', formula: 'נוסחה', nextNote: 'התו הבא',
@@ -201,16 +199,16 @@ export function ChordsPracticeTab({ desktop }: { desktop?: boolean } = {}) {
   const earGlyph = icon(<><path d="M4 15v-3a8 8 0 0 1 16 0v3" /><rect x="3" y="14" width="5" height="7" rx="2" /><rect x="16" y="14" width="5" height="7" rx="2" /></>, 32);
 
   return (
-    <PracticeColumn desktop={desktop} rtl={rtl}>
+    <PracticeColumn desktop={desktop} rtl={rtl} side={!!desktop && mode === 'theory' && !!challenge} top={<>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-        <Segment label={he ? 'סוג אימון' : 'Kind of training'} value={mode} onChange={setMode}
-          items={[{ id: 'theory' as Mode, label: t.theory }, { id: 'ear' as Mode, label: t.ear }]} />
+        {lead}
         <Segment label={he ? 'רמה' : 'Level'} value={diff}
           onChange={d => { setDiff(d); if (challenge) start(d); if (earCh) startEar(d); }}
           items={diffs.map(d => ({ id: d, label: d === 'basic' ? t.basic : t.advanced }))} />
       </div>
 
       <StreakBoard streak={streak} best={best} lang={lang} flush />
+    </>}>
 
       {mode === 'ear' ? (
         !earCh ? (

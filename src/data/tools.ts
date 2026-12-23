@@ -119,18 +119,17 @@ export const STOPS: Stop[] = [
     name: { en: 'Metronome', he: 'מטרונום' },
     meta: { en: 'tap · trainer', he: 'טאפ · מאמן מהירות' },
     ask: ['tempo', 'bpm', 'click', 'beat', 'time', 'טמפו', 'קצב', 'קליק'], help: 'tools:metronome' },
-  { id: 'chord-practice', line: 'L3', noNeck: true,
-    name: { en: 'Chord Training', he: 'אימון אקורדים' },
-    meta: { en: 'spell · hear', he: 'איות · שמיעה' },
-    ask: ['quiz', 'train', 'exercise', 'practice', 'spell chords', 'חידון', 'תרגול אקורדים'], help: 'chords:practice' },
-  { id: 'scale-practice', line: 'L3', noNeck: true,
-    name: { en: 'Scale Training', he: 'אימון סולמות' },
-    meta: { en: 'spell · hear', he: 'איות · שמיעה' },
-    ask: ['quiz', 'train', 'practice', 'spell scales', 'חידון', 'תרגול סולמות'], help: 'scales:practice' },
-  { id: 'ear-training', line: 'L3',
-    name: { en: 'Ear Training', he: 'אימון שמיעה' },
-    meta: { en: 'name the interval', he: 'זיהוי אינטרוולים' },
-    ask: ['ear', 'listen', 'practice', 'intervals quiz', 'אוזן', 'שמיעה', 'תרגול'], help: 'intervals:practice' },
+  // The switch is App's to show: only one of its drills has a neck.
+  { id: 'training', line: 'L3',
+    name: { en: 'Training', he: 'אימון' },
+    meta: { en: 'chords · scales · ear', he: 'אקורדים · סולמות · שמיעה' },
+    ask: ['quiz', 'train', 'exercise', 'practice', 'spell chords', 'spell scales', 'chord training', 'scale training', 'ear training', 'listen', 'intervals quiz',
+      'חידון', 'תרגול', 'תרגול אקורדים', 'תרגול סולמות', 'אימון אקורדים', 'אימון סולמות', 'אימון שמיעה', 'אוזן', 'לזהות אינטרוול'],
+    subs: [
+      { id: 'chords', label: { en: 'Chords', he: 'אקורדים' }, help: 'chords:practice' },
+      { id: 'scales', label: { en: 'Scales', he: 'סולמות' },  help: 'scales:practice' },
+      { id: 'ear',    label: { en: 'Ear',    he: 'שמיעה' },   help: 'intervals:practice' },
+    ] },
 ];
 
 /** What the menu lists. */

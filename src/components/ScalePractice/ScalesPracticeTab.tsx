@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   NOTE_BANK, pcOf, spellScale, validRoots, scaleMidiRun,
 } from '../ScaleTrainer/engine';
@@ -14,16 +14,15 @@ import { Segment } from '../ChordBuilder/Stage';
 import { PracticeColumn, StartPanel, Ask, SpellBoxes, AnswerTile, Status, Card, WhiteButton, playGlyph } from '../Practice/kit';
 import { useLang } from '../../contexts/LanguageContext';
 
-// ── Scales → Practice ────────────────────────────────────────────────────────
-// Unified Practice Mode for scales: Theory (a Scale Speller) + Ear Training
-// (play a scale, name it). Basic/Advanced difficulty + the shared second-chance
+// ── Training: scales ─────────────────────────────────────────────────────────
+// Two drills, picked by Training.tsx: spelling a scale (the Scales tab) and
+// naming one by ear (the Ear tab). Basic/Advanced difficulty + the shared second-chance
 // streak (first wrong forgiven with a palette-Error flash, a second resets).
-// Replaces the old Scale Trainer. Palette colours only — no generic green/red.
+// Palette colours only — no generic green/red.
 
 const BASIC: ScaleId[] = ['major', 'natural_minor'];
 const ADVANCED: ScaleId[] = ['major', 'natural_minor', 'major_pentatonic', 'minor_pentatonic'];
 
-type Mode = 'theory' | 'ear';
 type Diff = 'basic' | 'advanced';
 const rnd = (n: number) => Math.floor(Math.random() * n);
 
@@ -48,9 +47,8 @@ const STORE = 'scaleup_scale_practice_v2';
 const loadBest = () => { try { return JSON.parse(localStorage.getItem(STORE) || '{}').best ?? 0; } catch { return 0; } };
 const saveBest = (best: number) => { try { localStorage.setItem(STORE, JSON.stringify({ best })); } catch { /* private mode */ } };
 
-export function ScalesPracticeTab({ desktop }: { desktop?: boolean } = {}) {
+export function ScalesPracticeTab({ desktop, mode, lead }: { desktop?: boolean; mode: 'theory' | 'ear'; lead?: ReactNode }) {
   const { lang, rtl } = useLang();
-  const [mode, setMode] = useState<Mode>('theory');
   const [diff, setDiff] = useState<Diff>('basic');
   const scaleName = (s: ScaleId) => SCALE_DATA[s][lang].name;
 
@@ -136,13 +134,13 @@ export function ScalesPracticeTab({ desktop }: { desktop?: boolean } = {}) {
 
   const he = lang === 'he';
   const t = {
-    en: { theory: 'Theory', ear: 'By ear', basic: 'Basic', advanced: 'Advanced',
+    en: { basic: 'Basic', advanced: 'Advanced',
       startTitle: 'Spell scales', startHint: 'You get a scale name and write its notes from the formula, one by one.', start: 'Start',
       earTitle: 'Scales by ear', earHint: 'Hear a scale and pick it from four options.', earStart: 'Play a scale',
       spell: 'Spell the scale', done: 'Correct!', formula: 'Formula', nextNote: 'The next note',
       retry: 'That note isn’t in this scale. Try again.', reset: 'Streak reset. Check the formula.',
       next: 'Next scale', hear: 'Hear the scale', listen: 'Listen and choose', which: 'Which scale?', again: 'Play again', answer: 'The answer:' },
-    he: { theory: 'תאוריה', ear: 'שמיעה', basic: 'בסיסי', advanced: 'מתקדם',
+    he: { basic: 'בסיסי', advanced: 'מתקדם',
       startTitle: 'אייתו סולמות', startHint: 'מקבלים שם של סולם וכותבים את התווים שלו לפי הנוסחה, תו אחרי תו.', start: 'התחלה',
       earTitle: 'סולמות בשמיעה', earHint: 'שומעים סולם ובוחרים אותו מתוך ארבע אפשרויות.', earStart: 'השמעת סולם',
       spell: 'אייתו את הסולם', done: 'נכון!', formula: 'נוסחה', nextNote: 'התו הבא',
@@ -156,15 +154,15 @@ export function ScalesPracticeTab({ desktop }: { desktop?: boolean } = {}) {
   const label = (c: Challenge) => <><bdi dir="ltr">{c.root}</bdi> {scaleName(c.scale)}</>;
 
   return (
-    <PracticeColumn desktop={desktop} rtl={rtl}>
+    <PracticeColumn desktop={desktop} rtl={rtl} side={!!desktop && mode === 'theory' && !!ch} top={<>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-        <Segment label={he ? 'סוג אימון' : 'Kind of training'} value={mode} onChange={setMode}
-          items={[{ id: 'theory' as Mode, label: t.theory }, { id: 'ear' as Mode, label: t.ear }]} />
+        {lead}
         <Segment label={he ? 'רמה' : 'Level'} value={diff} onChange={onDiff}
           items={diffs.map(d => ({ id: d, label: d === 'basic' ? t.basic : t.advanced }))} />
       </div>
 
       <StreakBoard streak={streak} best={best} lang={lang} flush />
+    </>}>
 
       {mode === 'ear' ? (
         !earCh ? (

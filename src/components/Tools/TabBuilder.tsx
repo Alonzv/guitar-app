@@ -3,14 +3,7 @@ import { useLineWidth } from '../Transit/useFit';
 import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import { T } from '../../theme';
 import { useLang } from '../../contexts/LanguageContext';
-import {
-  detectTabScale, extractTabNotes, suggestTabProgressions,
-  type TabScaleResult, type ProgressionSuggestion,
-} from '../../utils/analyzeTab';
 import { playChord, unlockAudio } from '../../utils/audioPlayback';
-import { findChordVoicings } from '../../utils/chordVoicings';
-import { MiniFretboard } from '../Fretboard/MiniFretboard';
-import { VerticalScaleFretboard } from '../Fretboard/VerticalScaleFretboard';
 import { subscribeHandoff, consumePendingTab } from '../../services/handoff';
 import type { TabContent } from '../../services/types';
 import { SaveToLibraryButton } from '../Workspace/SaveToLibraryButton';
@@ -22,41 +15,10 @@ import {
   type Tech, type TabCell,
 } from '../Tabs/tabEditing';
 import { useSetup } from '../../utils/setup';
-import { TUNINGS } from '../../utils/musicTheory';
-import { Pill, Cta } from '../Transit/parts';
+import { Pill } from '../Transit/parts';
 import { StopActions } from '../Transit/StopActions';
 import { Sheet } from '../Workspace/Sheet';
-import { SoftButton, icon } from '../ChordBuilder/Stage';
-import { playGlyph } from '../Practice/kit';
 import { TabKeypad } from '../Tabs/TabKeypad';
-
-type Lang = 'he' | 'en';
-type ErrKey = 'empty' | 'ai' | 'gen';
-
-const L: Record<Lang, {
-  dir: 'rtl' | 'ltr'; heading: string; bestScale: string; match: string;
-  progTitle: string; reanalyze: string; play: string; loading: string;
-  empty: string; ai: string; gen: string; tapHint: string; scaleHint: string;
-}> = {
-  he: {
-    dir: 'rtl', heading: 'ניתוח טאב', bestScale: 'הסולם המתאים ביותר', match: 'התאמה',
-    progTitle: 'הצעות לפרוגרסיות אקורדים', reanalyze: 'ניתוח מחדש', play: 'נגינה',
-    loading: 'מחפשים פרוגרסיות שמתאימות למלודיה…',
-    empty: 'כתבו כמה תווים בטאב לפני הניתוח',
-    ai: 'אי אפשר להציע פרוגרסיות כרגע. נסו שוב מאוחר יותר.',
-    gen: 'אירעה שגיאה בניתוח',
-    tapHint: 'לחיצה על אקורד מראה איך מנגנים אותו', scaleHint: 'הצגה על הצוואר',
-  },
-  en: {
-    dir: 'ltr', heading: 'Tab Analysis', bestScale: 'Best matching scale', match: 'match',
-    progTitle: 'Suggested chord progressions', reanalyze: 'Re-analyze', play: 'Play',
-    loading: 'Finding chord progressions that fit your melody…',
-    empty: 'Write some notes in the tab before analyzing',
-    ai: 'Couldn’t suggest progressions right now. Try again later.',
-    gen: 'Analysis error',
-    tapHint: 'Tap a chord to see how to play it', scaleHint: 'Show on the neck',
-  },
-};
 
 type Cell = TabCell;
 interface TabState {
@@ -82,10 +44,10 @@ function normalizeTabContent(c: TabContent): TabState {
 }
 
 // ── Backup helpers ────────────────────────────────────────────────────────────
-// A bass tab is kept apart from the guitar's: its own draft, backups and analysis.
+// A bass tab is kept apart from the guitar's: its own draft and backups.
 const keysFor = (bass: boolean) => {
   const end = bass ? '_bass' : '';
-  return { draft: `scaleup_tab${end}`, backups: `scaleup_tab_backups${end}`, analysis: `scaleup_tab_analysis${end}` };
+  return { draft: `scaleup_tab${end}`, backups: `scaleup_tab_backups${end}` };
 };
 const MAX_BACKUPS = 5;
 
@@ -115,7 +77,6 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
   // Guitar or bass is settled when the tool opens; the toggle opens it afresh.
   const { bpm, meter, capo, tuning, bass } = useSetup();
   const KEYS = keysFor(bass), STRS = bass ? BASS_ROWS : STR_ROWS;
-  const shapeTuning = bass ? tuning : TUNINGS[0];
   const emptyGrid = (cols: number) => baseEmptyGrid<Cell>(cols, () => ({ fret: '' }), STRS);
   const [tab, setTab] = useState<TabState>(() => {
     // A pending "Open in Builder" handoff wins over the autosaved draft.
@@ -142,30 +103,7 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
   const [recoverOpen, setRecoverOpen] = useState(false);
   const [backups, setBackups]         = useState<TabBackup[]>(() => loadBackups(KEYS.backups));
 
-  // Analyze panel
-  const [analyzeOpen, setAnalyzeOpen]     = useState(false);
-  const [analyzing, setAnalyzing]         = useState(false);
-  const [analyzeScale, setAnalyzeScale]   = useState<TabScaleResult | null>(null);
-  const [analyzeProgs, setAnalyzeProgs]   = useState<ProgressionSuggestion[] | null>(null);
-  const [analyzeErr, setAnalyzeErr]       = useState<ErrKey | null>(null);
   const { lang } = useLang();
-  const [chordModal, setChordModal]   = useState<string | null>(null); // chord name → diagram
-  const [scaleModal, setScaleModal]   = useState(false);               // scale → vertical neck
-
-  // Restore a previous analysis so it can be reopened after closing
-  useEffect(() => {
-    try {
-      const s = localStorage.getItem(KEYS.analysis);
-      if (s) {
-        const a = JSON.parse(s);
-        if (a.scale) setAnalyzeScale(a.scale);
-        if (a.progs) setAnalyzeProgs(a.progs);
-      }
-    } catch { /* ignore */ }
-  }, [KEYS.analysis]);
-
-  const t = L[lang];
-
   // Undo history — ref to avoid stale-closure issues
   const histRef = useRef<TabState[]>([]);
   const tabRef  = useRef<TabState>(tab);
@@ -366,85 +304,16 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
     setSel(null);
   };
 
-  const persistAnalysis = (scale: TabScaleResult | null, progs: ProgressionSuggestion[] | null) => {
-    try {
-      localStorage.setItem(KEYS.analysis, JSON.stringify({ scale, progs }));
-    } catch { /* ignore */ }
-  };
-
-  const runAnalysis = async () => {
-    setAnalyzeErr(null);
-    setAnalyzeProgs(null);
-
-    const scale = detectTabScale(grid);
-    const { ordered } = extractTabNotes(grid);
-
-    if (!scale || ordered.length === 0) {
-      setAnalyzeScale(null);
-      setAnalyzeErr('empty');
-      persistAnalysis(null, null);
-      return;
-    }
-
-    setAnalyzeScale(scale);
-    setAnalyzing(true);
-    try {
-      const res = await suggestTabProgressions(scale.name, ordered);
-      if (res) {
-        setAnalyzeProgs(res.progressions);
-        persistAnalysis(scale, res.progressions);
-      } else {
-        setAnalyzeErr('ai');
-        persistAnalysis(scale, null);
-      }
-    } catch {
-      setAnalyzeErr('gen');
-    } finally {
-      setAnalyzing(false);
-    }
-  };
-
-  // Header button: reopen cached results if present, otherwise run fresh
-  const handleAnalyze = () => {
-    setAnalyzeOpen(true);
-    if (!analyzeProgs && !analyzing) runAnalysis();
-  };
-
-  const playProgression = (chords: string[]) => {
-    unlockAudio();
-    chords.forEach((name, i) => {
-      setTimeout(() => {
-        const v = findChordVoicings(name, 1, shapeTuning.notes)[0];
-        if (v && v.length) playChord(v, shapeTuning.openFreqs);
-      }, i * 950);
-    });
-  };
-
   const handleExport = async () => {
     setBusy(true);
     // Auto-save before export
     localStorage.setItem(KEYS.draft, JSON.stringify(tab));
 
-    // Bundle the analysis (if any) into the PDF, in the chosen language
-    const pdfAnalysis = analyzeScale ? {
-      rtl: lang === 'he',
-      heading: t.heading,
-      scaleLabel: t.bestScale,
-      scaleName: analyzeScale.name,
-      matchText: `${analyzeScale.fitPercent}% ${t.match}`,
-      progHeading: t.progTitle,
-      progressions: (analyzeProgs ?? []).map(p => ({
-        title: lang === 'he' ? p.name_he : p.name_en,
-        chords: p.chords,
-        why: lang === 'he' ? p.why_he : p.why_en,
-      })),
-    } : undefined;
-
     try {
       const { exportTabPDF } = await import('../../utils/pdfExport');
       // Pass the live colsPerLine so the PDF breaks lines exactly where the
       // user sees them on screen (the grid is sized in multiples of it).
-      await exportTabPDF(title, subtitle, grid, bars, STRS, colsPerLine, pdfAnalysis);
+      await exportTabPDF(title, subtitle, grid, bars, STRS, colsPerLine);
     } finally {
       setBusy(false);
     }
@@ -483,11 +352,6 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
             ? <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" /></svg>
             : <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden><path d="M7 4.5v15l13-7.5z" fill="currentColor" /></svg>}
           {playing ? (he ? 'עצירה' : 'Stop') : (he ? 'נגנו' : 'Play')}
-        </button>
-        <button onClick={handleAnalyze} className="gc-no-bar" title={he ? 'מזהה את הסולם ומציע אקורדים שמתאימים למנגינה' : 'Finds the scale and suggests chords that fit the melody'}
-          style={{ height: 50, padding: '0 20px', borderRadius: 25, background: 'rgba(255,255,255,0.08)', color: T.text, display: 'flex', alignItems: 'center', gap: 7, fontSize: 17, fontWeight: 600 }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 2l2 6.5L20.5 11 14 13.5 12 20l-2-6.5L3.5 11 10 8.5z" /></svg>
-          {he ? 'אילו אקורדים מתאימים?' : 'Which chords fit?'}
         </button>
         <span style={{ flex: 1 }} />
         <div className="lg" dir="ltr" role="group" aria-label={he ? 'גודל' : 'Zoom'} style={{ height: 40, borderRadius: 20, display: 'flex', alignItems: 'center', padding: '0 2px' }}>
@@ -637,87 +501,6 @@ export const TabBuilder: React.FC<{ desktop?: boolean }> = ({ desktop }) => {
                 </button>
               );
             })}
-          </div>
-        </Sheet>
-      )}
-
-      {/* ── Analysis ───────────────────────────────────── */}
-      {analyzeOpen && (
-        <Sheet onClose={() => setAnalyzeOpen(false)} title={t.heading} maxWidth={600} zIndex={200} dir={t.dir}>
-          {analyzeScale && (
-            <button type="button" onClick={() => setScaleModal(true)} className="gc-no-bar" style={{
-              width: '100%', padding: '18px 18px 16px', cursor: 'pointer', textAlign: 'center', color: T.text,
-              background: 'rgba(255,255,255,0.06)', border: 'none', borderRadius: 22,
-              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
-            }}>
-              <span style={{ fontSize: 15, fontWeight: 600, color: T.textMuted }}>{t.bestScale}</span>
-              <span className="gc-notation" dir="ltr" style={{ fontFamily: 'var(--su-display)', fontSize: 40, lineHeight: '46px', fontWeight: 700, letterSpacing: '-0.03em' }}>{analyzeScale.name}</span>
-              <span style={{ fontSize: 15, color: T.textMuted }}>{analyzeScale.fitPercent}% {t.match}</span>
-              <span style={{ fontSize: 15, fontWeight: 500, color: T.tintLabel, marginTop: 6 }}>{t.scaleHint}</span>
-            </button>
-          )}
-          {analyzeErr && <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: T.textMuted, textAlign: 'center', padding: '4px 0' }}>{t[analyzeErr]}</p>}
-          {analyzing && <p className="su-sub" style={{ margin: 0, fontSize: 15, textAlign: 'center', padding: '8px 0' }}>{t.loading}</p>}
-          {analyzeProgs && analyzeProgs.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <span style={{ fontSize: 17, fontWeight: 700 }}>{t.progTitle}</span>
-                <span className="su-sub" style={{ fontSize: 14 }}>{t.tapHint}</span>
-              </div>
-              {analyzeProgs.map((p, i) => (
-                <div key={i} style={{ background: 'rgba(255,255,255,0.06)', borderRadius: 22, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    <span style={{ fontSize: 17, fontWeight: 700, letterSpacing: '-0.01em' }}>{lang === 'he' ? p.name_he : p.name_en}</span>
-                    <button onClick={() => playProgression(p.chords)} className="gc-no-bar" aria-label={t.play} style={{
-                      height: 36, padding: '0 14px', borderRadius: 18, border: 'none', cursor: 'pointer', flex: 'none',
-                      background: T.text, color: '#000', display: 'flex', alignItems: 'center', gap: 6, fontSize: 15, fontWeight: 600,
-                    }}>{playGlyph}{t.play}</button>
-                  </div>
-                  <div dir="ltr" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {p.chords.map((c, j) => (
-                      <button key={j} onClick={() => setChordModal(c)} className="gc-no-bar gc-notation" style={{
-                        height: 38, padding: '0 14px', borderRadius: 14, border: 'none', cursor: 'pointer',
-                        background: 'rgba(255,255,255,0.08)', color: T.text, fontSize: 16, fontWeight: 600,
-                      }}>{c}</button>
-                    ))}
-                  </div>
-                  <p style={{ margin: 0, fontSize: 14, color: T.textMuted, lineHeight: 1.55 }}>{lang === 'he' ? p.why_he : p.why_en}</p>
-                </div>
-              ))}
-            </div>
-          )}
-          {!analyzing && (analyzeProgs || analyzeErr) && (
-            <div style={{ display: 'flex', justifyContent: 'center' }}>
-              <SoftButton onClick={runAnalysis}>{icon(<><path d="M21 12a9 9 0 1 1-3-6.7" /><path d="M21 4v5h-5" /></>, 18)}{t.reanalyze}</SoftButton>
-            </div>
-          )}
-        </Sheet>
-      )}
-
-      {/* ── Chord diagram ─────────────────────────────── */}
-      {chordModal && (() => {
-        const voicing = findChordVoicings(chordModal, 1, shapeTuning.notes)[0] ?? [];
-        return (
-          <Sheet onClose={() => setChordModal(null)} title={chordModal} maxWidth={320} zIndex={9100}>
-            <div style={{ padding: '0 12px' }}>
-              {voicing.length > 0
-                ? <MiniFretboard voicing={voicing} tuning={shapeTuning.notes} chord={chordModal} showStringLabels showFretNumbers />
-                : <div style={{ textAlign: 'center', color: T.textMuted, fontSize: 13, padding: '12px 0' }}>—</div>}
-            </div>
-            {voicing.length > 0 && (
-              <Cta onClick={() => { unlockAudio(); playChord(voicing, shapeTuning.openFreqs); }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>{playGlyph}{t.play}</span></Cta>
-            )}
-          </Sheet>
-        );
-      })()}
-
-      {/* ── The scale on the neck (vertical) ──────────── */}
-      {scaleModal && analyzeScale && (
-        <Sheet onClose={() => setScaleModal(false)} title={analyzeScale.name} titleSize={36} maxWidth={340} zIndex={9100}>
-          <VerticalScaleFretboard root={analyzeScale.root} type={analyzeScale.type} strings={STRS.length} />
-          <div style={{ display: 'flex', justifyContent: 'center', gap: 16 }}>
-            <span className="su-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 10, height: 10, borderRadius: '50%', background: T.primary }} />{he ? 'שורש' : 'root'}</span>
-            <span className="su-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 10, height: 10, borderRadius: '50%', background: T.secondary }} />{he ? 'סולם' : 'scale'}</span>
           </div>
         </Sheet>
       )}

@@ -40,6 +40,8 @@ interface Props {
   sharedBanner?: ReactNode;
   /** Stops that draw their own poster title (the rest get the stop name). */
   ownPoster?: boolean;
+  /** What is open has no neck right now, so the guitar / bass switch stays out. */
+  noNeck?: boolean;
   children: ReactNode;
 }
 
@@ -108,7 +110,7 @@ const SWITCH_ON_TOP = new Set(['scales', 'intervals']);
 
 // ── Mobile ───────────────────────────────────────────────────────────────────
 
-function MobileTransit({ stop: stopId, sub, onGo, onSub, onHome, lastStop, userMenu, sharedBanner, ownPoster, children }: Props) {
+function MobileTransit({ stop: stopId, sub, onGo, onSub, onHome, lastStop, userMenu, sharedBanner, ownPoster, noNeck, children }: Props) {
   const { lang, rtl } = useLang();
   const he = lang === 'he';
   const [q, setQ] = useState('');
@@ -167,14 +169,14 @@ function MobileTransit({ stop: stopId, sub, onGo, onSub, onHome, lastStop, userM
         </button>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 'none', pointerEvents: 'auto' }}>
           <div ref={setActionsSlot} style={{ display: 'flex', alignItems: 'center', gap: 8 }} />
-          {!stop.noNeck && SWITCH_ON_TOP.has(stop.id) && <InstrumentToggle />}
+          {!stop.noNeck && !noNeck && SWITCH_ON_TOP.has(stop.id) && <InstrumentToggle />}
           {topic && <HelpButton topic={topic} />}
         </div>
       </header>
       <main style={{ flex: 1, padding: '4px 16px 32px', display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: ownPoster ? 'center' : 'space-between', gap: '8px 12px', flexWrap: 'wrap' }}>
           {!ownPoster && <StopTitle text={stop.name[lang]} />}
-          {!stop.noNeck && !SWITCH_ON_TOP.has(stop.id) && <InstrumentToggle />}
+          {!stop.noNeck && !noNeck && !SWITCH_ON_TOP.has(stop.id) && <InstrumentToggle />}
         </div>
         <SubPills stop={stop} sub={sub} onSub={onSub} />
         {children}
@@ -190,7 +192,7 @@ const SIDE = 260, SHORT = 560;
 const ENDLESS = new Set(['library', 'tab-writer', 'harmonize']);
 const LINES_BY_WIDTH = new Set(['tab-writer', 'harmonize']);
 
-function DesktopTransit({ stop: stopId, sub, onGo, onSub, userMenu, sharedBanner, ownPoster, children }: Props) {
+function DesktopTransit({ stop: stopId, sub, onGo, onSub, userMenu, sharedBanner, ownPoster, noNeck, children }: Props) {
   const { lang, rtl } = useLang();
   const he = lang === 'he';
   const { w, h } = useWindowSize();
@@ -285,7 +287,7 @@ function DesktopTransit({ stop: stopId, sub, onGo, onSub, userMenu, sharedBanner
               {topic && <HelpButton topic={topic} />}
               {/* App-wide controls sit with the rest, so the sidebar keeps its room for tools. */}
               <span aria-hidden style={{ width: 1, height: 24, background: 'rgba(255,255,255,0.14)', margin: '0 4px' }} />
-              {!stop.noNeck && <InstrumentToggle />}
+              {!stop.noNeck && !noNeck && <InstrumentToggle />}
               <SoundToggle compact /><LangToggle compact />{userMenu}
             </div>
           </div>

@@ -276,7 +276,7 @@ export function MelodyChords({ tuning, desktop }: { tuning: Tuning; desktop?: bo
       const { rows, names } = toTab(grid, beats);
       const end = Math.ceil((beats[beats.length - 1].col + 1) / perLine) * perLine;
       await exportTabPDF(he ? 'מנגינה עם אקורדים' : 'Melody with chords', keyName ?? '', rows.map(r => r.slice(0, end)), bars, ROWS, Math.min(16, perLine * 2),
-        undefined, Object.fromEntries(Object.entries(names).map(([c, n]) => [c, formatChordName(n)])), accents);
+        Object.fromEntries(Object.entries(names).map(([c, n]) => [c, formatChordName(n)])), accents);
     } finally { setBusy(false); }
   };
   const savePayload = () => (hasNotes ? {

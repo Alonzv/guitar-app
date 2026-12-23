@@ -8,7 +8,6 @@ import type { ChordInProgression, Tuning } from './types/music';
 // tab mid-session. Stability wins: one bundle can never hit a missing chunk.
 import { ChordPickerTab }    from './components/ChordPicker/ChordPickerTab';
 import { ChordBuilderTab }   from './components/ChordBuilder/ChordBuilderTab';
-import { ChordsPracticeTab } from './components/ChordPractice/ChordsPracticeTab';
 import { subscribeNavigate } from './services/navigate';
 import { useSetup, updateSetup, setTuningName } from './utils/setup';
 import { voiceLeadingChords } from './utils/chordLists';
@@ -16,7 +15,7 @@ import { voiceLeadingChords } from './utils/chordLists';
 import { ScaleExplorer }     from './components/ScalePanel/ScaleExplorer';
 import { TriadsGenerator }   from './components/Triads/TriadsGenerator';
 import { IntervalFinder }    from './components/Intervals/IntervalFinder';
-import { EarTrainingTab }    from './components/EarTraining/EarTrainingTab';
+import { Training, type Heard } from './components/Practice/Training';
 import { ChordWheel }        from './components/ScalePanel/ChordWheel';
 
 import { MelodyChords } from './components/Voicings/MelodyChords';
@@ -26,7 +25,6 @@ import { TheBass } from './components/Bass/TheBass';
 
 import { Tuner }             from './components/Tools/Tuner';
 import { Metronome }         from './components/Tools/Metronome';
-import { ScalesPracticeTab } from './components/ScalePractice/ScalesPracticeTab';
 
 import { TabBuilder }        from './components/Tools/TabBuilder';
 import { WorkspacePanel }    from './components/Workspace/WorkspacePanel';
@@ -70,6 +68,9 @@ function writeLS(key: string, val: string) {
 }
 
 const LAST_STOP_KEY = 'scaleup_last_stop';
+const TRAINING_KEY = 'scaleup_training';
+// The three training tools became one; each opens on its own kind.
+const OLD_TRAINING: Record<string, string> = { 'chord-practice': 'chords', 'scale-practice': 'scales', 'ear-training': 'ear' };
 // Stops whose tool draws its own poster title (the chord name, the scale, the
 // tuner's note, the tempo, the tab's title) — the shell skips the stop name.
 const OWN_POSTER = new Set(['scales', 'intervals', 'tuner', 'metronome', 'tab-writer']);
@@ -98,7 +99,8 @@ export default function App() {
     const saved = readLS(LAST_STOP_KEY, DEFAULT_STOP);
     // Tools that were retired send you to the one that took over.
     const v = saved === 'learn-scale' ? 'scales' : saved === 'progression' ? 'voice-leading'
-      : saved === 'reharmonize' || saved === 'extensions' ? 'chord-variations' : saved;
+      : saved === 'reharmonize' || saved === 'extensions' ? 'chord-variations'
+      : saved in OLD_TRAINING ? 'training' : saved;
     return stopById(v) ? v : DEFAULT_STOP;
   });
   const [stop, setStop] = useState<string>('home');
@@ -109,11 +111,18 @@ export default function App() {
   const [chordView, setChordView] = useState('name');
   const [variationView, setVariationView] = useState('song');
   const [bassView, setBassView] = useState('chords');
-  const subOf = (id: string) => id === 'chord-builder' ? chordView : id === 'chord-variations' ? variationView : id === 'the-bass' ? bassView : undefined;
+  // Training opens on the kind you last practised.
+  const [training, setTraining] = useState<{ view: string; heard: Heard }>(() => {
+    try { const t = JSON.parse(readLS(TRAINING_KEY, '')); if (t.view && t.heard) return t; } catch { /* first time */ }
+    return { view: OLD_TRAINING[readLS(LAST_STOP_KEY, '')] ?? 'chords', heard: 'intervals' };
+  });
+  useEffect(() => writeLS(TRAINING_KEY, JSON.stringify(training)), [training]);
+  const subOf = (id: string) => id === 'chord-builder' ? chordView : id === 'chord-variations' ? variationView : id === 'the-bass' ? bassView : id === 'training' ? training.view : undefined;
   const setSub = (id: string, s: string) => {
     if (id === 'chord-builder') setChordView(s);
     if (id === 'chord-variations') setVariationView(s);
     if (id === 'the-bass') setBassView(s);
+    if (id === 'training') setTraining(t => ({ ...t, view: s }));
   };
 
   // On mobile a stop is a page: the phone's back button returns to the map.
@@ -198,9 +207,7 @@ export default function App() {
       case 'library':       return <WorkspacePanel desktop={d} onOpenTabInBuilder={handleOpenTab} onOpenProgressionInBuilder={handleOpenProgression} />;
       case 'tuner':         return <Tuner key={instrument} tuning={tuning} onTuningChange={setTuning} />;
       case 'metronome':     return <Metronome />;
-      case 'chord-practice': return <ChordsPracticeTab desktop={d} />;
-      case 'scale-practice': return <ScalesPracticeTab desktop={d} />;
-      case 'ear-training':  return <EarTrainingTab key={instrument} desktop={d} />;
+      case 'training':      return <Training key={instrument} view={training.view} heard={training.heard} onHeard={heard => setTraining(t => ({ ...t, heard }))} desktop={d} />;
       default:              return null;
     }
   };
@@ -221,6 +228,7 @@ export default function App() {
       userMenu={<UserMenu compact={!isDesktop} onOpenWorkspace={() => go('library')} />}
       sharedBanner={sharedBanner}
       ownPoster={OWN_POSTER.has(shown)}
+      noNeck={shown === 'training' && !(training.view === 'ear' && training.heard === 'intervals')}
     >
       <ErrorBoundary key={shown} label={stopName}>
         {renderStop(shown)}

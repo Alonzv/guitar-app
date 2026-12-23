@@ -98,7 +98,6 @@ export interface UIStrings {
   answerLabel: string;
   secondNote: string;
   weakSpots: string;
-  signInHint: string;
   interval: string;
   accuracy: string;
 }
@@ -132,7 +131,6 @@ export const UI: Record<Lang, UIStrings> = {
     answerLabel: 'Answer',
     secondNote: 'Second note',
     weakSpots: 'Weak spots',
-    signInHint: 'Sign in to save your best streak and personalise your training.',
     interval: 'Interval',
     accuracy: 'Accuracy',
   },
@@ -164,7 +162,6 @@ export const UI: Record<Lang, UIStrings> = {
     answerLabel: 'תשובה',
     secondNote: 'התו השני',
     weakSpots: 'נקודות תורפה',
-    signInHint: 'התחבר כדי לשמור את השיא שלך ולהתאים אישית את האימון.',
     interval: 'אינטרוול',
     accuracy: 'דיוק',
   },

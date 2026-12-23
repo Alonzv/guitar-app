@@ -102,7 +102,6 @@ export interface UIStrings {
   completeFlawless: string;
   weakSpots: string;
   accuracy: string;
-  signInHint: string;
   rootLabel: string;
   scaleNoteLabel: string;
 }
@@ -137,7 +136,6 @@ export const UI: Record<Lang, UIStrings> = {
     completeFlawless: 'Flawless!',
     weakSpots: 'Weak spots',
     accuracy: 'Accuracy',
-    signInHint: 'Sign in to save your best streak and personalise your training.',
     rootLabel: 'Root',
     scaleNoteLabel: 'Scale note',
   },
@@ -170,7 +168,6 @@ export const UI: Record<Lang, UIStrings> = {
     completeFlawless: 'ללא טעויות!',
     weakSpots: 'נקודות תורפה',
     accuracy: 'דיוק',
-    signInHint: 'התחבר כדי לשמור את השיא שלך ולהתאים אישית את האימון.',
     rootLabel: 'בסיס',
     scaleNoteLabel: 'תו בסולם',
   },

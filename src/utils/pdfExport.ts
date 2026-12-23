@@ -1,18 +1,6 @@
 import type { ChordInProgression, FretPosition } from '../types/music';
 import { formatChordName } from './chordIdentifier';
 import { fretToNote } from './musicTheory';
-import { findChordVoicings } from './chordVoicings';
-
-// Analysis bundled into the tab PDF (strings already resolved to chosen language)
-export interface TabPDFAnalysis {
-  rtl: boolean;
-  heading: string;
-  scaleLabel: string;
-  scaleName: string;
-  matchText: string;
-  progHeading: string;
-  progressions: { title: string; chords: string[]; why: string }[];
-}
 
 // ── Helpers ────────────────────────────────────────────────
 
@@ -22,62 +10,6 @@ function escapeHtml(s: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
-}
-
-// ── Fretboard SVG for PDF ─────────────────────────────────
-
-function fretboardSVGHtml(voicing: FretPosition[]): string {
-  const STRING_COUNT = 6;
-  const W = 200, H = 90;
-  const hasOpen = voicing.some(p => p.fret === 0);
-  const nonZeroFrets = voicing.map(p => p.fret).filter(f => f > 0);
-  const minFret = nonZeroFrets.length > 0 ? Math.min(...nonZeroFrets) : 0;
-  const maxFret = voicing.length > 0 ? Math.max(...voicing.map(p => p.fret)) : 0;
-  const displayMin = hasOpen ? 0 : Math.max(0, minFret - 1);
-  const displayMax = Math.max(maxFret, displayMin + 4);
-  const fretCount = displayMax - displayMin;
-  const LEFT = displayMin === 0 ? 12 : 24;
-  const fretSp = (W - LEFT - 8) / fretCount;
-  const strSp = (H - 20) / (STRING_COUNT - 1);
-  const topY = 8;
-
-  const fx = (f: number) =>
-    f === 0 ? LEFT - fretSp * 0.5 : LEFT + (f - displayMin - 0.5) * fretSp;
-  const sy = (s: number) => topY + (STRING_COUNT - 1 - s) * strSp;
-
-  let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
-
-  // Fretboard background
-  svg += `<rect x="${LEFT}" y="${topY - 8}" width="${fretCount * fretSp}" height="${(STRING_COUNT - 1) * strSp + 16}" fill="#FFFFFF"/>`;
-
-  // Fret lines
-  for (let i = 0; i <= fretCount; i++) {
-    svg += `<line x1="${LEFT + i * fretSp}" y1="${topY}" x2="${LEFT + i * fretSp}" y2="${topY + (STRING_COUNT - 1) * strSp}" stroke="#C9C2B8" stroke-width="1"/>`;
-  }
-
-  // String lines — graduating thickness
-  for (let s = 0; s < STRING_COUNT; s++) {
-    const sw = (1.5 + s * 0.22).toFixed(2);
-    svg += `<line x1="${LEFT}" y1="${sy(s)}" x2="${LEFT + fretCount * fretSp}" y2="${sy(s)}" stroke="#C9C2B8" stroke-width="${sw}"/>`;
-  }
-
-  // Nut — drawn last to cover overlapping lines
-  if (displayMin === 0) {
-    svg += `<rect x="${LEFT - 1}" y="${topY - 8}" width="4" height="${(STRING_COUNT - 1) * strSp + 16}" fill="#000000"/>`;
-  } else {
-    svg += `<text x="${LEFT - 4}" y="${topY + (STRING_COUNT - 1) * strSp / 2 + 4}" text-anchor="end" font-size="7" fill="rgba(0,0,0,0.45)" font-family="'Courier New',monospace">${displayMin + 1}fr</text>`;
-  }
-
-  // Dots
-  for (const p of voicing) {
-    const cx = fx(p.fret), cy = sy(p.string);
-    const note = fretToNote(p.string, p.fret);
-    svg += `<circle cx="${cx}" cy="${cy}" r="7" fill="#2B54D4" stroke="#fff" stroke-width="1.25" opacity="0.92"/>`;
-    svg += `<text x="${cx}" y="${cy + 3}" text-anchor="middle" font-size="6" fill="#fff" font-weight="700" font-family="'Courier New',monospace">${note}</text>`;
-  }
-
-  svg += `</svg>`;
-  return svg;
 }
 
 // ── Shared renderer ───────────────────────────────────────
@@ -178,41 +110,6 @@ function tabCellText(cell: TabCell): string {
   return cell.fret.length === 1 ? `-${cell.fret}${t || '-'}` : `${cell.fret}${t || '-'}`;
 }
 
-function buildAnalysisHTML(a: TabPDFAnalysis): string {
-  const align = a.rtl ? 'right' : 'left';
-  const dir = a.rtl ? 'rtl' : 'ltr';
-
-  const progCards = a.progressions.map(p => {
-    const chordRow = p.chords.map(name => {
-      const v = findChordVoicings(name, 1)[0] ?? [];
-      const diagram = v.length > 0 ? fretboardSVGHtml(v) : '';
-      return `
-        <div style="display:inline-block;width:120px;vertical-align:top;text-align:center;margin:4px;">
-          <div style="font-size:15px;font-weight:800;color:#1A1818;font-family:'Courier New',monospace;">${escapeHtml(name)}</div>
-          ${diagram}
-        </div>`;
-    }).join('');
-
-    return `
-      <div style="background:#FFFFFF;border-radius:0;padding:12px 14px;margin-bottom:12px;">
-        <div style="font-size:14px;font-weight:800;color:#111110;margin-bottom:6px;">${escapeHtml(p.title)}</div>
-        <div style="text-align:center;">${chordRow}</div>
-        <div style="font-size:11px;color:#3A3A3A;line-height:1.6;margin-top:6px;">${escapeHtml(p.why)}</div>
-      </div>`;
-  }).join('');
-
-  return `
-    <div dir="${dir}" style="text-align:${align};margin-top:34px;padding-top:24px;border-top:2px solid #2B54D4;">
-      <h2 style="font-size:18px;font-weight:800;margin:0 0 14px;color:#111110;">${escapeHtml(a.heading)}</h2>
-      <div style="background:#1A1918;border-radius:0;padding:12px 16px;margin-bottom:18px;color:#F0EAD8;">
-        <div style="font-size:11px;opacity:0.7;margin-bottom:2px;">${escapeHtml(a.scaleLabel)}</div>
-        <span style="font-size:20px;font-weight:800;">${escapeHtml(a.scaleName)}</span>
-        <span style="font-size:12px;opacity:0.85;margin:0 8px;">${escapeHtml(a.matchText)}</span>
-      </div>
-      ${a.progressions.length > 0 ? `<div style="font-size:13px;font-weight:700;color:#111110;margin-bottom:10px;">${escapeHtml(a.progHeading)}</div>${progCards}` : ''}
-    </div>`;
-}
-
 // Usable text width inside the rendered page (680px − 52px padding each side)
 const TAB_USABLE_W = RENDER_WIDTH - 2 * 52;
 // Courier New advance width is 0.6em; use 0.62 as a safety margin
@@ -232,7 +129,6 @@ export async function exportTabPDF(
   bars: number[],
   strings: string[],
   colsPerLine: number,
-  analysis?: TabPDFAnalysis,
   /** Chord names to write above the tab, by column. */
   names?: Record<number, string>,
   /** Columns with a stressed note, marked > above the tab. */
@@ -314,7 +210,6 @@ export async function exportTabPDF(
       ${subtitle ? `<p style="font-size:13px;color:#3A3A3A;margin:0 0 18px;">${escapeHtml(subtitle)}</p>` : ''}
       <div style="height:2px;background:#2B54D4;margin-bottom:30px;"></div>
       ${systemsHTML || '<p style="color:#3A3A3A;font-size:13px;">Empty tab</p>'}
-      ${analysis ? buildAnalysisHTML(analysis) : ''}
       <div style="margin-top:36px;font-size:10px;color:#D0D0D0;text-align:right;">Created with ScaleUp</div>
     </div>`;
 
