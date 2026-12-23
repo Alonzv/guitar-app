@@ -12,11 +12,11 @@ export const HELP: Record<string, HelpEntry> = {
   'chords:finder': {
     en: {
       title: 'By Name',
-      body: 'Pick a chord by its root and quality (major, minor, 7th…). The app shows playable voicings on the fretboard across the neck — tap one to hear it. Tap a dot to switch between numbers and notes.',
+      body: 'Tap the chord\'s name to choose another: its root, its quality and a colour. You see it on the neck, other ways to play it, and the notes it is made of. Tap a shape to see it large and hear it. Tap a dot to switch between numbers and notes.',
     },
     he: {
       title: 'לפי שם',
-      body: 'בוחרים אקורד לפי שורש וסוג (Major, Minor, ‏7…). האפליקציה מציגה על הגריפ אצבועים נגישים לאורך הצוואר — הקש על אחד כדי לשמוע. לחיצה על נקודה מחליפה בין מספרים לתווים.',
+      body: 'הקישו על שם האקורד כדי לבחור אחר: שורש, סוג וצבע נוסף. רואים אותו על הצוואר, עוד צורות לנגן אותו, ואת התווים שהוא בנוי מהם. הקשה על צורה מגדילה ומשמיעה אותה. לחיצה על נקודה מחליפה בין מספרים לתווים.',
     },
   },
   'chords:builder': {

@@ -20,18 +20,31 @@ export const icon = (d: ReactNode, size = 19) => (
 );
 
 /** The chord's name, centred: root solid, quality muted, a quiet line under it. */
-export function ChordStage({ name, empty, line, desktop }: { name: string | null; empty: string; line?: ReactNode; desktop?: boolean }) {
+export function ChordStage({ name, empty, line, desktop, choose }: {
+  name: string | null; empty: string; line?: ReactNode; desktop?: boolean;
+  /** The name is also where the chord is chosen: larger, with an arrow. */
+  choose?: { label: string; onClick: () => void };
+}) {
   const [root, suffix] = name ? splitName(formatChordName(name)) : ['', ''];
   const ref = useRef<HTMLDivElement>(null);
   useOnChange(name, () => blurIn(ref.current, 14));
   // A long name is written smaller on the same line, so what is under it stays put.
-  const line1 = desktop ? 102 : 82;
-  const size = Math.round((line1 - 6) * Math.min(1, 7.5 / (root + suffix).length));
+  const line1 = choose ? (desktop ? 126 : 96) : desktop ? 102 : 82;
+  const wide = [...(root + suffix)].reduce((w, c) => w + (/[mM]/.test(c) ? 0.86 : 0.57), 0);   // in ems
+  const size = Math.round(choose ? Math.min(line1 - 6, (desktop ? 560 : 252) / wide) : (line1 - 6) * Math.min(1, 7.5 / (root + suffix).length));
+  const text = <>{root}<span style={{ color: T.textMuted }}>{suffix}</span></>;
   return (
     <div ref={ref} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, textAlign: 'center', minWidth: 0 }}>
       {name ? (
         <h2 className="gc-notation" dir="ltr" style={{ margin: 0, fontFamily: 'var(--su-display)', fontSize: size, lineHeight: `${line1}px`, fontWeight: 700, letterSpacing: '-0.045em', maxWidth: '100%', overflowWrap: 'anywhere' }}>
-          {root}<span style={{ color: T.textMuted }}>{suffix}</span>
+          {choose ? (
+            // Room for the arrow on both sides, so the name itself is in the middle.
+            <button onClick={choose.onClick} aria-haspopup="dialog" aria-label={`${choose.label}: ${root}${suffix}`} className="gc-no-bar"
+              style={{ font: 'inherit', letterSpacing: 'inherit', color: T.text, position: 'relative', display: 'block', padding: `0 ${desktop ? 48 : 34}px`, borderRadius: 28, whiteSpace: 'nowrap' }}>
+              {text}
+              <span aria-hidden style={{ position: 'absolute', right: desktop ? 6 : 2, top: 0, height: '100%', display: 'flex', alignItems: 'center', color: T.textMuted }}>{icon(<path d="m6 9 6 6 6-6" />, desktop ? 32 : 26)}</span>
+            </button>
+          ) : text}
         </h2>
       ) : (
         <h2 style={{ margin: 0, fontSize: desktop ? 34 : 28, lineHeight: 1.2, fontWeight: 700, letterSpacing: '-0.02em', color: T.textMuted }}>{empty}</h2>
@@ -59,10 +72,10 @@ export function ScaleTitle({ root, kind, label, onClick, desktop }: { root: stri
 
 /** The shape drawn large; it carries [data-strum-board] so Play ripples it.
  *  `wide` is for a whole neck passed as children, which needs the full column. */
-export function BigShape({ voicing, name, tuning, wide, children }: { voicing: FretPosition[]; name: string | null; tuning?: string[]; wide?: boolean; children?: ReactNode }) {
+export function BigShape({ voicing, name, tuning, wide, width = 380, children }: { voicing: FretPosition[]; name: string | null; tuning?: string[]; wide?: boolean; width?: number; children?: ReactNode }) {
   const colors = shapeColors(voicing, name, tuning);
   return (
-    <div data-strum-board dir="ltr" style={{ width: '100%', maxWidth: wide ? 1100 : 380, alignSelf: 'center' }}>
+    <div data-strum-board dir="ltr" style={{ width: '100%', maxWidth: wide ? 1100 : width, alignSelf: 'center' }}>
       {children ?? (
         <MiniFretboard voicing={voicing} tuning={tuning} dotColors={colors}
           chord={name} showStringLabels showFretNumbers hideFretLabel />
@@ -169,7 +182,8 @@ export const legendDot = (fill: string, label: React.ReactNode) => (
 
 /** A row of small shapes with nothing written on them; tapping one draws it
  *  large, with its frets and notes. */
-export function ShapeStrip({ voicings, selected, onSelect, chordName, tuning }: {
+export function ShapeStrip({ voicings, selected, onSelect, chordName, tuning, centred }: {
+  centred?: boolean;
   voicings: FretPosition[][]; selected: number; onSelect: (v: FretPosition[], i: number) => void; chordName: string; tuning?: string[];
 }) {
   const { lang } = useLang();
@@ -188,6 +202,8 @@ export function ShapeStrip({ voicings, selected, onSelect, chordName, tuning }: 
           <button key={i} role="radio" aria-checked={on} onClick={() => onSelect(v, i)} className="gc-no-bar"
             aria-label={`${he ? 'צורה' : 'Shape'} ${i + 1}: ${shapeMeta(v, tuning).shape}`}
             style={{
+              // Auto margins centre a short row and still let a long one scroll from its start.
+              marginLeft: centred && i === 0 ? 'auto' : undefined, marginRight: centred && i === voicings.length - 1 ? 'auto' : undefined,
               flex: '0 0 104px', borderRadius: 18, padding: '12px 6px 8px', background: 'rgba(255,255,255,0.06)',
               boxShadow: on ? `inset 0 0 0 2px ${T.text}` : undefined, color: T.text,
             }}>

@@ -1,9 +1,9 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Chord } from '@tonaljs/tonal';
 import type { Tuning } from '../../types/music';
 import { ChordStructure } from '../ChordBuilder/ChordStructure';
-import { ChordStage, BigShape, PlayButton, Chips, ShapeStrip, GlassSelect, Fold, icon } from '../ChordBuilder/Stage';
+import { ChordStage, BigShape, PlayButton, Chips, ShapeStrip, GlassSelect, icon } from '../ChordBuilder/Stage';
 import { StopActions } from '../Transit/StopActions';
+import { Sheet } from '../Workspace/Sheet';
 import { getPick } from '../../services/pick';
 import { useLang } from '../../contexts/LanguageContext';
 import { playChord, unlockAudio } from '../../utils/audioPlayback';
@@ -89,8 +89,7 @@ export function ChordPickerTab({
   const [asked, setAsked] = useState(() => getPick().chord?.name ?? null);
   // The shape drawn large (and strummed): the last one viewed.
   const [shown, setShown] = useState(0);
-  // The choices fold away once picked; first-timers see them open.
-  const [open, setOpen] = useState(() => { try { return !getPick().chord && localStorage.getItem(PICK_KEY) == null; } catch { return true; } });
+  const [choosing, setChoosing] = useState(false);
   const { lang } = useLang();
   const he = lang === 'he';
   // One tuning for the whole app — this selector and By Ear's change the same one.
@@ -151,7 +150,6 @@ export function ChordPickerTab({
   const validExt = selectedTriad ? (VALID_EXTENSIONS[selectedTriad] ?? ['']) : [];
   const current = voicings[shown] ?? voicings[0];
   const play = () => { if (current) unlockAudio().then(() => playChord(current, tuningObj.openFreqs)); };
-  const notes = chordName ? Chord.get(chordName).notes : [];
 
   const toolbar = (
     <StopActions>
@@ -166,74 +164,47 @@ export function ChordPickerTab({
     </StopActions>
   );
 
-  const stage = (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 22, minWidth: 0 }}>
-      <ChordStage desktop={desktop} name={chordName}
-        empty={he ? 'בחרו שורש ואיכות' : 'Pick a root and a quality'}
-        line={chordName && <span dir="ltr" className="gc-notation">{notes.join(' · ')}</span>} />
-      {current && <BigShape voicing={current} name={chordName} tuning={tuning} />}
-      <div style={{ display: 'flex', justifyContent: 'center', gap: 12, flexWrap: 'wrap' }}>
+  const caption = { fontSize: 13, fontWeight: 600, color: T.textMuted, textAlign: 'center' } as const;
+
+  return (
+    <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 22, width: '100%', maxWidth: 720, margin: '0 auto', minWidth: 0 }}>
+      {toolbar}
+      <ChordStage desktop={desktop} name={chordName} empty={he ? 'בחרו שורש ואיכות' : 'Pick a root and a quality'}
+        choose={{ label: he ? 'בחירת אקורד' : 'Choose a chord', onClick: () => setChoosing(true) }} />
+      {current && <BigShape voicing={current} name={chordName} tuning={tuning} width={460} />}
+      <div style={{ display: 'flex', justifyContent: 'center' }}>
         <PlayButton onPlay={play} disabled={!current} label={he ? 'נגנו' : 'Play'} />
       </div>
       {chordName && voicings.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
-          <span style={{ fontSize: 13, fontWeight: 600, color: T.textMuted }}>
+          <span style={caption}>
             {voicings.length === 1 ? (he ? 'צורה אחת לנגן אותו' : 'One way to play it') : he ? `${voicings.length} צורות לנגן אותו` : `${voicings.length} ways to play it`}
           </span>
-          <ShapeStrip voicings={voicings} selected={shown} chordName={chordName} tuning={tuning}
+          <ShapeStrip centred voicings={voicings} selected={shown} chordName={chordName} tuning={tuning}
             onSelect={(v, i) => { setShown(i); previewVoicing(v, tuningObj.openFreqs); }} />
         </div>
       )}
       {chordName && voicings.length === 0 && (
         <p className="su-sub" style={{ textAlign: 'center', margin: 0 }}>{he ? 'לא נמצאו צורות בכיוון הזה' : 'No shapes found in this tuning'}</p>
       )}
-    </div>
-  );
+      {chordName && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', maxWidth: 520, margin: '0 auto' }}>
+          <span style={caption}>{he ? 'ממה הוא בנוי' : 'What it is made of'}</span>
+          <ChordStructure chordName={chordName} />
+        </div>
+      )}
 
-  const pickers = (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18, minWidth: 0 }}>
-      <Chips label={he ? 'שורש' : 'Root'} cols={6} value={selectedRoot} onChange={handleRootSelect}
-        items={ROOTS.map(r => ({ id: r, label: r.replace('#', '♯') }))} />
-      <Chips label={he ? 'איכות' : 'Quality'} value={selectedTriad} onChange={handleTriadSelect}
-        items={TRIADS.map(t => ({ id: t.key, label: t.display }))} />
-      <Chips label={he ? 'צבע נוסף' : 'Add a colour'} value={selectedExtension} onChange={handleExtensionSelect}
-        items={EXTENSIONS.map(e => ({ id: e.key, off: !validExt.includes(e.key), label: e.key === '' ? (he ? 'בלי' : 'None') : e.display.replace('+', '') }))} />
-    </div>
-  );
-
-  const triadLabel = (k: string | null) => TRIADS.find(x => x.key === k)?.display ?? '';
-  const extLabel = selectedExtension ? EXTENSIONS.find(e => e.key === selectedExtension)?.display.replace('+', '') : null;
-  const fold = (
-    <Fold title={he ? 'בניית האקורד' : 'Build the chord'} open={open} onToggle={() => setOpen(o => !o)}
-      summary={<span dir="ltr">{[selectedRoot?.replace('#', '♯'), triadLabel(selectedTriad), extLabel].filter(Boolean).join(' · ')}</span>}>
-      {pickers}
-    </Fold>
-  );
-
-  const formula = chordName ? (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <span style={{ fontSize: 13, fontWeight: 600, color: T.textMuted }}>{he ? 'ממה הוא בנוי' : 'What it is made of'}</span>
-      <ChordStructure chordName={chordName} />
-    </div>
-  ) : null;
-
-  if (desktop) {
-    return (
-      <div className="su-in" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 400px)', gap: '24px 48px', alignItems: 'start' }}>
-        {toolbar}
-        <div style={{ gridColumn: '1 / -1' }}>{fold}</div>
-        {stage}
-        <div style={{ minWidth: 0 }}>{formula}</div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-      {toolbar}
-      {fold}
-      {stage}
-      {formula}
+      {choosing && (
+        <Sheet onClose={() => setChoosing(false)} maxWidth={480} title={he ? 'בחירת אקורד' : 'Choose a chord'}>
+          {/* The note first; every choice is heard, and none closes the window. */}
+          <Chips label={he ? 'תו השורש' : 'Root note'} cols={6} value={selectedRoot} onChange={handleRootSelect}
+            items={ROOTS.map(r => ({ id: r, label: r.replace('#', '♯') }))} />
+          <Chips label={he ? 'סוג' : 'Quality'} value={selectedTriad} onChange={handleTriadSelect}
+            items={TRIADS.map(t => ({ id: t.key, label: t.display }))} />
+          <Chips label={he ? 'צבע נוסף' : 'Add a colour'} value={selectedExtension} onChange={handleExtensionSelect}
+            items={EXTENSIONS.map(e => ({ id: e.key, off: !validExt.includes(e.key), label: e.key === '' ? (he ? 'בלי' : 'None') : e.display.replace('+', '') }))} />
+        </Sheet>
+      )}
     </div>
   );
 }

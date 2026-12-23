@@ -379,7 +379,7 @@ TabData (grid: column × string × fret)
 
 ### CHORDS
 
-- **By Name** (`ChordPicker/ChordPickerTab.tsx`) — שורש + טריאדה + אקסטנשן → 6 אצבועים נגינים (`findChordVoicings`). נפתח על האקורד האחרון (C בפעם הראשונה), כל בחירה מושמעת, "Surprise me" מגריל אקורד.
+- **By Name** (`ChordPicker/ChordPickerTab.tsx`) — שם האקורד במרכז, גדול, והקשה עליו פותחת את חלון הבחירה: שורש, סוג וצבע נוסף (בלי תצוגה של האקורד בחלון, בכוונה). מתחתיו הצוואר, נגינה, עד 6 צורות (`findChordVoicings`) וממה הוא בנוי. נפתח על האקורד האחרון (C בפעם הראשונה), כל בחירה מושמעת, "Surprise me" מגריל אקורד.
 - **By Ear** (`ChordBuilder/ChordBuilderTab.tsx`) — מניחים תווים על הצוואר (כל תו מושמע) ומקבלים זיהוי בזמן אמת (`chordIdentifier.ts`, 3 שלבים), היפוכים ו-variations. בחירת variation מחליקה את הנקודות למקומן.
 
 ### SCALES
