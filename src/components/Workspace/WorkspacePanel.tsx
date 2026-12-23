@@ -17,7 +17,8 @@ import type { ChordInProgression } from '../../types/music';
 type Sub = 'progressions' | 'harmonizations' | 'reharms' | 'tabs' | 'audio';
 
 // One category per creation tool, ordered to mirror the app's own flow:
-// CHORDS → VOICINGS (Harmonize / Chord Variations) → TOOLS (Tabs / Audio).
+// CHORDS → VOICINGS (Harmonize / Chord Variations) → TOOLS (Tabs).
+// Audio → Tab is shelved: its chip shows only to someone who saved one.
 const SUBS: { id: Sub; label: { en: string; he: string } }[] = [
   { id: 'progressions',   label: { en: 'Progressions', he: 'מהלכים' }    },
   { id: 'harmonizations', label: { en: 'Harmonized',   he: 'הרמוניות' }   },
@@ -36,10 +37,11 @@ export const WorkspacePanel: React.FC<Props> = ({ onOpenTabInBuilder, onOpenProg
   const { user, loading, configured } = useAuth();
   const { lang } = useLang();
   const he = lang === 'he';
-  const [sub, setSub]           = useState<Sub>('progressions');
+  const [picked, setSub]        = useState<Sub>('progressions');
   const [authOpen, setAuthOpen] = useState(false);
   const [query, setQuery]       = useState('');
   const [counts, setCounts]     = useState<Partial<Record<Sub, number>>>({});
+  const sub = picked === 'audio' && !counts.audio ? 'progressions' : picked;
 
   // Every category's count up front, for the filter pills; the open section
   // keeps its own count current as items are added or deleted.
@@ -98,7 +100,7 @@ export const WorkspacePanel: React.FC<Props> = ({ onOpenTabInBuilder, onOpenProg
       {/* One chip per kind of saved work, with its count */}
       <div role="radiogroup" aria-label={he ? 'סוג' : 'Kind'} className="gc-no-scrollbar"
         style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none', padding: 2, margin: -2 }}>
-        {SUBS.map(s => {
+        {SUBS.filter(s => s.id !== 'audio' || !!counts.audio).map(s => {
           const on = s.id === sub;
           return (
             <button key={s.id} role="radio" aria-checked={on} onClick={() => setSub(s.id)} className="gc-no-bar"

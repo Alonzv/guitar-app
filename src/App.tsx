@@ -6,8 +6,6 @@ import type { ChordInProgression, Tuning } from './types/music';
 // a smaller initial download, but a hashed chunk going 404 after a redeploy —
 // amplified by the PWA service worker serving a stale index.html — broke every
 // tab mid-session. Stability wins: one bundle can never hit a missing chunk.
-// (The large TensorFlow dependency stays lazy-loaded inside audioToTab, which
-// is an isolated leaf that never blocks a whole tab.)
 import { ChordPickerTab }    from './components/ChordPicker/ChordPickerTab';
 import { ChordBuilderTab }   from './components/ChordBuilder/ChordBuilderTab';
 import { ChordsPracticeTab } from './components/ChordPractice/ChordsPracticeTab';
@@ -30,7 +28,6 @@ import { Metronome }         from './components/Tools/Metronome';
 import { ScalesPracticeTab } from './components/ScalePractice/ScalesPracticeTab';
 
 import { TabBuilder }        from './components/Tools/TabBuilder';
-import { AudioToTab }        from './components/Tools/AudioToTab';
 import { WorkspacePanel }    from './components/Workspace/WorkspacePanel';
 import { useLang }           from './contexts/LanguageContext';
 
@@ -192,7 +189,6 @@ export default function App() {
       case 'intervals':     return <IntervalFinder desktop={d} />;
       case 'chord-wheel':   return <ChordWheel desktop={d} />;
       case 'tab-writer':    return <TabBuilder desktop={d} />;
-      case 'audio-tab':     return <AudioToTab desktop={d} />;
       case 'library':       return <WorkspacePanel desktop={d} onOpenTabInBuilder={handleOpenTab} onOpenProgressionInBuilder={handleOpenProgression} />;
       case 'tuner':         return <Tuner tuning={tuning} onTuningChange={setTuning} />;
       case 'metronome':     return <Metronome />;

@@ -1,6 +1,6 @@
 import { T } from '../../theme';
 import { useLang } from '../../contexts/LanguageContext';
-import { LINES, STOPS, type Stop } from '../../data/tools';
+import { LINES, MENU_STOPS, type Stop } from '../../data/tools';
 
 // ── Stop list ────────────────────────────────────────────────────────────────
 // Every tool, grouped by what it is for (the four lines). Mobile: inset
@@ -25,7 +25,7 @@ function Chevron({ rtl }: { rtl: boolean }) {
   );
 }
 
-export function StopList({ stops = STOPS, current, onGo, dense, columns = 1 }: Props) {
+export function StopList({ stops = MENU_STOPS, current, onGo, dense, columns = 1 }: Props) {
   const { lang, rtl } = useLang();
   const he = lang === 'he';
   const groups = LINES.map(l => ({ line: l, stops: stops.filter(s => s.line === l.id) })).filter(g => g.stops.length);

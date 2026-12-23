@@ -29,7 +29,7 @@ ScaleUp היא אפליקציית ווב (PWA) ללימוד תיאוריה מו�
 - כלי תיאוריה אינטראקטיביים (אקורדים, סולמות, אינטרוולים)
 - מנועי ניתוח הרמוני מבוססי אלגוריתמים
 - ניתוח AI מבוסס Claude API
-- כלי אודיו בזמן אמת (כוונון, מטרונום, תמלול)
+- כלי אודיו בזמן אמת (כוונון, מטרונום)
 - מגוון פורמטי יצוא (PDF, MIDI, AlphaTex)
 - תרגול עם רצף, יעד יומי ותשובה בנגינה על הגיטרה
 
@@ -305,7 +305,7 @@ Major > Minor > Dorian/Mixolydian > Phrygian/Lydian > Pentatonics > Harmonic/Mel
 
 ### audioToTab.ts
 
-**pipeline תמלול אודיו → טאב גיטרה.**
+**pipeline תמלול אודיו → טאב גיטרה.** (לא בשימוש כרגע, ראו Audio→Tab תחת TOOLS)
 
 ```
 קובץ אודיו
@@ -359,7 +359,7 @@ TabData (grid: column × string × fret)
 | **SCALES** | Explorer · Triads · Wheel · Practice |
 | **INTERVALS** | Explore · Measure · In a Chord · Practice |
 | **VOICINGS** | Voice Leading · Harmonize · Chord Variations |
-| **TOOLS** | Tuner · Metronome · Tab Builder · Audio→Tab |
+| **TOOLS** | Tuner · Metronome · Tab Builder |
 
 לכל כלי כפתור "?" עם הסבר (`content/helpContent.ts`; `scripts/check-help.mjs` מוודא שלאף טאב לא חסר הסבר).
 
@@ -393,7 +393,10 @@ TabData (grid: column × string × fret)
 - **Tuner** (`Tools/Tuner.tsx`) — מיתר שמכוון ±5¢ במשך 0.7 שנ' "ננעל" (✓), המיתר הבא מסומן, 6 מיתרים → חותמת TUNED, ומד של 4 עמודות הלוגו. לחיצה על מיתר משמיעה צליל ייחוס.
 - **Metronome** (`Tools/Metronome.tsx`) — טמפו ומשקל, Tap tempo, subdivisions, פס שמתרוקן בכל פעמה, **Speed trainer** (+4 BPM כל 4 תיבות עד יעד).
 - **Tab Builder** (`Tools/TabBuilder.tsx`) — עורך טאב עם טכניקות, ניתוח, PDF, שמירה; ▶ PLAY עם playhead; ריף לדוגמה.
-- **Audio→Tab** (`Tools/AudioToTab.tsx`) — הקלטה/העלאה → תמלול (ראו `audioToTab.ts` למעלה) → טאב, PDF, MIDI.
+- **Audio→Tab** (`Tools/AudioToTab.tsx`) — **ירד מהאפליקציה בדצמבר 2026**, הקוד נשמר. למה: הדיוק לא הספיק (שמיעה כ-76 מ-100, אקורדים פתוחים נכתבו בצורות שאי אפשר לנגן), שרת התמלול מת, ותשובת ה-AI לא נקראה.
+  - להחזיר: שורה ב-`STOPS` (`data/tools.ts`, עם `help: 'tools:audiotab'`), `case 'audio-tab'` ב-`App.tsx`, ו-`'audio-tab'` ב-`ENDLESS` (`TransitShell.tsx`).
+  - לפני שמחזירים: מנוע תמלול חדש. המועמד הוא ה-API של Klangio (מחזיר Guitar Pro עם מיתר ושריג); הדיוק שלו עוד לא נבדק אצלנו.
+- **הספרייה** נפתחת רק מתפריט החשבון (`offMenu` ב-`data/tools.ts`). הקטגוריה "אודיו" מופיעה בה רק למי ששמר תמלול.
 
 #### Tuner — YIN
 

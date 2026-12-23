@@ -176,7 +176,7 @@ function MobileTransit({ stop: stopId, sub, onGo, onSub, onHome, lastStop, userM
 
 const SIDE = 260, SHORT = 560;
 /** Tools that are as long as what is written in them. */
-const ENDLESS = new Set(['library', 'tab-writer', 'harmonize', 'audio-tab']);
+const ENDLESS = new Set(['library', 'tab-writer', 'harmonize']);
 const LINES_BY_WIDTH = new Set(['tab-writer', 'harmonize']);
 
 function DesktopTransit({ stop: stopId, sub, onGo, onSub, userMenu, sharedBanner, ownPoster, children }: Props) {

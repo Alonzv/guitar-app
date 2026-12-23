@@ -30,6 +30,8 @@ export interface Stop {
   subs?: Sub[];
   /** Help topic when the stop has no subs. */
   help?: string;
+  /** Opens from somewhere else, so the menu and its search leave it out. */
+  offMenu?: boolean;
 }
 
 export const LINES: Line[] = [
@@ -93,11 +95,10 @@ export const STOPS: Stop[] = [
     name: { en: 'Tab Writer', he: 'כתיבת טאבים' },
     meta: { en: 'write · play · export', he: 'כתיבה · נגינה · ייצוא' },
     ask: ['write tab', 'tablature', 'riff', 'notation', 'pdf', 'tab builder', 'לכתוב טאב', 'טאבים', 'ריף'], help: 'tools:tabbuilder' },
-  { id: 'audio-tab', line: 'L3',
-    name: { en: 'Audio → Tab', he: 'אודיו לטאב' },
-    meta: { en: 'record · transcribe', he: 'הקלטה · תמלול' },
-    ask: ['transcribe', 'record', 'audio', 'recording', 'לתמלל', 'הקלטה', 'אודיו'], help: 'tools:audiotab' },
-  { id: 'library', line: 'L3',
+  // Audio → Tab is shelved (Dec 2026): it was not accurate enough. The code stays
+  // in Tools/AudioToTab.tsx; docs/app-book.md says how to bring it back.
+  // The Library opens from the account menu.
+  { id: 'library', line: 'L3', offMenu: true,
     name: { en: 'Library', he: 'ספרייה' },
     meta: { en: 'your saved work', he: 'מה ששמרתם' },
     ask: ['library', 'saved', 'workspace', 'my tabs', 'my progressions', 'ספרייה', 'שמורים', 'אזור אישי'] },
@@ -125,6 +126,9 @@ export const STOPS: Stop[] = [
     ask: ['ear', 'listen', 'intervals quiz', 'אוזן', 'שמיעה'], help: 'intervals:practice' },
 ];
 
+/** What the menu lists. */
+export const MENU_STOPS = STOPS.filter(s => !s.offMenu);
+
 export const DEFAULT_STOP = 'chord-builder';
 export const stopById = (id: string): Stop | undefined => STOPS.find(s => s.id === id);
 export const lineOf = (stop: Stop): Line => LINES.find(l => l.id === stop.line)!;
@@ -132,8 +136,8 @@ export const lineOf = (stop: Stop): Line => LINES.find(l => l.id === stop.line)!
 /** Stops ranked against a query — every word must appear somewhere. */
 export function searchStops(query: string): Stop[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return STOPS;
-  const scored = STOPS.map(t => {
+  if (!words.length) return MENU_STOPS;
+  const scored = MENU_STOPS.map(t => {
     const line = lineOf(t);
     const name = `${t.name.en} ${t.name.he}`.toLowerCase();
     const panel = `${line.name.en} ${line.name.he}`.toLowerCase();

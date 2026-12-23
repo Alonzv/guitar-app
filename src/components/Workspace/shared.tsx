@@ -43,8 +43,8 @@ export const SignInPrompt: React.FC<{ onSignIn: () => void }> = ({ onSignIn }) =
       <h2 style={{ margin: 0, fontFamily: 'var(--su-display)', fontSize: 34, fontWeight: 700, letterSpacing: '-0.03em' }}>{he ? 'הספרייה שלכם' : 'Your library'}</h2>
       <p className="su-sub" style={{ margin: 0, fontSize: 15, lineHeight: 1.55, maxWidth: 400 }}>
         {he
-          ? 'התחברו כדי לשמור טאבים, מהלכי אקורדים ותמלולי אודיו, ולהמשיך מאותה נקודה בכל מכשיר.'
-          : 'Sign in to save your tabs, chord progressions and audio transcriptions, and pick up where you left off on any device.'}
+          ? 'התחברו כדי לשמור טאבים ומהלכי אקורדים, ולהמשיך מאותה נקודה בכל מכשיר.'
+          : 'Sign in to save your tabs and chord progressions, and pick up where you left off on any device.'}
       </p>
       <button onClick={onSignIn} className="gc-no-bar" style={{ ...whiteBtn, marginTop: 8 }}>{he ? 'כניסה' : 'Sign in'}</button>
     </div>
