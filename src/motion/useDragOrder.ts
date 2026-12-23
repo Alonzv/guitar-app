@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, ty
 import { drawnAt } from '../components/Transit/useFit';
 
 // ── Drag to reorder ──────────────────────────────────────────────────────────
-// A row of equal cards, moved by dragging. A mouse picks a card up as soon as
+// A row of equal cards (it may wrap to more rows), moved by dragging. A mouse picks a card up as soon as
 // it moves; a finger has to rest on it for a moment first, so swiping the row
 // still scrolls it. Near an edge the row scrolls along. Alt + arrow moves the
 // focused card for the keyboard. A tap or click stays a tap.
@@ -11,7 +11,8 @@ const HOLD_MS = 260;    // finger rests this long to pick up
 const SLACK = 6;        // px of movement before it counts
 const EDGE = 44;        // px from the edge where the row starts to scroll
 
-interface Drag { from: number; to: number; dx: number; step: number }
+interface Place { x: number; y: number }
+interface Drag { from: number; to: number; dx: number; dy: number; places: Place[] }
 
 export function useDragOrder(row: RefObject<HTMLElement | null>, count: number, onMove: (from: number, to: number) => void) {
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -25,15 +26,17 @@ export function useDragOrder(row: RefObject<HTMLElement | null>, count: number, 
     swallowClick.current = false;
     const touch = e.pointerType !== 'mouse';
     const id = e.pointerId, x0 = e.clientX, y0 = e.clientY, scroll0 = el.scrollLeft, drawn = drawnAt(el);
-    const cards = el.children;
-    const step = (cards[1] as HTMLElement).offsetLeft - (cards[0] as HTMLElement).offsetLeft;
-    let x = x0, live = false, frame = 0;
-    let now: Drag = { from, to: from, dx: 0, step };
+    const places = [...el.children].slice(0, count).map(c => ({ x: (c as HTMLElement).offsetLeft, y: (c as HTMLElement).offsetTop }));
+    const xs = places.map(p => p.x), ys = places.map(p => p.y), home = places[from];
+    const within = (v: number, of: number[], at: number) => Math.max(Math.min(...of) - at, Math.min(Math.max(...of) - at, v));
+    let x = x0, y = y0, live = false, frame = 0;
+    let now: Drag = { from, to: from, dx: 0, dy: 0, places };
 
     const update = () => {
-      const lo = -from * step, hi = (count - 1 - from) * step;
-      const dx = Math.max(lo, Math.min(hi, (x - x0) / drawn + el.scrollLeft - scroll0));
-      now = { from, to: from + Math.round(dx / step), dx, step };
+      const dx = within((x - x0) / drawn + el.scrollLeft - scroll0, xs, home.x), dy = within((y - y0) / drawn, ys, home.y);
+      const far = (p: Place) => Math.hypot(p.x - home.x - dx, p.y - home.y - dy);
+      const to = places.reduce((best, p, i) => (far(p) < far(places[best]) ? i : best), from);
+      now = { from, to, dx, dy, places };
       setDrag(now);
     };
     const follow = () => {
@@ -57,7 +60,7 @@ export function useDragOrder(row: RefObject<HTMLElement | null>, count: number, 
     };
     const move = (ev: globalThis.PointerEvent) => {
       if (ev.pointerId !== id) return;
-      x = ev.clientX;
+      x = ev.clientX; y = ev.clientY;
       if (live) { update(); return; }
       if (Math.hypot(x - x0, ev.clientY - y0) < SLACK) return;
       if (touch) end(); else pickUp();   // a finger that moves early is scrolling
@@ -80,10 +83,11 @@ export function useDragOrder(row: RefObject<HTMLElement | null>, count: number, 
   const card = (i: number) => {
     let style: CSSProperties = { touchAction: 'manipulation', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' };
     if (drag) {
-      const { from, to, dx, step } = drag;
-      const shift = i === from ? dx : i > from && i <= to ? -step : i < from && i >= to ? step : 0;
+      const { from, to, dx, dy, places } = drag;
+      const goes = i > from && i <= to ? i - 1 : i < from && i >= to ? i + 1 : i;
+      const move = i === from ? { x: dx, y: dy } : { x: (places[goes]?.x ?? 0) - (places[i]?.x ?? 0), y: (places[goes]?.y ?? 0) - (places[i]?.y ?? 0) };
       style = {
-        ...style, transform: `translateX(${shift}px)${i === from ? ' scale(1.03)' : ''}`, cursor: 'grabbing',
+        ...style, transform: `translate(${move.x}px, ${move.y}px)${i === from ? ' scale(1.03)' : ''}`, cursor: 'grabbing',
         transition: i === from ? 'none' : 'transform 200ms ease', zIndex: i === from ? 2 : 1, position: 'relative',
       };
     }

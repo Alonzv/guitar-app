@@ -126,11 +126,11 @@ export const HELP: Record<string, HelpEntry> = {
   'bass:chords': {
     en: {
       title: 'The Bass: Chords',
-      body: 'Put in up to 4 chords and see where their notes are on a bass. You see one chord at a time, on the part of the neck you choose. The 1 is blue, and the empty ring shows where the next chord starts: tap it to go there. The number buttons turn the 1, 3, 5 (and a 6 or 7, if the chord has one) on and off. Tap a dot to hear it and to switch between numbers and note names.',
+      body: 'Put in your chords, as many as you like, and see where their notes are on a bass. You see one chord at a time, on the part of the neck you choose. The 1 is blue, and the empty ring shows where the next chord starts: tap it to go there. The number buttons turn the 1, 3, 5 (and a 6 or 7, if the chord has one) on and off. Tap a dot to hear it and to switch between numbers and note names.',
     },
     he: {
       title: 'The Bass: אקורדים',
-      body: 'מכניסים עד 4 אקורדים ורואים איפה התווים שלהם על הבס. בכל פעם רואים אקורד אחד, באזור של הצוואר שבחרתם. ה-1 בכחול, והעיגול הריק מראה איפה מתחיל האקורד הבא: הקישו עליו כדי לעבור אליו. כפתורי המספרים מדליקים ומכבים את ה-1, ה-3 וה-5 (וגם 6 או 7, אם יש באקורד). הקשה על נקודה משמיעה אותה ומחליפה בין מספרים לשמות תווים.',
+      body: 'מכניסים כמה אקורדים שרוצים ורואים איפה התווים שלהם על הבס. בכל פעם רואים אקורד אחד, באזור של הצוואר שבחרתם. ה-1 בכחול, והעיגול הריק מראה איפה מתחיל האקורד הבא: הקישו עליו כדי לעבור אליו. כפתורי המספרים מדליקים ומכבים את ה-1, ה-3 וה-5 (וגם 6 או 7, אם יש באקורד). הקשה על נקודה משמיעה אותה ומחליפה בין מספרים לשמות תווים.',
     },
   },
   'bass:line': {

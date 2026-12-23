@@ -14,14 +14,13 @@ import { BassChords } from './BassChords';
 import { BassLine } from './BassLine';
 
 // ── The Bass ─────────────────────────────────────────────────────────────────
-// Up to four chords in, a bass line out. "Chords" shows one chord at a time on
+// Chords in, a bass line out. "Chords" shows one chord at a time on
 // one area of a bass neck, with a ring where the next one begins. "Line" is the
 // tab of a line written from those same notes. Both share the chords, the area
 // and the playing, so switching views while it plays keeps the music going.
 //
 // Left out on purpose: styles, slap, drums, a fifth string, theory talk, scores.
 
-const MOST = 4;
 const KEY = 'scaleup_bass';
 
 /** `seeds`: which line is showing for each character. `edits`: notes the player
@@ -81,14 +80,13 @@ export function TheBass({ view, onView }: { view: string; onView: (v: string) =>
     }));
     const pads: LoopNote[] = tones.flatMap((c, i) => c.map(t => ({ midi: 60 + t.pc, at: i * BAR * step, dur: BAR * step })));
     setPlaying(true);
-    setEditing(false);
     halt.current = playBassLoop(bass, pads, bars.length * BAR * step, n => { setHead(where[n]); setCur(where[n].bar); });
   };
 
   // ── Changing things ──────────────────────────────────────────────────────
   const change = (patch: Partial<Saved>) => { stop(); setSaved(s => ({ ...s, ...patch })); };
-  const setNames = (names: string[]) => { stop(); bassChords.setNames(names.slice(0, MOST)); };
-  const add = (name: string) => { setNames([...list.map(c => c.chord.name), name]); setCur(list.length); setEditing(list.length + 1 < MOST); };
+  const setNames = (names: string[]) => { stop(); bassChords.setNames(names); };
+  const add = (name: string) => { setNames([...list.map(c => c.chord.name), name]); setCur(list.length); setEditing(true); };
   const swap = (bar: number, k: number, spot: Spot) => {
     const kept = Object.entries(saved.edits).filter(([key]) => key !== id).slice(-19);
     change({ edits: { ...Object.fromEntries(kept), [id]: { ...edits, [`${bar}-${k}`]: { string: spot.string, fret: spot.fret } } } });
@@ -104,13 +102,13 @@ export function TheBass({ view, onView }: { view: string; onView: (v: string) =>
   if (!chords.length) {
     return (
       <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 22, width: '100%', maxWidth: 640, margin: '0 auto' }}>
-        <span className="su-sub">{he ? 'הוסיפו עד 4 אקורדים, וקבלו ליין בס שעובר ביניהם.' : 'Add up to 4 chords and get a bass line that runs through them.'}</span>
+        <span className="su-sub">{he ? 'הוסיפו את האקורדים שלכם, וקבלו ליין בס שעובר ביניהם.' : 'Add your chords and get a bass line that runs through them.'}</span>
         <AddChord onAdd={name => { add(name); onView('chords'); }} more />
       </div>
     );
   }
 
-  const shared = { chords, open, area, onArea: (a: AreaId) => change({ area: a }), playing, head, onPlay: play };
+  const shared = { chords, open, strings: bassTuning.notes.map(n => n.replace(/-?\d+$/, '')), area, onArea: (a: AreaId) => change({ area: a }), playing, head, onPlay: play };
   const save = () => {
     // Four rows, high string first. In the Tab Writer a mark sits on the note it leaves from.
     const grid = [3, 2, 1, 0].map(() => Array.from({ length: bars.length * BAR }, (): { fret: string; tech?: string } => ({ fret: '' })));
@@ -131,7 +129,7 @@ export function TheBass({ view, onView }: { view: string; onView: (v: string) =>
             onAnother={() => another(1)} onBack={seed > 0 ? () => another(-1) : undefined}
             onChord={i => { setCur(i); onView('chords'); }} />
         : <BassChords {...shared} cur={at} onCur={i => { stop(); setCur(i); }} editing={editing} onEditing={e => { stop(); setEditing(e); }}
-            line={bars} full={list.length >= MOST} onAdd={add}
+            line={bars} onAdd={add}
             onRemove={i => { stop(); setCur(Math.max(0, at - (i <= at ? 1 : 0))); bassChords.set(list.filter((_, j) => j !== i)); }}
             onMove={(from, to) => { stop(); const next = [...list]; next.splice(to, 0, ...next.splice(from, 1)); bassChords.set(next); setCur(to); }} />}
     </>

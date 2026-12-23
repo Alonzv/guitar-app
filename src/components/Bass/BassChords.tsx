@@ -5,6 +5,7 @@ import { toDisplayChord } from '../../utils/chordName';
 import { AREAS, midiAt, type AreaId, type BassNote } from '../../utils/bassLine';
 import type { Tone } from '../../utils/chordTones';
 import { CHROMATIC } from '../../utils/musicTheory';
+import { prettyNote } from '../../utils/dotLabels';
 import { useDragOrder } from '../../motion/useDragOrder';
 import { Neck, type NeckDot } from '../Fretboard/Neck';
 import { PlayButton, Segment, TextBtn, icon } from '../ChordBuilder/Stage';
@@ -19,6 +20,8 @@ import type { Playhead } from './TheBass';
 interface Props {
   chords: { name: string; tones: Tone[] }[];
   open: readonly number[];
+  /** The strings' names, low to high. */
+  strings: string[];
   area: AreaId;
   onArea: (a: AreaId) => void;
   playing: boolean;
@@ -29,13 +32,12 @@ interface Props {
   line: BassNote[][];
   editing: boolean;
   onEditing: (e: boolean) => void;
-  full: boolean;
   onAdd: (name: string) => void;
   onRemove: (i: number) => void;
   onMove: (from: number, to: number) => void;
 }
 
-export function BassChords({ chords, open, area, onArea, playing, head, onPlay, cur, onCur, line, editing, onEditing, full, onAdd, onRemove, onMove }: Props) {
+export function BassChords({ chords, open, strings, area, onArea, playing, head, onPlay, cur, onCur, line, editing, onEditing, onAdd, onRemove, onMove }: Props) {
   const { lang } = useLang();
   const he = lang === 'he';
   const [off, setOff] = useState<number[]>([]);
@@ -74,8 +76,8 @@ export function BassChords({ chords, open, area, onArea, playing, head, onPlay, 
 
   return (
     <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 22, width: '100%', maxWidth: 760, margin: '0 auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <div ref={row} dir="ltr" role="group" aria-label={he ? 'האקורדים' : 'The chords'} style={{ display: 'flex', gap: 8 }}>
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: editing ? '10px 8px' : 8, flexWrap: 'wrap' }}>
+        <div ref={row} dir="ltr" role="group" aria-label={he ? 'האקורדים' : 'The chords'} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: editing ? '14px 8px' : 8 }}>
           {chords.map((c, i) => {
             const on = i === cur, name = toDisplayChord(c.name);
             const { style: moved, ...handlers } = card(i);
@@ -98,15 +100,13 @@ export function BassChords({ chords, open, area, onArea, playing, head, onPlay, 
           })}
         </div>
         <TextBtn onClick={() => onEditing(!editing)} pressed={editing}>
-          {editing ? (he ? 'סיום' : 'Done') : full ? (he ? 'שינוי אקורדים' : 'Change chords') : (he ? 'הוספת אקורד' : 'Add a chord')}
+          {editing ? (he ? 'סיום' : 'Done') : (he ? 'עריכת אקורדים' : 'Edit chords')}
         </TextBtn>
       </div>
 
-      {editing ? (full
-        ? <span className="su-sub" style={{ textAlign: 'center' }}>{he ? 'יש כבר 4 אקורדים. הסירו אחד כדי להוסיף אחר, או גררו כדי לשנות את הסדר.' : 'That makes 4 chords. Remove one to add another, or drag to reorder.'}</span>
-        : <AddChord onAdd={onAdd} more />)
+      {editing ? <AddChord onAdd={onAdd} more />
         : (<>
-        <div dir="ltr"><Neck dots={dots} from={from === 0 ? 0 : from - 1} to={to} openMidi={open} next={next} /></div>
+        <div dir="ltr"><Neck dots={dots} from={from === 0 ? 0 : from - 1} to={to} openMidi={open} next={next} glide={{ strings: strings.map(prettyNote) }} /></div>
         <div role="group" aria-label={he ? 'אילו מספרים להציג' : 'Which numbers to show'} dir="ltr" style={{ display: 'flex', justifyContent: 'center', gap: 8 }}>
           {numbers.map(n => {
             const on = lit.includes(n);

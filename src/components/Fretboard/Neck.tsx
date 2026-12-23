@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { STANDARD_OPEN_MIDI, CHROMATIC } from '../../utils/musicTheory';
 import { playBass, playMidi, unlockAudio } from '../../utils/audioPlayback';
 import { useSounding } from '../../motion/useSounding';
@@ -74,6 +75,9 @@ interface Props {
   short?: boolean;
   /** Where the next chord begins: an empty ring with its name, around a dot if one is there. */
   next?: { string: number; fret: number; label: string; onPress: () => void };
+  /** A horizontal neck seen through a window five frets wide: always drawn at
+   *  one size, and it slides along when `from` changes. Names its strings. */
+  glide?: { strings: string[] };
 }
 
 const FRET_MARKS = [3, 5, 7, 9, 12, 15, 17, 19, 21];
@@ -97,15 +101,17 @@ function outline(points: { x: number; y: number }[], r: number): string {
 
 export function Neck({
   dots, from = 0, to = 15, vertical, openMidi = STANDARD_OPEN_MIDI, capo = 0,
-  onDot, silent, bracket, label, maxHeight, shapes, inUse, onPlace, linked, short, next,
+  onDot, silent, bracket, label, maxHeight, shapes, inUse, onPlace, linked, short, next, glide,
 }: Props) {
+  const mask = `neck${useId().replace(/\W/g, '')}`;
   const sounding = useSounding();
   const { lang } = useLang();
   const names = useDotNames();
   const strings = openMidi.length;
   const isBass = strings === 4;
-  const frets = to - from;                 // fret spaces drawn
-  const open = from === 0;                 // a nut and an open-string column
+  const first = glide ? 0 : from, last = glide ? 14 : to;   // what is drawn; a gliding neck is drawn whole
+  const frets = last - first;              // fret spaces drawn
+  const open = first === 0;                // a nut and an open-string column
   const SP_STR = 26;                       // string spacing
   const SP_FRET = short ? 28 : vertical ? 46 : 50;
   const OPEN = open ? 34 : 14;             // room before the first fret line
@@ -113,11 +119,12 @@ export function Neck({
   const R = 11;
   const along = OPEN + frets * SP_FRET;    // neck length
   const across = (strings - 1) * SP_STR;
-  const W = vertical ? across + PAD * 2 + 20 : along + PAD + 28;
+  const SEEN = 14 + 5 * SP_FRET;           // what a gliding neck shows at once
+  const W = vertical ? across + PAD * 2 + 20 : (glide ? SEEN : along) + PAD + 28;
   const H = vertical ? along + PAD + 28 : across + PAD * 2 + 20 + (bracket ? 30 : 0);
 
   // Positions along the neck (a) and across it (c).
-  const fretLine = (f: number) => OPEN + (f - from) * SP_FRET;     // line after fret f
+  const fretLine = (f: number) => OPEN + (f - first) * SP_FRET;     // line after fret f
   const fretMid = (f: number) => f === 0 ? OPEN / 2 - 2 : fretLine(f) - SP_FRET / 2;
   const strC = (s: number) => vertical ? s * SP_STR : (strings - 1 - s) * SP_STR;   // high e on top
   const x0 = vertical ? PAD + 10 : 22;
@@ -127,6 +134,8 @@ export function Neck({
     const p = xy(a1, c1), q = xy(a2, c2);
     return { x1: p.x, y1: p.y, x2: q.x, y2: q.y };
   };
+
+  const slid = { transform: `translateX(${glide && from > 0 ? 14 - fretLine(from) : 0}px)`, transition: glide ? 'transform 420ms cubic-bezier(0.32, 0.72, 0, 1)' : undefined };
 
   const strW = (s: number) => 2.6 - s * 0.32;    // low E thickest
   const midiOf = (d: NeckDot) => openMidi[d.string] + d.fret + capo;
@@ -141,8 +150,17 @@ export function Neck({
   return (
     <svg viewBox={`0 0 ${W} ${H}`} role="group" aria-label={label ?? (isBass ? (lang === 'he' ? 'צוואר הבס' : 'Bass neck') : lang === 'he' ? 'צוואר הגיטרה' : 'Guitar neck')}
       style={{ width: '100%', maxHeight, display: 'block', overflow: 'visible' }}>
+      {glide && (<>
+        <linearGradient id={`${mask}g`} gradientUnits="userSpaceOnUse" x1={x0} x2={x0 + SEEN + 14} y1={0} y2={0}>
+          <stop offset="0" stopColor="#fff" stopOpacity={0} /><stop offset="0.045" stopColor="#fff" /><stop offset="0.955" stopColor="#fff" /><stop offset="1" stopColor="#fff" stopOpacity={0} />
+        </linearGradient>
+        <mask id={mask} maskUnits="userSpaceOnUse" x={x0} y={-10} width={SEEN + 14} height={H + 20}><rect x={x0} y={-10} width={SEEN + 14} height={H + 20} fill={`url(#${mask}g)`} /></mask>
+        <clipPath id={`${mask}c`}><rect x={x0 - 4} y={-20} width={SEEN + 80} height={H + 40} /></clipPath>
+        {glide.strings.map((s, i) => <text key={s + i} x={x0 - 14} y={y0 + strC(i) + 3.5} textAnchor="middle" fontSize={10} fontWeight={600} fill={T.textMuted}>{s}</text>)}
+      </>)}
+      <g mask={glide && `url(#${mask})`}><g style={slid}>
       {/* Frets */}
-      {Array.from({ length: frets + 1 }, (_, i) => from + i).map(f => (f === 0 ? null :
+      {Array.from({ length: frets + 1 }, (_, i) => first + i).map(f => (f === 0 ? null :
         <line key={`f${f}`} {...line(fretLine(f), 0, fretLine(f), across)} stroke="var(--gc-fretboard-fret)" strokeWidth={1.5} />
       ))}
       {/* Strings */}
@@ -161,12 +179,14 @@ export function Neck({
           fill="var(--gc-fretboard-nut)" />;
       })()}
       {/* Fret numbers */}
-      {FRET_MARKS.filter(f => f > from && f <= to).map(f => {
+      {FRET_MARKS.filter(f => f > first && f <= last).map(f => {
         const p = xy(fretMid(f), vertical ? -16 : across + 16);
         return <text key={`n${f}`} x={p.x} y={p.y + 3.5} textAnchor="middle" fontSize={9.5} fill={T.textMuted}
           fontFamily="var(--gc-mono)" letterSpacing="0.06em">{f}</text>;
       })}
+      </g></g>
 
+      <g clipPath={glide && `url(#${mask}c)`}><g style={slid}>
       {/* Interval bracket */}
       {bracket && !vertical && (() => {
         const a1 = fretMid(bracket.from), a2 = fretMid(bracket.to);
@@ -242,6 +262,7 @@ export function Neck({
           </g>
         );
       })()}
+      </g></g>
     </svg>
   );
 }

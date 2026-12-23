@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { T } from '../../theme';
 import { useLang } from '../../contexts/LanguageContext';
 import { toDisplayChord } from '../../utils/chordName';
-import { BAR, midiAt, swapsFor, type AreaId, type BassNote, type Feel, type Spot } from '../../utils/bassLine';
+import { midiAt, swapsFor, type AreaId, type BassNote, type Feel, type Spot } from '../../utils/bassLine';
 import type { Tone } from '../../utils/chordTones';
 import { CHROMATIC } from '../../utils/musicTheory';
 import { prettyNote } from '../../utils/dotLabels';
@@ -19,6 +19,8 @@ import type { Playhead } from './TheBass';
 interface Props {
   chords: { name: string; tones: Tone[] }[];
   open: readonly number[];
+  /** The strings' names, low to high. */
+  strings: string[];
   bars: BassNote[][];
   area: AreaId;
   onArea: (a: AreaId) => void;
@@ -34,11 +36,11 @@ interface Props {
   onChord: (i: number) => void;
 }
 
-const W = 340, LEFT = 24, STEP = 18.6, GAP = 21, TOP = 16;
+const W = 356, EDGE = 22, LEFT = 42, STEP = 18.6, GAP = 21, TOP = 16;
 const x = (at: number) => LEFT + at * STEP;
 const y = (string: number) => TOP + (3 - string) * GAP;
 
-export function BassLine({ chords, open, bars, area, onArea, feel, onFeel, playing, head, onPlay, onAnother, onBack, onSwap, onChord }: Props) {
+export function BassLine({ chords, open, strings, bars, area, onArea, feel, onFeel, playing, head, onPlay, onAnother, onBack, onSwap, onChord }: Props) {
   const { lang } = useLang();
   const he = lang === 'he';
   const [sel, setSel] = useState<Playhead | null>(null);
@@ -54,10 +56,10 @@ export function BassLine({ chords, open, bars, area, onArea, feel, onFeel, playi
         style={{ height: 40, padding: '0 14px', borderRadius: 20, fontSize: 19, fontWeight: 700, letterSpacing: '-0.02em', color: T.text, background: head?.bar === i ? 'rgba(255,255,255,0.16)' : 'transparent', transition: 'background 200ms ease' }}>
         {toDisplayChord(chords[i].name)}
       </button>
-      <svg viewBox={`0 0 ${W} ${TOP + GAP * 3 + 34}`} role="group" aria-label={he ? 'טאב' : 'Tab'} style={{ width: '100%', display: 'block' }}>
-        {[0, 1, 2, 3].map(s => <line key={s} x1={4} x2={W - 4} y1={y(s)} y2={y(s)} stroke="var(--gc-fretboard-str)" strokeWidth={1.7 - s * 0.25} />)}
-        {[4, W - 4].map(v => <line key={v} x1={v} x2={v} y1={y(3)} y2={y(0)} stroke="var(--gc-fretboard-str)" strokeWidth={1.5} />)}
-        {[0, 1, 2, 3].map(b => <text key={b} x={x(b * BAR / 4)} y={y(0) + 28} textAnchor="middle" fontSize={10} fill={T.textMuted}>{b + 1}</text>)}
+      <svg viewBox={`0 0 ${W} ${TOP + GAP * 3 + 16}`} role="group" aria-label={he ? 'טאב' : 'Tab'} style={{ width: '100%', display: 'block' }}>
+        {[0, 1, 2, 3].map(s => <line key={s} x1={EDGE} x2={W - 4} y1={y(s)} y2={y(s)} stroke="var(--gc-fretboard-str)" strokeWidth={1.7 - s * 0.25} />)}
+        {strings.map((name, s) => <text key={s} x={9} y={y(s) + 4} textAnchor="middle" fontSize={12} fontWeight={600} fill={T.textMuted}>{prettyNote(name)}</text>)}
+        {[EDGE, W - 4].map(v => <line key={v} x1={v} x2={v} y1={y(3)} y2={y(0)} stroke="var(--gc-fretboard-str)" strokeWidth={1.5} />)}
         {notes.map((n, k) => {
           const on = head?.bar === i && head.k === k, chosen = picked === n;
           const root = nameAt(i, n).degree === '1';
@@ -68,9 +70,9 @@ export function BassLine({ chords, open, bars, area, onArea, feel, onFeel, playi
               onClick={press} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(); } }}>
               <rect x={x(n.at) - 15} y={y(n.string) - 15} width={30} height={30} fill="transparent" />
               <circle cx={x(n.at)} cy={y(n.string)} r={10} fill={on ? T.primary : chosen ? T.text : T.bgDeep} />
-              <text x={x(n.at)} y={y(n.string) + 5} textAnchor="middle" fontSize={15} fontWeight={700} fontFamily="var(--gc-mono)"
+              <text x={x(n.at)} y={y(n.string) + (n.fret > 9 ? 4.4 : 5)} textAnchor="middle" fontSize={n.fret > 9 ? 12.5 : 15} fontWeight={700} fontFamily="var(--gc-mono)"
                 fill={on ? T.onPrimary : chosen ? '#000' : root ? T.tintLabel : T.text}>{n.fret}</text>
-              {n.joint && <text x={k > 0 ? (x(notes[k - 1].at) + x(n.at)) / 2 : x(0) - 13} y={y(n.string) - (k > 0 ? 5 : 6)} textAnchor="middle" fontSize={12} fontWeight={600} fill={T.textMuted}>{n.joint}</text>}
+              {n.joint && <text x={k > 0 ? (x(notes[k - 1].at) + x(n.at)) / 2 : x(0) - 13} y={y(n.string) - (k === 0 ? 6 : n.at - notes[k - 1].at === 1 && Math.max(n.fret, notes[k - 1].fret) > 9 ? 11 : 5)} textAnchor="middle" fontSize={12} fontWeight={600} fill={T.textMuted}>{n.joint}</text>}
             </g>
           );
         })}
@@ -85,7 +87,7 @@ export function BassLine({ chords, open, bars, area, onArea, feel, onFeel, playi
         <Segment label={he ? 'אזור בצוואר' : 'Part of the neck'} items={areaItems(he)} value={area} onChange={onArea} />
       </div>
 
-      <div dir="ltr" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))', gap: '18px 0' }}>{bars.map(bar)}</div>
+      <div dir="ltr" style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${bars.length > 8 ? 290 : 380}px), 1fr))`, gap: '18px 0' }}>{bars.map(bar)}</div>
 
       {/* What could stand here instead; the room is kept so nothing jumps */}
       <div style={{ minHeight: 48, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
