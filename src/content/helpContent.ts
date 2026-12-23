@@ -94,11 +94,11 @@ export const HELP: Record<string, HelpEntry> = {
   'scales:triads': {
     en: {
       title: 'Triads',
-      body: 'A triad is a chord\'s three notes. Tap the chord\'s name to choose another, and pick three strings: you see every way to play it there, on one neck. Tap a shape to hear it and see its frets and inversion. Found three notes and want their name? Press Mark notes and tap them on the neck: the title says which chord they are. All shapes shows where else it can be played. Tap a dot to switch between numbers and notes.',
+      body: 'A triad is a chord\'s three notes. Tap the chord\'s name to choose another, and pick three strings: you see every way to play it there, on one neck. Tap a shape to hear it and see its frets and inversion. Found three notes and want their name? Press Mark notes and tap them on the neck: the title says which chord they are. Tap the title or All shapes to see where else it can be played. Tap a dot to switch between numbers and notes.',
     },
     he: {
       title: 'טריאדות',
-      body: 'טריאדה היא שלושת התווים של האקורד. הקישו על שם האקורד כדי לבחור אחר, ובחרו שלושה מיתרים: רואים על צוואר אחד את כל הדרכים לנגן אותו שם. לחיצה על צורה משמיעה אותה ופותחת חלון עם השריגים וההיפוך. מצאתם שלושה תווים ורוצים לדעת מה השם שלהם? לחצו על "סימון על הצוואר" וסמנו אותם: השם מופיע למעלה, ו"כל הצורות" מראה איפה עוד מנגנים אותו. לחיצה על נקודה מחליפה בין מספרים לתווים.',
+      body: 'טריאדה היא שלושת התווים של האקורד. הקישו על שם האקורד כדי לבחור אחר, ובחרו שלושה מיתרים: רואים על צוואר אחד את כל הדרכים לנגן אותו שם. לחיצה על צורה משמיעה אותה ופותחת חלון עם השריגים וההיפוך. מצאתם שלושה תווים ורוצים לדעת מה השם שלהם? לחצו על "סימון על הצוואר" וסמנו אותם: השם מופיע למעלה, והקשה עליו או על "כל הצורות" מראה איפה עוד מנגנים אותו. לחיצה על נקודה מחליפה בין מספרים לתווים.',
     },
   },
   'scales:wheel': {

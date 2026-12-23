@@ -112,12 +112,15 @@ export function TriadsGenerator({ desktop }: { desktop?: boolean } = {}) {
     stop();
     setMarked(m => (!m || left === 0 ? [p] : [...m.filter(x => x.string !== p.string), p]));
   };
-  /** Back to every shape: of the chord that was found, near where it was marked. */
-  const showAll = () => {
-    if (!found || !marked || found.type === 'sus4' || found.type === 'sus2') { setMarked(null); return; }
-    const on = marked.map(p => p.string).sort().join();
-    change(ROOTS[found.root], found.type, sets.find(s => s.strings.join() === on)?.id ?? setId, false);
+  /** Every shape of the triad that was found, on the strings it was marked on (or
+   *  the three nearest to them). False when what is marked is not one of the four kinds. */
+  const showFound = () => {
+    if (!found || !marked || found.type === 'sus4' || found.type === 'sus2') return false;
+    const shared = (s: typeof SETS[number]) => s.strings.filter(x => marked.some(p => p.string === x)).length;
+    change(ROOTS[found.root], found.type, sets.reduce((best, s) => (shared(s) > shared(best) ? s : best)).id, false);
+    return true;
   };
+  const showAll = () => { if (!showFound()) setMarked(null); };
 
   // On a phone the neck is wider than the screen: bring the chosen shape to the middle.
   const scroller = useRef<HTMLDivElement>(null);
@@ -172,7 +175,7 @@ export function TriadsGenerator({ desktop }: { desktop?: boolean } = {}) {
             : (he ? 'שלושת התווים האלה הם לא טריאדה' : 'These three notes are not a triad')}
         </span>
       ) : <span dir="ltr" className="gc-notation">{notes.join(' · ')}</span>}
-        choose={{ label: he ? 'בחירת אקורד' : 'Choose a chord', onClick: () => { stop(); setChoosing(true); } }} />
+        choose={{ label: he ? 'בחירת אקורד' : 'Choose a chord', onClick: () => { stop(); showFound(); setChoosing(true); } }} />
 
       {/* The strings stay out: going between them is what the tool is for. */}
       <div style={{ width: '100%', maxWidth: 520, margin: '0 auto' }}>
@@ -199,12 +202,14 @@ export function TriadsGenerator({ desktop }: { desktop?: boolean } = {}) {
         </TopButton>
       </TopActions>
 
+      {/* Opened from a triad that was marked, it already stands on that triad, and
+          closing it leaves all of its shapes on those strings. */}
       {choosing && (
         <Sheet onClose={() => setChoosing(false)} maxWidth={480} title={he ? 'בחירת אקורד' : 'Choose a chord'}>
           {/* The note first; every choice is heard, and none closes the window. */}
-          <Chips label={he ? 'תו השורש' : 'Root note'} cols={6} value={root} onChange={r => change(r, typeId, setId)}
+          <Chips label={he ? 'תו השורש' : 'Root note'} cols={6} value={found ? ROOTS[found.root] : marked ? null : root} onChange={r => change(r, typeId, setId)}
             items={ROOTS.map(r => ({ id: r, label: prettyNote(r) }))} />
-          <Chips label={he ? 'סוג' : 'Quality'} value={typeId} onChange={t => change(root, t, setId)}
+          <Chips label={he ? 'סוג' : 'Quality'} value={marked ? null : typeId} onChange={t => change(found ? ROOTS[found.root] : root, t, setId)}
             items={TYPES.map(t => ({ id: t.id, label: t.en }))} />
         </Sheet>
       )}
