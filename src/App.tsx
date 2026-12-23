@@ -9,6 +9,7 @@ import type { ChordInProgression, Tuning } from './types/music';
 import { ChordPickerTab }    from './components/ChordPicker/ChordPickerTab';
 import { ChordBuilderTab }   from './components/ChordBuilder/ChordBuilderTab';
 import { subscribeNavigate } from './services/navigate';
+import { setPick, type Pick } from './services/pick';
 import { useSetup, updateSetup, setTuningName } from './utils/setup';
 import { voiceLeadingChords } from './utils/chordLists';
 
@@ -126,9 +127,10 @@ export default function App() {
   };
 
   // On mobile a stop is a page: the phone's back button returns to the map.
-  const go = useCallback((id: string, sub?: string) => {
+  const go = useCallback((id: string, sub?: string, pick?: Pick) => {
     if (id === 'home') { setStop('home'); return; }
     if (!stopById(id)) return;
+    setPick(pick);
     if (sub) setSub(id, sub);
     setStop(id);
     setLastStop(id);
@@ -222,10 +224,9 @@ export default function App() {
       onGo={go}
       onSub={s => setSub(shown, s)}
       onHome={goHome}
-      lastStop={lastStop}
       darkMode={darkMode}
       onToggleDark={() => setDarkMode(m => !m)}
-      userMenu={<UserMenu compact={!isDesktop} onOpenWorkspace={() => go('library')} />}
+      userMenu={<UserMenu inline={!isDesktop} onOpenWorkspace={() => go('library')} />}
       sharedBanner={sharedBanner}
       ownPoster={OWN_POSTER.has(shown)}
       noNeck={shown === 'training' && !(training.view === 'ear' && training.heard === 'intervals')}

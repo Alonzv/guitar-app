@@ -4,7 +4,7 @@ import { useLang } from '../../contexts/LanguageContext';
 import { DEFAULT_STOP, stopById, searchStops, type Stop } from '../../data/tools';
 import { StopList } from './StopList';
 import { GlassDefs } from './GlassDefs';
-import { HomeHero } from './HomeHero';
+import { PhoneHome } from './PhoneHome';
 import { StopSearch } from './StopSearch';
 import { setActionsSlot } from './actionsSlot';
 import { Wordmark } from '../Wordmark';
@@ -15,11 +15,11 @@ import { SoundToggle } from '../SoundToggle';
 import { LangToggle } from '../LangToggle';
 import { InstrumentToggle } from '../InstrumentToggle';
 import { useSetup } from '../../utils/setup';
+import type { Pick } from '../../services/pick';
 
 // ── Shell (Liquid Glass) ─────────────────────────────────────────────────────
 // Glass is the navigation layer only; the tools underneath stay flat.
-// Mobile: Home is one "Continue" card, three ways to start, then every tool
-// in grouped lists. A tool opens full screen under a floating glass back
+// Mobile: Home is a search that answers and every tool by name (PhoneHome). A tool opens full screen under a floating glass back
 // button, with a large title and the song bar floating in glass at the
 // bottom. Desktop: a floating glass sidebar with search and the grouped
 // tools; the tool fills the rest.
@@ -29,11 +29,9 @@ interface Props {
   /** Current stop id, or 'home' (mobile only). */
   stop: string;
   sub?: string;
-  onGo: (stopId: string, sub?: string) => void;
+  onGo: (stopId: string, sub?: string, pick?: Pick) => void;
   onSub: (sub: string) => void;
   onHome: () => void;
-  /** The last stop used — marked on the mobile map. */
-  lastStop: string;
   darkMode: boolean;
   onToggleDark: () => void;
   userMenu: ReactNode;
@@ -110,44 +108,18 @@ const SWITCH_ON_TOP = new Set(['scales', 'intervals']);
 
 // ── Mobile ───────────────────────────────────────────────────────────────────
 
-function MobileTransit({ stop: stopId, sub, onGo, onSub, onHome, lastStop, userMenu, sharedBanner, ownPoster, noNeck, children }: Props) {
+function MobileTransit({ stop: stopId, sub, onGo, onSub, onHome, userMenu, sharedBanner, ownPoster, noNeck, children }: Props) {
   const { lang, rtl } = useLang();
   const he = lang === 'he';
-  const [q, setQ] = useState('');
-  const results = searchStops(q);
   const stop = stopById(stopId);
 
-  const home = stopId === 'home' || !stop;
-
-  if (home) {
+  if (!stop) {
     return (
       <div dir={rtl ? 'rtl' : 'ltr'} style={{ minHeight: '100dvh', background: T.bgDeep, color: T.text, fontFamily: 'var(--gc-font)', isolation: 'isolate' }}>
         <GlassDefs />
         <div className="su-ambient su-ambient-quiet" aria-hidden />
         {sharedBanner}
-        <div style={{ maxWidth: 560, margin: '0 auto', padding: 'calc(12px + env(safe-area-inset-top)) 16px calc(48px + env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column', gap: 40 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 4 }}>
-            <Wordmark size={34} />
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <SoundToggle compact /><LangToggle compact />{userMenu}
-            </div>
-          </div>
-
-          {/* Search first: it is how most people get to a tool. While a query
-              is typed the hero steps aside so the matches sit right under it. */}
-          <div style={{ marginTop: -16 }}>
-            <StopSearch value={q} onChange={setQ} onSubmit={() => { if (results[0]) onGo(results[0].id); }} />
-          </div>
-
-          {!q && <div style={{ display: 'flex', justifyContent: 'center', marginTop: -20 }}><InstrumentToggle /></div>}
-
-          {!q && <HomeHero lastStop={lastStop} onGo={onGo} />}
-
-          <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {!q && <h2 className="su-h2">{he ? 'כל הכלים' : 'All tools'}</h2>}
-            <StopList stops={results} current={lastStop} onGo={onGo} />
-          </section>
-        </div>
+        <PhoneHome onGo={onGo} account={userMenu} />
       </div>
     );
   }
@@ -265,7 +237,7 @@ function DesktopTransit({ stop: stopId, sub, onGo, onSub, userMenu, sharedBanner
                 onSubmit={() => { if (results[0]) pick(results[0].id); }} />
             </div>
             <div ref={list} style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
-              <StopList stops={results} current={stop.id} onGo={pick} dense columns={columns} />
+              <StopList stops={results} current={stop.id} onGo={pick} columns={columns} />
             </div>
           </div>
         </aside>

@@ -4,6 +4,7 @@ import type { Tuning } from '../../types/music';
 import { ChordStructure } from '../ChordBuilder/ChordStructure';
 import { ChordStage, BigShape, PlayButton, Chips, ShapeStrip, GlassSelect, Fold, icon } from '../ChordBuilder/Stage';
 import { StopActions } from '../Transit/StopActions';
+import { getPick } from '../../services/pick';
 import { useLang } from '../../contexts/LanguageContext';
 import { playChord, unlockAudio } from '../../utils/audioPlayback';
 import { findChordVoicings } from '../../utils/chordVoicings';
@@ -65,6 +66,8 @@ const SUFFIX_MAP: Record<string, Record<string, string>> = {
 
 const PICK_KEY = 'scaleup_byname_pick';
 function readPick(): { root: string | null; triad: string | null; ext: string } {
+  const asked = getPick().chord;
+  if (asked) return { root: asked.root, triad: asked.triad ?? null, ext: asked.ext ?? '' };
   try {
     const v = JSON.parse(localStorage.getItem(PICK_KEY) ?? 'null');
     if (v && typeof v.root === 'string' && typeof v.triad === 'string') return { root: v.root, triad: v.triad, ext: v.ext ?? '' };
@@ -83,10 +86,13 @@ export function ChordPickerTab({
   useEffect(() => {
     try { localStorage.setItem(PICK_KEY, JSON.stringify({ root: selectedRoot, triad: selectedTriad, ext: selectedExtension })); } catch { /* private mode */ }
   }, [selectedRoot, selectedTriad, selectedExtension]);
+  // A chord that was searched for keeps the name it was asked by (B♭, and those the
+  // buttons cannot spell) until another choice is made.
+  const [asked, setAsked] = useState(() => getPick().chord?.name ?? null);
   // The shape drawn large (and strummed): the last one viewed.
   const [shown, setShown] = useState(0);
   // The choices fold away once picked; first-timers see them open.
-  const [open, setOpen] = useState(() => { try { return localStorage.getItem(PICK_KEY) == null; } catch { return true; } });
+  const [open, setOpen] = useState(() => { try { return !getPick().chord && localStorage.getItem(PICK_KEY) == null; } catch { return true; } });
   const { lang } = useLang();
   const he = lang === 'he';
   // One tuning for the whole app — this selector and By Ear's change the same one.
@@ -98,9 +104,9 @@ export function ChordPickerTab({
     ? (SUFFIX_MAP[selectedTriad]?.[selectedExtension] ?? SUFFIX_MAP[selectedTriad]?.[''] ?? '')
     : null;
 
-  const chordName = selectedRoot && suffix !== null
+  const chordName = asked ?? (selectedRoot && suffix !== null
     ? `${selectedRoot}${suffix}`
-    : null;
+    : null);
 
   const voicings = useMemo(() => {
     if (!chordName) return [];
@@ -126,21 +132,21 @@ export function ChordPickerTab({
     const triad = pickOne(TRIADS).key;
     const exts = VALID_EXTENSIONS[triad] ?? [''];
     const ext = Math.random() < 0.5 ? '' : pickOne(exts);
-    setSelectedRoot(root); setSelectedTriad(triad); setSelectedExtension(ext); setShown(0);
+    setAsked(null); setSelectedRoot(root); setSelectedTriad(triad); setSelectedExtension(ext); setShown(0);
     hear(root, triad, ext);
   };
   const handleRootSelect = (root: string) => {
-    setSelectedRoot(root); setShown(0);
+    setAsked(null); setSelectedRoot(root); setShown(0);
     hear(root, selectedTriad, selectedExtension);
   };
   const handleTriadSelect = (key: string) => {
-    setSelectedTriad(key);
+    setAsked(null); setSelectedTriad(key);
     setSelectedExtension(''); // reset extension when triad changes
     setShown(0);
     hear(selectedRoot, key, '');
   };
   const handleExtensionSelect = (key: string) => {
-    setSelectedExtension(key); setShown(0);
+    setAsked(null); setSelectedExtension(key); setShown(0);
     hear(selectedRoot, selectedTriad, key);
   };
 

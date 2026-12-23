@@ -3,6 +3,7 @@ import { Neck, type NeckDot } from '../Fretboard/Neck';
 import { Chips, PlayButton, icon } from '../ChordBuilder/Stage';
 import { Sheet } from '../Workspace/Sheet';
 import { useLang } from '../../contexts/LanguageContext';
+import { getPick } from '../../services/pick';
 import { useSetup } from '../../utils/setup';
 import { playIntervalTwice } from '../../utils/audioPlayback';
 import { prettyNote } from '../../utils/dotLabels';
@@ -14,6 +15,14 @@ import { T } from '../../theme';
 // starts from, and see it on the neck. Saw two notes in a lick? Tap them, and the title says what they are.
 // Nothing sounds until Play.
 
+/** The interval that was searched for, near the fifth fret; from D when no note was named. */
+function asked(neck: readonly number[], lastFret: number): Place[] | null {
+  const want = getPick().interval;
+  if (!want) return null;
+  const list = intervalPlaces(want.semis, lastFret, neck).filter(([a]) => (neck[a.string] + a.fret) % 12 === (want.from ?? 2));
+  return list.length ? list.reduce((best, p) => (Math.abs(p[0].fret - 5) < Math.abs(best[0].fret - 5) ? p : best)) : null;
+}
+
 const same = (a: Place, b: Place) => a.string === b.string && a.fret === b.fret;
 
 export function IntervalFinder({ desktop }: { desktop?: boolean }) {
@@ -23,7 +32,7 @@ export function IntervalFinder({ desktop }: { desktop?: boolean }) {
   const midiAt = (p: Place) => neck[p.string] + p.fret;
   const lastFret = desktop ? 15 : 12;
   // Opens on a minor 3rd from D. One note while the second is still to be tapped.
-  const [notes, setNotes] = useState<Place[]>(() => [{ string: 1, fret: 5 }, { string: 2, fret: 3 }]);
+  const [notes, setNotes] = useState<Place[]>(() => asked(neck, lastFret) ?? [{ string: 1, fret: 5 }, { string: 2, fret: 3 }]);
   const [choosing, setChoosing] = useState(false);
 
   // From guitar to bass and back: the same interval from the same note, where that neck has it.

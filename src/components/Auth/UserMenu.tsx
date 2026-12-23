@@ -7,8 +7,8 @@ import { useLang } from '../../contexts/LanguageContext';
 interface Props {
   /** Opens the Library stop. */
   onOpenWorkspace: () => void;
-  /** Compact (mobile header) renders a smaller trigger. */
-  compact?: boolean;
+  /** Laid out in place (the phone's settings window) instead of behind a button. */
+  inline?: boolean;
   /** Open the menu upwards (the desktop sidebar's footer). */
   up?: boolean;
 }
@@ -19,7 +19,7 @@ function initials(name: string | null, email: string | null): string {
   return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '?';
 }
 
-export const UserMenu: React.FC<Props> = ({ onOpenWorkspace, up }) => {
+export const UserMenu: React.FC<Props> = ({ onOpenWorkspace, up, inline }) => {
   const { lang } = useLang();
   const he = lang === 'he';
   const { user, profile, signOut, deleteAccount } = useAuth();
@@ -47,9 +47,9 @@ export const UserMenu: React.FC<Props> = ({ onOpenWorkspace, up }) => {
     return (
       <>
         <button onClick={() => setAuthOpen(true)} className="lg gc-no-bar" style={{
-          height: sz, padding: '0 18px', borderRadius: 'var(--su-pill)', cursor: 'pointer', whiteSpace: 'nowrap',
+          height: sz, width: inline ? '100%' : undefined, padding: '0 18px', borderRadius: 'var(--su-pill)', cursor: 'pointer', whiteSpace: 'nowrap',
           color: T.text, fontSize: 15, fontFamily: 'inherit', fontWeight: 600,
-        }}>{he ? 'כניסה' : 'Sign in'}</button>
+        }}>{inline ? (he ? 'כניסה לחשבון' : 'Sign in') : he ? 'כניסה' : 'Sign in'}</button>
         {authOpen && <AuthModal onClose={() => setAuthOpen(false)} />}
       </>
     );
@@ -65,7 +65,7 @@ export const UserMenu: React.FC<Props> = ({ onOpenWorkspace, up }) => {
   // ── Logged in ──
   return (
     <div ref={wrapRef} style={{ position: 'relative' }}>
-      <button onClick={() => setOpen(o => !o)} aria-label={he ? 'תפריט החשבון' : 'Account menu'} aria-expanded={open} className="lg gc-no-bar" style={{
+      {!inline && <button onClick={() => setOpen(o => !o)} aria-label={he ? 'תפריט החשבון' : 'Account menu'} aria-expanded={open} className="lg gc-no-bar" style={{
         width: sz, height: sz, borderRadius: '50%', cursor: 'pointer',
         color: T.text,
         fontSize: 14, fontWeight: 600, fontFamily: 'inherit',
@@ -75,10 +75,10 @@ export const UserMenu: React.FC<Props> = ({ onOpenWorkspace, up }) => {
         {profile?.avatar_url
           ? <img src={profile.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           : initials(profile?.display_name ?? null, profile?.email ?? user.email ?? null)}
-      </button>
+      </button>}
 
-      {open && (
-        <div style={{
+      {(inline || open) && (
+        <div style={inline ? { borderTop: `1px solid ${T.hairline}`, paddingTop: 8 } : {
           position: 'absolute', insetInlineEnd: up ? undefined : 0, insetInlineStart: up ? 0 : undefined,
           top: up ? undefined : sz + 6, bottom: up ? sz + 6 : undefined, minWidth: 230, zIndex: 60,
           background: T.bgDeep, border: `var(--su-rule) solid ${T.border}`, padding: 8,

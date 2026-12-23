@@ -4,6 +4,7 @@ import { playChord, unlockAudio } from '../../utils/audioPlayback';
 import { previewVoicing } from '../../utils/previewSound';
 import { prettyNote } from '../../utils/dotLabels';
 import { triadShapes, type TriadNote, type TriadType } from '../../utils/triads';
+import { getPick } from '../../services/pick';
 import { useLang } from '../../contexts/LanguageContext';
 import { useSetup } from '../../utils/setup';
 import { BASS_TUNINGS, TUNINGS } from '../../utils/musicTheory';
@@ -46,8 +47,8 @@ const middle = (s: TriadNote[]) => s.reduce((sum, n) => sum + n.fret, 0) / s.len
 export function TriadsGenerator({ desktop }: { desktop?: boolean } = {}) {
   const { lang } = useLang();
   const he = lang === 'he';
-  const [root, setRoot] = useState('C');
-  const [typeId, setTypeId] = useState<TriadType>('major');
+  const [root, setRoot] = useState(() => getPick().triad?.root ?? 'C');
+  const [typeId, setTypeId] = useState<TriadType>(() => getPick().triad?.type ?? 'major');
   const { bass, neck } = useSetup();
   const openFreqs = (bass ? BASS_TUNINGS : TUNINGS)[0].openFreqs;
   const sets = SETS.filter(s => s.strings[2] < neck.length);   // a bass has the four lower strings

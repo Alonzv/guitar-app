@@ -13,16 +13,19 @@ interface Props {
   /** Enter goes to the first match. */
   onSubmit?: () => void;
   shortcut?: boolean;
+  /** The phone's: bigger, and with its own examples. */
+  large?: boolean;
+  placeholder?: string;
 }
 
-export const StopSearch = forwardRef<HTMLInputElement, Props>(function StopSearch({ value, onChange, onSubmit, shortcut }, ref) {
+export const StopSearch = forwardRef<HTMLInputElement, Props>(function StopSearch({ value, onChange, onSubmit, shortcut, large, placeholder }, ref) {
   const { lang } = useLang();
   const he = lang === 'he';
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
   return (
     <div style={{
-      height: 44, borderRadius: 14,
-      display: 'flex', alignItems: 'center', gap: 8, paddingInline: '12px 6px', background: 'rgba(118,118,128,0.24)',
+      height: large ? 54 : 44, borderRadius: large ? 18 : 14,
+      display: 'flex', alignItems: 'center', gap: 8, paddingInline: large ? '16px 6px' : '12px 6px', background: 'rgba(118,118,128,0.24)',
     }}>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden style={{ color: T.textMuted, flex: 'none' }}>
         <circle cx="10.5" cy="10.5" r="6.5" /><path d="m20 20-4.8-4.8" />
@@ -32,12 +35,13 @@ export const StopSearch = forwardRef<HTMLInputElement, Props>(function StopSearc
         value={value}
         onChange={e => onChange(e.target.value)}
         onKeyDown={e => { if (e.key === 'Enter') onSubmit?.(); if (e.key === 'Escape') onChange(''); }}
-        aria-label={he ? 'חיפוש כלי' : 'Search tools'}
-        placeholder={he ? 'חיפוש: אקורד, סולם, טיונר' : 'Search: chord, scale, tuner'}
-        dir="auto"
+        aria-label={he ? 'חיפוש' : 'Search'}
+        autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false} enterKeyHint="search"
+        placeholder={placeholder ?? (he ? 'חיפוש: אקורד, סולם, טיונר' : 'Search: chord, scale, tuner')}
+        dir={value ? 'auto' : undefined}
         style={{
           flex: 1, minWidth: 0, height: 40, border: 'none', background: 'transparent', outline: 'none',
-          fontFamily: 'var(--gc-font)', fontSize: 17, color: T.text,
+          fontFamily: 'var(--gc-font)', fontSize: 17, color: T.text, textAlign: large ? (he ? 'right' : 'left') : undefined,
         }}
       />
       {value ? (

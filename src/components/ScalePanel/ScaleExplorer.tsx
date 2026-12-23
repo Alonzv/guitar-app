@@ -6,7 +6,8 @@ import { prettyNote } from '../../utils/dotLabels';
 import { getScalePositions } from '../../utils/scaleUtils';
 import { scaleBoxes } from '../../utils/scaleBoxes';
 import { useSetup } from '../../utils/setup';
-import { keyRoot } from '../../utils/melodyChords';
+import { SCALE_GROUPS, scaleLabel, spelledScale } from '../../utils/scaleNames';
+import { getPick } from '../../services/pick';
 import { playScale } from '../../utils/audioPlayback';
 import { T } from '../../theme';
 import { previewNote, previewMidi, previewRun } from '../../utils/previewSound';
@@ -23,46 +24,7 @@ import { Sheet } from '../Workspace/Sheet';
 const ALL_NOTES: Note[] = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const chroma = (n: string) => TonalNote.chroma(n) ?? 0;
 
-const SCALE_GROUPS = [
-  { label: 'Essential', scales: [
-    { id: 'major', label: 'Major' },
-    { id: 'minor', label: 'Minor' },
-    { id: 'major pentatonic', label: 'Major Pentatonic' },
-    { id: 'minor pentatonic', label: 'Minor Pentatonic' },
-    { id: 'blues', label: 'Blues' },
-  ]},
-  { label: 'Minor Variants', scales: [
-    { id: 'harmonic minor', label: 'Harmonic Minor' },
-    { id: 'melodic minor', label: 'Melodic Minor' },
-  ]},
-  { label: 'Modes', scales: [
-    { id: 'dorian', label: 'Dorian' },
-    { id: 'phrygian', label: 'Phrygian' },
-    { id: 'lydian', label: 'Lydian' },
-    { id: 'mixolydian', label: 'Mixolydian' },
-    { id: 'locrian', label: 'Locrian' },
-    { id: 'phrygian dominant', label: 'Phrygian Dom.' },
-  ]},
-  { label: 'Other', scales: [
-    { id: 'whole tone', label: 'Whole Tone' },
-    { id: 'diminished', label: 'Diminished' },
-    { id: 'augmented', label: 'Augmented' },
-    { id: 'double harmonic major', label: 'Double Harmonic' },
-  ]},
-];
-
 const GROUP_HE: Record<string, string> = { Essential: 'הבסיס', 'Minor Variants': 'גרסאות של מינור', Modes: 'מודוסים', Other: 'עוד' };
-const labelOf = (type: string) => SCALE_GROUPS.flatMap(g => g.scales).find(s => s.id === type)?.label ?? type;
-
-/** The scale spelled from whichever name of its root needs fewer sharps or flats:
- *  E♭ major, not D♯. When both need the same, the root's usual name. */
-function spelled(root: Note, type: string) {
-  const usual = keyRoot(chroma(root), Scale.get(`C ${type}`).intervals.includes('3m'));
-  const [a, b] = [usual, TonalNote.enharmonic(usual)].map(r => Scale.get(`${r} ${type}`));
-  const marks = (s: typeof a) => s.notes.join('').replace(/[^#b]/g, '').length;
-  return marks(b) < marks(a) ? b : a;
-}
-
 const DEGREE: Record<string, string> = {
   '1P': '1', '2m': '♭2', '2M': '2', '2A': '♯2', '3m': '♭3', '3M': '3', '4P': '4', '4A': '♯4',
   '5d': '♭5', '5P': '5', '5A': '♯5', '6m': '♭6', '6M': '6', '7m': '♭7', '7M': '7',
@@ -84,14 +46,14 @@ export function ScaleExplorer({ desktop }: { desktop?: boolean } = {}) {
   const { lang } = useLang();
   const he = lang === 'he';
   const { bass, neck } = useSetup();
-  // Opens on C major rather than an empty neck.
-  const [root, setRoot] = useState<Note>('C');
-  const [type, setType] = useState('major');
+  // Opens on what was searched for, or on C major rather than an empty neck.
+  const [root, setRoot] = useState<Note>(() => (getPick().scale?.root as Note) ?? 'C');
+  const [type, setType] = useState(() => getPick().scale?.type ?? 'major');
   const [pos, setPos] = useState<number | null>(null);
   const [only, setOnly] = useState<number | null>(null);   // the one note lit on the neck
   const [choosing, setChoosing] = useState(false);
 
-  const scale = useMemo(() => spelled(root, type), [root, type]);
+  const scale = useMemo(() => spelledScale(root, type), [root, type]);
   const boxes = useMemo(() => scaleBoxes(chroma(root), type, neck), [root, type, neck]);
   const relative = relativeOf(root, type);
   const tonic = scale.notes[0];
@@ -163,11 +125,11 @@ export function ScaleExplorer({ desktop }: { desktop?: boolean } = {}) {
   return (
     <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: desktop ? 26 : 22 }}>
       <div ref={titleRef} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-        <button onClick={() => setChoosing(true)} aria-haspopup="dialog" aria-label={`${he ? 'בחירת סולם' : 'Choose a scale'}: ${prettyNote(tonic)} ${labelOf(type)}`}
+        <button onClick={() => setChoosing(true)} aria-haspopup="dialog" aria-label={`${he ? 'בחירת סולם' : 'Choose a scale'}: ${prettyNote(tonic)} ${scaleLabel(type)}`}
           className="gc-no-bar gc-notation" dir="ltr"
           style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, padding: '4px 16px', borderRadius: 24, color: T.text, maxWidth: '100%' }}>
           <span style={{ fontFamily: 'var(--su-display)', fontSize: desktop ? 64 : 40, lineHeight: 1.08, fontWeight: 700, letterSpacing: '-0.04em' }}>
-            {prettyNote(tonic)} <span style={{ color: T.textMuted }}>{labelOf(type)}</span>
+            {prettyNote(tonic)} <span style={{ color: T.textMuted }}>{scaleLabel(type)}</span>
           </span>
           <span aria-hidden style={{ display: 'flex', flex: 'none', color: T.textMuted }}>{icon(<path d="m6 9 6 6 6-6" />, desktop ? 28 : 22)}</span>
         </button>
@@ -188,9 +150,9 @@ export function ScaleExplorer({ desktop }: { desktop?: boolean } = {}) {
             <>
               <span aria-hidden style={{ width: 1, height: 18, background: 'rgba(255,255,255,0.28)' }} />
               <button onClick={() => { go(relative.root, relative.type); previewRun(octave(relative.root, relative.type)); }} className="gc-no-bar gc-notation"
-                aria-label={`${RELATIVE[type] ? (he ? 'הסולם הרלטיבי' : 'Relative scale') : (he ? 'סולם האם' : 'Parent scale')}: ${prettyNote(spelled(relative.root, relative.type).notes[0])} ${labelOf(relative.type)}`}
+                aria-label={`${RELATIVE[type] ? (he ? 'הסולם הרלטיבי' : 'Relative scale') : (he ? 'סולם האם' : 'Parent scale')}: ${prettyNote(spelledScale(relative.root, relative.type).notes[0])} ${scaleLabel(relative.type)}`}
                 style={{ height: 36, padding: '0 6px', borderRadius: 18, fontSize: 17, fontWeight: 500, color: T.textMuted }}>
-                {prettyNote(spelled(relative.root, relative.type).notes[0])} {labelOf(relative.type)}
+                {prettyNote(spelledScale(relative.root, relative.type).notes[0])} {scaleLabel(relative.type)}
               </button>
             </>
           )}
@@ -200,7 +162,7 @@ export function ScaleExplorer({ desktop }: { desktop?: boolean } = {}) {
       {!desktop && controls}
       <div ref={neckRef} style={{ borderRadius: 26, background: T.bgCard, padding: desktop ? '20px 18px 14px' : '18px 12px 14px' }}>
         <div dir="ltr" style={desktop ? undefined : { width: '100%', maxWidth: bass ? 166 : 230, margin: '0 auto' }}>
-          <Neck openMidi={neck} dots={dots} from={from} to={to} vertical={!desktop} label={`${tonic} ${labelOf(type)}`} />
+          <Neck openMidi={neck} dots={dots} from={from} to={to} vertical={!desktop} label={`${tonic} ${scaleLabel(type)}`} />
         </div>
       </div>
 
@@ -210,7 +172,7 @@ export function ScaleExplorer({ desktop }: { desktop?: boolean } = {}) {
         <Sheet onClose={() => setChoosing(false)} maxWidth={480} title={he ? 'בחירת סולם' : 'Choose a scale'}>
           {/* The note first, then the kind; both can be changed before closing. */}
           <Chips label={he ? 'תו השורש' : 'Root note'} cols={6} value={root} onChange={n => { setRoot(n); setOnly(null); previewNote(n, bass ? 2 : 3, bass); }}
-            items={ALL_NOTES.map(n => ({ id: n, label: prettyNote(spelled(n, type).notes[0]) }))} />
+            items={ALL_NOTES.map(n => ({ id: n, label: prettyNote(spelledScale(n, type).notes[0]) }))} />
           {SCALE_GROUPS.map(g => (
             <Chips key={g.label} label={he ? GROUP_HE[g.label] : g.label} value={type}
               onChange={id => { go(root, id); previewRun(octave(root, id)); }}

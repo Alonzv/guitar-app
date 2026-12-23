@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Note } from '@tonaljs/tonal';
 import { T } from '../../theme';
 import { useLang } from '../../contexts/LanguageContext';
+import { getPick } from '../../services/pick';
 import { useSetup } from '../../utils/setup';
 import type { ChordInProgression, FretPosition } from '../../types/music';
 import { swappedChords, useChordList } from '../../utils/chordLists';
@@ -247,11 +248,13 @@ function ByKey() {
   const { tuning } = useSetup();
   const { hear } = useSequence();
   const [key, setKey] = useState<Key>(() => {
+    const asked = getPick().vary;   // searched for: that chord's own key, not kept as the player's
+    if (asked) return asked;
     try { const k = JSON.parse(localStorage.getItem(KEY_LS) ?? 'null'); if (typeof k?.root === 'string') return { root: k.root, minor: !!k.minor }; } catch { /* unreadable */ }
     return { root: 'C', minor: false };
   });
   const [keyOpen, setKeyOpen] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(() => { const v = getPick().vary; return v ? v.root + (v.minor ? 'm' : '') : null; });
   const [heard, setHeard] = useState<string | null>(null);
   const closeKey = useCallback(() => setKeyOpen(false), []);
   const close = useCallback(() => setOpen(null), []);
