@@ -46,6 +46,13 @@ From **Project Settings → API** copy:
 Redeploy after adding them. That's it — the Sign In button, the account menu,
 and STUDIO → Library light up automatically once both vars are present.
 
+## 5. Staying awake
+
+A free project is paused after about a week with little activity, and sign-in
+stops working. Vercel calls `/api/keep-awake` once a day (`crons` in
+`vercel.json`) to prevent that. If it is paused anyway: Supabase dashboard →
+the project → **Resume project** (possible for a year, with all the data).
+
 ## What the app stores per user
 
 | Table | Written by | Library section |

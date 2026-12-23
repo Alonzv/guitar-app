@@ -31,6 +31,16 @@ const SOFT: React.CSSProperties = {
   fontSize: 17, fontWeight: 600, cursor: 'pointer',
 };
 
+/** What went wrong, in words. A browser reports an unreachable server as "Failed to fetch" or "Load failed". */
+function errorText(err: unknown, he: boolean, fallback: string): string {
+  if (!(err instanceof Error)) return fallback;
+  const status = (err as { status?: number }).status;
+  if (err.name !== 'AuthRetryableFetchError' && !/failed to fetch|load failed|networkerror/i.test(err.message) && !(status && status >= 500)) return err.message;
+  return navigator.onLine
+    ? (he ? 'שרת החשבונות לא עונה כרגע. זו לא הסיסמה שלכם. נסו שוב בעוד כמה דקות.' : 'The accounts server is not answering right now. It is not your password. Try again in a few minutes.')
+    : (he ? 'אין חיבור לאינטרנט.' : 'You are offline.');
+}
+
 export const AuthModal: React.FC<Props> = ({ onClose }) => {
   const { configured, signIn, signUp, signInGoogle, signInApple } = useAuth();
   const { lang } = useLang();
@@ -68,7 +78,7 @@ export const AuthModal: React.FC<Props> = ({ onClose }) => {
         setSignupDone(email);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : (he ? 'משהו השתבש.' : 'Something went wrong.'));
+      setError(errorText(err, he, (he ? 'משהו השתבש.' : 'Something went wrong.')));
     } finally {
       setBusy(false);
     }
@@ -81,7 +91,7 @@ export const AuthModal: React.FC<Props> = ({ onClose }) => {
       else await signInApple();
       // OAuth redirects the page; nothing else to do here.
     } catch (err) {
-      setError(err instanceof Error ? err.message : (he ? 'הכניסה לא הצליחה.' : 'Social sign-in failed.'));
+      setError(errorText(err, he, (he ? 'הכניסה לא הצליחה.' : 'Social sign-in failed.')));
       setBusy(false);
     }
   };
@@ -96,7 +106,7 @@ export const AuthModal: React.FC<Props> = ({ onClose }) => {
       await sendPasswordReset(email);
       setNotice((he ? 'שלחנו למייל קישור לאיפוס הסיסמה.' : 'Password reset link sent to your email.'));
     } catch (err) {
-      setError(err instanceof Error ? err.message : (he ? 'לא הצלחנו לשלוח את המייל.' : 'Could not send reset email.'));
+      setError(errorText(err, he, (he ? 'לא הצלחנו לשלוח את המייל.' : 'Could not send reset email.')));
     }
   };
 
