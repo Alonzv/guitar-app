@@ -3,7 +3,7 @@ import { Segment } from '../ChordBuilder/Stage';
 import { ChordsPracticeTab } from '../ChordPractice/ChordsPracticeTab';
 import { ScalesPracticeTab } from '../ScalePractice/ScalesPracticeTab';
 import { ChordPath } from '../EarTraining/ChordPath';
-import { EarTrainingTab } from '../EarTraining/EarTrainingTab';
+import { IntervalPath } from '../EarTraining/IntervalPath';
 
 // ── Training ─────────────────────────────────────────────────────────────────
 // One tool, three kinds of training: write the notes of a chord, write the
@@ -27,5 +27,5 @@ export function Training({ view, heard, onHeard, desktop }: {
   );
   if (heard === 'chords') return <ChordPath lead={lead} desktop={desktop} />;
   if (heard === 'scales') return <ScalesPracticeTab key="hear" mode="ear" lead={lead} desktop={desktop} />;
-  return <EarTrainingTab lead={lead} desktop={desktop} />;
+  return <IntervalPath lead={lead} desktop={desktop} />;
 }

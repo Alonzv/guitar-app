@@ -2,18 +2,15 @@ import { Note } from '@tonaljs/tonal';
 import type { FretPosition } from '../../types/music';
 import { familiarShape, findChordVoicings } from '../../utils/chordVoicings';
 import { pickOne } from '../../utils/random';
+import { ROUND, shuffled, type Stage } from '../Practice/stages';
 
 // ── Chords by ear: the path ──────────────────────────────────────────────────
 // Five stages from staying a while on each root to finding the Minor inside a
-// progression. A round is ten questions; eight right at the first try open the
-// next stage. Only Major and Minor, and never "which root was it", which would
+// progression. Only Major and Minor, and never "which root was it", which would
 // take perfect pitch.
 
-export const ROUND = 10;
-export const PASS = 8;
-
 export type StageId = 'same' | 'roots' | 'neck' | 'two' | 'song';
-export const STAGES: { id: StageId; name: { en: string; he: string }; line: { en: string; he: string } }[] = [
+export const STAGES: Stage<StageId>[] = [
   { id: 'same',  name: { en: 'Root by root', he: 'שורש אחרי שורש' },  line: { en: 'A few times on each root', he: 'כמה פעמים על כל שורש' } },
   { id: 'roots', name: { en: 'Changing roots', he: 'שורש מתחלף' },     line: { en: 'Another root every time', he: 'שורש אחר בכל פעם' } },
   { id: 'neck',  name: { en: 'Along the neck', he: 'לאורך הצוואר' },   line: { en: 'Low, high and in other shapes', he: 'נמוך, גבוה ובצורות שונות' } },
@@ -69,12 +66,6 @@ const pairOf = (root: string, major: FretPosition[], minor: FretPosition[]): Pai
   major: { name: root, minor: false, shape: major },
   minor: { name: `${root}m`, minor: true, shape: minor },
 });
-
-function shuffled<X>(xs: readonly X[]): X[] {
-  const out = [...xs];
-  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
-  return out;
-}
 
 /** Ten items that go round a list evenly in a mixed order, no item twice in a row. */
 function dealt<X>(xs: readonly X[]): X[] {
@@ -146,18 +137,3 @@ export function makeRound(stage: StageId, tuning: string[]): Question[] {
 /** `picks`: for each sound whether Minor was chosen; or the place chosen, when asked which. */
 export const isRight = (q: Question, picks: (boolean | number)[]) =>
   q.which ? q.sounds[picks[0] as number].minor : q.sounds.every((s, i) => s.minor === picks[i]);
-
-// ── What was reached ─────────────────────────────────────────────────────────
-
-const STORE = 'scaleup_ear_chords';
-
-/** The best round of every stage. */
-export function loadBest(): number[] {
-  let saved: unknown;
-  try { saved = JSON.parse(localStorage.getItem(STORE) ?? '[]'); } catch { /* private mode */ }
-  return STAGES.map((_, i) => (Array.isArray(saved) && typeof saved[i] === 'number' ? saved[i] : 0));
-}
-export function saveBest(best: number[]): void {
-  try { localStorage.setItem(STORE, JSON.stringify(best)); } catch { /* private mode */ }
-}
-export const isOpen = (best: number[], i: number) => i === 0 || best[i - 1] >= PASS;

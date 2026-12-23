@@ -29,11 +29,14 @@ interface Props {
   hideFretLabel?: boolean;
   showStringLabels?: boolean;
   showFretNumbers?: boolean;
+  /** Holds the drawn part of the neck still whatever is on it: the fret line it starts at, and its last fret. */
+  from?: number;
+  to?: number;
 }
 
 export const MiniFretboard: React.FC<Props> = ({
   voicing, dotColor = T.secondary, dotColors, tuning,
-  chord, plain, position, nested, hideFretLabel, showStringLabels, showFretNumbers,
+  chord, plain, position, nested, hideFretLabel, showStringLabels, showFretNumbers, from, to,
 }) => {
   const names = useDotNames();
   const texts = plain ? null : dotTexts(voicing, chord, tuning);
@@ -45,8 +48,8 @@ export const MiniFretboard: React.FC<Props> = ({
   const minFret = nonZeroFrets.length > 0 ? Math.min(...nonZeroFrets) : 0;
   const maxFret = voicing.length > 0 ? Math.max(...voicing.map(p => p.fret)) : 0;
 
-  const displayMin = hasOpen ? 0 : Math.max(0, minFret - 1);
-  const displayMax = Math.max(maxFret, displayMin + 4);
+  const displayMin = from ?? (hasOpen ? 0 : Math.max(0, minFret - 1));
+  const displayMax = to ?? Math.max(maxFret, displayMin + 4);
   const fretCount = displayMax - displayMin;
 
   // Room under the strings for fret numbers, so a low-E dot never covers one.

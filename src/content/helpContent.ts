@@ -42,11 +42,11 @@ export const HELP: Record<string, HelpEntry> = {
   'intervals:practice': {
     en: {
       title: 'Training: ear',
-      body: 'Listen and say what you heard. Chords is a path of five stages: is it Major or Minor, first a few times on each root and in the end inside a progression. A round is ten questions, and eight right open the next stage. After a mistake you hear what you chose and then what it was, and the question comes back later in the round. Tap either of the two to hear it again. Intervals plays two notes, the first one marked on the neck, and Settings says whether they sound together or one after the other. Scales plays a scale to name.',
+      body: 'Listen and say what you heard. Chords and Intervals are paths of five stages. In Chords: is it Major or Minor, first a few times on each root and in the end inside a progression. In Intervals: how far over the first note is the second, first only 3 or 5, and every stage adds one more. A round is ten questions, and eight right open the next stage. After a mistake you hear what you chose and then what it was, and the question comes back later in the round. Tap either of the two to hear it again. Scales plays a scale to name.',
     },
     he: {
       title: 'אימון: שמיעה',
-      body: 'מאזינים ואומרים מה שמעתם. באקורדים יש מסלול של חמישה שלבים: האם זה Major או Minor, בהתחלה כמה פעמים על כל שורש ובסוף בתוך מהלך. בכל סיבוב עשר שאלות, ושמונה נכונות פותחות את השלב הבא. אחרי טעות שומעים את מה שבחרתם ואז את מה שזה היה, והשאלה חוזרת בהמשך הסיבוב. הקשה על אחד מהשניים משמיעה אותו שוב. באינטרוולים שומעים שני תווים, הראשון מסומן על הצוואר, ובהגדרות קובעים אם הם נשמעים יחד או בזה אחר זה. בסולמות שומעים סולם ובוחרים מה הוא.',
+      body: 'מאזינים ואומרים מה שמעתם. באקורדים ובאינטרוולים יש מסלול של חמישה שלבים. באקורדים: האם זה Major או Minor, בהתחלה כמה פעמים על כל שורש ובסוף בתוך מהלך. באינטרוולים: כמה רחוק התו השני מעל הראשון, בהתחלה רק 3 או 5, ובכל שלב מתווסף עוד אחד. בכל סיבוב עשר שאלות, ושמונה נכונות פותחות את השלב הבא. אחרי טעות שומעים את מה שבחרתם ואז את מה שזה היה, והשאלה חוזרת בהמשך הסיבוב. הקשה על אחד מהשניים משמיעה אותו שוב. בסולמות שומעים סולם ובוחרים מה הוא.',
     },
   },
   'chords:practice': {

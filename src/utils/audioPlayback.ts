@@ -312,34 +312,21 @@ function synthesizeIntervalNote(
   osc.stop(startTime + dur + 0.05);
 }
 
-export type IntervalPlayMode = 'melodic' | 'harmonic';
-
-/**
- * Play a two-note interval by absolute MIDI. `melodic` sounds the notes in the
- * given order (caller decides ascending/descending); `harmonic` sounds them
- * together. Safe to call repeatedly (Replay). Call from a user-gesture handler.
- */
-export function playInterval(
-  midiA: number,
-  midiB: number,
-  mode: IntervalPlayMode = 'melodic',
-  bass = false,
-): void {
+/** A home note and one over it. On a guitar the home note keeps ringing under the
+ *  second; on a bass, where that would be mud, it stops for it. `seen`: how many of
+ *  the two are on the neck now, so those light up. */
+export function playOver(pair: FretPos[], open: readonly number[], bass: boolean, seen: number): void {
   unlockAudio().then(() => {
-    const ctx = getSharedContext();
-    const t0 = ctx.currentTime + 0.12;
-    const note = bass ? (m: number, t: number, d: number) => synthesizeBassNote(ctx, m, t, d, getOutputNode()) : (m: number, t: number, d: number) => synthesizeIntervalNote(ctx, m, t, d);
-    if (mode === 'harmonic') {
-      note(midiA, t0, 1.5);
-      note(midiB, t0, 1.5);
-      emitNotes([{ midi: midiA, delayMs: 120, durMs: 900 }, { midi: midiB, delayMs: 120, durMs: 900 }]);
-      suppressNowPlaying(2200);
-    } else {
-      note(midiA, t0, 0.7);
-      note(midiB, t0 + 0.62, 1.1);
-      emitNotes([{ midi: midiA, delayMs: 120, durMs: 560 }, { midi: midiB, delayMs: 740, durMs: 700 }]);
-      suppressNowPlaying(2400);
-    }
+    const ctx = getSharedContext(), t0 = ctx.currentTime + 0.12, gap = 0.7;
+    const shape = shapeKey(pair.slice(0, seen));
+    damp(t0);
+    pair.forEach((pos, i) => {
+      const midi = open[pos.string] + pos.fret, t = t0 + i * gap;
+      if (bass) synthesizeBassNote(ctx, midi, t, i === 0 ? gap - 0.05 : 1.1, getOutputNode());
+      else synthesizeNote(ctx, 440 * Math.pow(2, (midi - 69) / 12), t);
+    });
+    emitNotes(pair.map((pos, i) => ({ midi: open[pos.string] + pos.fret, pos, shape, delayMs: 120 + i * gap * 1000, durMs: 650 })));
+    suppressNowPlaying(2600);
   });
 }
 
