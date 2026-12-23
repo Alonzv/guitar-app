@@ -69,9 +69,11 @@ function writeLS(key: string, val: string) {
 }
 
 const LAST_STOP_KEY = 'scaleup_last_stop';
-const TRAINING_KEY = 'scaleup_training';
-// The three training tools became one; each opens on its own kind.
-const OLD_TRAINING: Record<string, string> = { 'chord-practice': 'chords', 'scale-practice': 'scales', 'ear-training': 'ear' };
+// A new key, so everyone meets the chord path once; after that Training opens
+// on the kind last practised.
+const TRAINING_KEY = 'scaleup_training_2';
+// The three training tools became one.
+const OLD_TRAINING = ['chord-practice', 'scale-practice', 'ear-training'];
 // Stops whose tool draws its own poster title (the chord name, the scale, the
 // tuner's note, the tempo, the tab's title) — the shell skips the stop name.
 const OWN_POSTER = new Set(['scales', 'intervals', 'tuner', 'metronome', 'tab-writer']);
@@ -101,7 +103,7 @@ export default function App() {
     // Tools that were retired send you to the one that took over.
     const v = saved === 'learn-scale' ? 'scales' : saved === 'progression' ? 'voice-leading'
       : saved === 'reharmonize' || saved === 'extensions' ? 'chord-variations'
-      : saved in OLD_TRAINING ? 'training' : saved;
+      : OLD_TRAINING.includes(saved) ? 'training' : saved;
     return stopById(v) ? v : DEFAULT_STOP;
   });
   const [stop, setStop] = useState<string>('home');
@@ -112,10 +114,9 @@ export default function App() {
   const [chordView, setChordView] = useState('name');
   const [variationView, setVariationView] = useState('song');
   const [bassView, setBassView] = useState('chords');
-  // Training opens on the kind you last practised.
   const [training, setTraining] = useState<{ view: string; heard: Heard }>(() => {
     try { const t = JSON.parse(readLS(TRAINING_KEY, '')); if (t.view && t.heard) return t; } catch { /* first time */ }
-    return { view: OLD_TRAINING[readLS(LAST_STOP_KEY, '')] ?? 'chords', heard: 'intervals' };
+    return { view: 'ear', heard: 'chords' };
   });
   useEffect(() => writeLS(TRAINING_KEY, JSON.stringify(training)), [training]);
   const subOf = (id: string) => id === 'chord-builder' ? chordView : id === 'chord-variations' ? variationView : id === 'the-bass' ? bassView : id === 'training' ? training.view : undefined;

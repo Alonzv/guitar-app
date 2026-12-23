@@ -20,8 +20,8 @@ export function Training({ view, heard, onHeard, desktop }: {
   if (view === 'scales') return <ScalesPracticeTab key="write" mode="theory" desktop={desktop} />;
   const lead = (
     <Segment label={he ? 'מה שומעים' : 'What you hear'} value={heard} onChange={onHeard} items={[
-      { id: 'intervals' as Heard, label: he ? 'אינטרוולים' : 'Intervals' },
       { id: 'chords' as Heard, label: he ? 'אקורדים' : 'Chords' },
+      { id: 'intervals' as Heard, label: he ? 'אינטרוולים' : 'Intervals' },
       { id: 'scales' as Heard, label: he ? 'סולמות' : 'Scales' },
     ]} />
   );

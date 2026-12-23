@@ -122,13 +122,13 @@ export const STOPS: Stop[] = [
   // The switch is App's to show: only some of its drills have a neck.
   { id: 'training', line: 'L3',
     name: { en: 'Training', he: 'אימון' },
-    meta: { en: 'chords · scales · ear', he: 'אקורדים · סולמות · שמיעה' },
-    ask: ['quiz', 'train', 'exercise', 'practice', 'spell chords', 'spell scales', 'chord training', 'scale training', 'ear training', 'listen', 'intervals quiz',
+    meta: { en: 'ear · chords · scales', he: 'שמיעה · אקורדים · סולמות' },
+    ask: ['quiz', 'train', 'exercise', 'practice', 'spell chords', 'spell scales', 'chord training', 'scale training', 'ear training', 'listen', 'major or minor', 'intervals quiz',
       'חידון', 'תרגול', 'תרגול אקורדים', 'תרגול סולמות', 'אימון אקורדים', 'אימון סולמות', 'אימון שמיעה', 'אוזן', 'לזהות אינטרוול'],
     subs: [
+      { id: 'ear',    label: { en: 'Ear',    he: 'שמיעה' },   help: 'intervals:practice' },
       { id: 'chords', label: { en: 'Chords', he: 'אקורדים' }, help: 'chords:practice' },
       { id: 'scales', label: { en: 'Scales', he: 'סולמות' },  help: 'scales:practice' },
-      { id: 'ear',    label: { en: 'Ear',    he: 'שמיעה' },   help: 'intervals:practice' },
     ] },
 ];
 
