@@ -1,4 +1,4 @@
-import { damp, pluckSample } from './samples';
+import { damp, forgetRinging, pluckSample } from './samples';
 
 // Guitar open-string frequencies — standard tuning E-A-D-G-B-E
 const STANDARD_OPEN_FREQS = [82.41, 110.0, 146.83, 196.0, 246.94, 329.63];
@@ -87,6 +87,7 @@ function playSilentElement(): void {
 
 /** Called by Tuner when it starts recording mic input. */
 export function setMicSession(): void {
+  _mic = true;
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const session = (navigator as any).audioSession;
@@ -96,6 +97,7 @@ export function setMicSession(): void {
 
 /** Called by Tuner when it stops — revert to playback-only. */
 export function clearMicSession(): void {
+  _mic = false;
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const session = (navigator as any).audioSession;
@@ -109,6 +111,8 @@ function initAudioGraph(): void {
   ctx.addEventListener('statechange', () => { if (ctx === _ctx) settle(); });
   _askedAt = 0;
   _clock = null;
+  _stale = false;
+  _usedAt = performance.now();
   _masterGain = _ctx.createGain();
   _masterGain.connect(_ctx.destination);
   suppressNowPlaying(); // prevent initial context creation from registering Now Playing
@@ -116,12 +120,14 @@ function initAudioGraph(): void {
 
 export function getSharedContext(): AudioContext {
   initAudioGraph();
+  _usedAt = performance.now();
   return _ctx!;
 }
 
 /** Use this as the final connect() target instead of ctx.destination. */
 export function getOutputNode(): AudioNode {
   initAudioGraph();
+  _usedAt = performance.now();
   return _masterGain!;
 }
 
@@ -152,6 +158,22 @@ function isDead(ctx: AudioContext): boolean {
   return false;
 }
 
+/** When the context was last used to play. */
+let _usedAt = 0;
+/** The app was away, or the speaker or headphones changed, since it was made. */
+let _stale = false;
+/** The tuner is listening through it. */
+let _mic = false;
+
+/** A context can say it is running, with its clock moving, and still reach no
+ *  speaker: after the app was away, the output changed, or the machine slept.
+ *  Nothing in the page can hear that, so after any of these, or twenty quiet seconds,
+ *  the next tap simply starts a new one. Never while something is playing. */
+function isStale(): boolean {
+  const quiet = performance.now() - _usedAt;
+  return !_mic && quiet > 1000 && (_stale || quiet > 20_000);
+}
+
 /** Only a tap may start a new context, so only a tap replaces a dead one. */
 const inGesture = () => navigator.userActivation?.isActive ?? true;
 
@@ -160,9 +182,10 @@ const inGesture = () => navigator.userActivation?.isActive ?? true;
 export function unlockAudio(): Promise<void> {
   setPlaybackSession();   // iOS 16.4+ — play through the silent switch
   playSilentElement();    // older iOS — must be synchronous in gesture handler
-  if (_ctx && _ctx.state !== 'closed' && isDead(_ctx) && inGesture()) {
+  if (_ctx && _ctx.state !== 'closed' && (isDead(_ctx) || isStale()) && inGesture()) {
     const dead = _ctx;
     _ctx = null;
+    forgetRinging();
     dead.close().catch(() => {});
   }
   initAudioGraph();
@@ -197,11 +220,15 @@ export function unlockAudio(): Promise<void> {
 /** Sound that was cut off comes back with the next tap anywhere, or when the app
  *  is opened again, so nobody has to find the button that would do it. */
 export function keepAudioAwake(): void {
-  const onTap = () => { if (!_ctx || _ctx.state !== 'running' || isDead(_ctx)) void unlockAudio(); };
+  const onTap = () => { if (!_ctx || _ctx.state !== 'running' || isDead(_ctx) || isStale()) void unlockAudio(); };
   for (const type of ['touchend', 'click', 'keydown']) document.addEventListener(type, onTap, { capture: true, passive: true });
+  let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') hiddenAt = performance.now();
+    else if (performance.now() - hiddenAt > 3000) _stale = true;
     if (document.visibilityState === 'visible' && _ctx && _ctx.state !== 'running' && _ctx.state !== 'closed') _ctx.resume().then(settle, () => {});
   });
+  navigator.mediaDevices?.addEventListener?.('devicechange', () => { _stale = true; });
 }
 
 // ── What is sounding ──────────────────────────────────────────────────────
@@ -226,6 +253,7 @@ export function onNotes(fn: NoteListener): () => void {
   return () => { noteListeners.delete(fn); };
 }
 export function emitNotes(events: NoteEvent[]): void {
+  _usedAt = performance.now();
   if (events.length) noteListeners.forEach(fn => fn(events));
 }
 /** A stable key for a set of fretted positions, independent of order. */

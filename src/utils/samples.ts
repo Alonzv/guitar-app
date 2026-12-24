@@ -31,6 +31,8 @@ async function loadKind(kind: Kind, ctx: BaseAudioContext) {
     const res = await fetch(`${import.meta.env.BASE_URL}sounds/${kind}/${midi}.m4a`);
     if (!res.ok) throw new Error(`${kind} ${midi}: ${res.status}`);
     const buffer = await ctx.decodeAudioData(await res.arrayBuffer());
+    // A recording that came out silent must not stand in for the voice that is heard without it.
+    if (!buffer.getChannelData(0).some(x => Math.abs(x) > 0.02)) throw new Error(`${kind} ${midi}: silent`);
     return [midi, { buffer, start: strike(buffer) }] as const;
   }));
   // All at once, so an instrument never mixes recorded notes with made-up ones.
@@ -52,6 +54,9 @@ export function loadSamples(): Promise<void> {
 interface Voice { src: AudioBufferSourceNode; gain: GainNode; at: number; end: number }
 /** What the last strum left ringing. */
 let ringing: Voice[] = [];
+
+/** The strings of a context that is gone. */
+export function forgetRinging(): void { ringing = []; }
 
 /** A new strum stops the strings of the one before, as a hand would. */
 export function damp(t: number): void {

@@ -157,6 +157,7 @@ export const Tuner: React.FC<Props> = ({ tuning = TUNINGS[0], onTuningChange }) 
       setListening(true);
       rafRef.current = requestAnimationFrame(tick);
     } catch (e: unknown) {
+      clearMicSession();   // left on, an iPhone plays everything through the earpiece
       const name = (e instanceof Error) ? e.name : '';
       if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
         setError('Microphone blocked. On iPhone: Settings → Privacy → Microphone → enable for this app.');
