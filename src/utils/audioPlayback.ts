@@ -111,8 +111,10 @@ function initAudioGraph(): void {
   ctx.addEventListener('statechange', () => { if (ctx === _ctx) settle(); });
   _askedAt = 0;
   _clock = null;
-  _stale = false;
-  _usedAt = performance.now();
+  _stale = _failed = false;
+  _usedAt = _bornAt = performance.now();
+  _plays = 0;
+  ctx.addEventListener('error', () => { if (ctx === _ctx) _failed = true; });
   _masterGain = _ctx.createGain();
   _masterGain.connect(_ctx.destination);
   suppressNowPlaying(); // prevent initial context creation from registering Now Playing
@@ -144,12 +146,14 @@ function settle(): void {
   _askedAt = 0;
   const waiting = _waiting;
   _waiting = [];
+  watchOutput(_ctx);
   waiting.forEach(done => done());
 }
 
 /** Past saving: it was asked to come on and did not, or it says it is running
  *  while its clock stands still. */
 function isDead(ctx: AudioContext): boolean {
+  if (_failed) return true;
   const real = performance.now();
   if (ctx.state !== 'running') { _clock = null; return _askedAt > 0 && real - _askedAt > 700; }
   if (_clock && real - _clock.real < 500) return false;
@@ -158,20 +162,56 @@ function isDead(ctx: AudioContext): boolean {
   return false;
 }
 
-/** When the context was last used to play. */
+// ── A context does not live long ──────────────────────────────────────────
+// A context can say it is running, with its clock moving, and still reach no
+// speaker, while every other page is heard: it holds on to an output that is no
+// longer there. Nothing in the page can hear that. So none is kept long enough
+// for it to matter: the first tap after the last sound has died away starts a
+// new one, and what is played is always played through a fresh connection.
+
+let _bornAt = 0;
+/** When the context was last asked for. */
 let _usedAt = 0;
+/** When the last sound announced will have died away. */
+let _soundingUntil = 0;
+/** Something that plays on by itself, or listens, through this context. */
+let _held = 0;
 /** The app was away, or the speaker or headphones changed, since it was made. */
 let _stale = false;
-/** The tuner is listening through it. */
+/** It reported an error, or its sound was seen not to leave for the speaker. */
+let _failed = false;
 let _mic = false;
+/** Sounds asked for since the context was made. */
+let _plays = 0;
 
-/** A context can say it is running, with its clock moving, and still reach no
- *  speaker: after the app was away, the output changed, or the machine slept.
- *  Nothing in the page can hear that, so after any of these, or twenty quiet seconds,
- *  the next tap simply starts a new one. Never while something is playing. */
+/** On a phone the audio session is shared with calls and other apps, and is not
+ *  opened again at every tap. */
+const TOUCH = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+
 function isStale(): boolean {
-  const quiet = performance.now() - _usedAt;
-  return !_mic && quiet > 1000 && (_stale || quiet > 20_000);
+  if (_mic || _held > 0) return false;
+  const now = performance.now(), quiet = now - _usedAt;
+  if (quiet < 1000 || now < _soundingUntil) return false;
+  return _stale || quiet > 20_000 || (!TOUCH && now - _bornAt > 4000);
+}
+
+/** Someone who hears nothing presses again and again, and never leaves the quiet
+ *  that isStale() waits for. A new sound replaces the last one anyway. */
+function isWorn(): boolean {
+  const now = performance.now();
+  return !TOUCH && !_mic && _held === 0 && _plays > 2 && now - _bornAt > 4000 && now - _usedAt > 300;
+}
+
+/** Looks, a moment after a sound was asked for, whether it is leaving. */
+let _watch: ReturnType<typeof setTimeout> | null = null;
+function watchOutput(ctx: AudioContext): void {
+  if (_watch || !ctx.getOutputTimestamp) return;
+  const from = ctx.getOutputTimestamp().contextTime ?? 0;
+  _watch = setTimeout(() => {
+    _watch = null;
+    if (ctx !== _ctx || ctx.state !== 'running' || document.visibilityState !== 'visible') return;
+    if ((ctx.getOutputTimestamp().contextTime ?? 0) <= from) _failed = true;
+  }, 900);
 }
 
 /** Only a tap may start a new context, so only a tap replaces a dead one. */
@@ -182,13 +222,16 @@ const inGesture = () => navigator.userActivation?.isActive ?? true;
 export function unlockAudio(): Promise<void> {
   setPlaybackSession();   // iOS 16.4+ — play through the silent switch
   playSilentElement();    // older iOS — must be synchronous in gesture handler
-  if (_ctx && _ctx.state !== 'closed' && (isDead(_ctx) || isStale()) && inGesture()) {
-    const dead = _ctx;
+  if (_ctx && _ctx.state !== 'closed' && (isDead(_ctx) || isStale() || isWorn()) && inGesture()) {
+    const old = _ctx;
     _ctx = null;
     forgetRinging();
-    dead.close().catch(() => {});
+    // The new one is on by then, so headphones never fall asleep in between and
+    // swallow the first note.
+    setTimeout(() => { old.close().catch(() => {}); }, 1500);
   }
   initAudioGraph();
+  _plays++;
 
   const ctx = _ctx!;
 
@@ -208,7 +251,7 @@ export function unlockAudio(): Promise<void> {
   suppressNowPlaying(0);
   suppressNowPlaying(400);
 
-  if (ctx.state === 'running') return Promise.resolve();
+  if (ctx.state === 'running') { watchOutput(ctx); return Promise.resolve(); }
 
   // Asked again on every call: a phone call, a lock or another app can cut the
   // sound off, and a resume() asked for meanwhile may never be answered.
@@ -253,7 +296,9 @@ export function onNotes(fn: NoteListener): () => void {
   return () => { noteListeners.delete(fn); };
 }
 export function emitNotes(events: NoteEvent[]): void {
-  _usedAt = performance.now();
+  const now = _usedAt = performance.now();
+  // A string rings on well after its dot has gone out.
+  for (const e of events) _soundingUntil = Math.max(_soundingUntil, now + e.delayMs + e.durMs + 1200);
   if (events.length) noteListeners.forEach(fn => fn(events));
 }
 /** A stable key for a set of fretted positions, independent of order. */
@@ -426,6 +471,7 @@ export function playRun(line: FretPos[], open: readonly number[], bass: boolean,
 /** Stops what is ringing or still to come, and puts out its dots. */
 export function silence(): void {
   if (_ctx) damp(_ctx.currentTime);
+  _soundingUntil = 0;
   noteListeners.forEach(fn => fn([]));
 }
 
@@ -475,6 +521,7 @@ export interface LoopNote { midi: number; at: number; dur: number; from?: number
 export function playBassLoop(bass: LoopNote[], pads: LoopNote[], length: number, onNote: (i: number) => void): () => void {
   let stopped = false;
   let bus: GainNode | null = null;
+  let holding = false;
   const timers = new Set<ReturnType<typeof setTimeout>>();
   const later = (fn: () => void, ms: number) => {
     const id = setTimeout(() => { timers.delete(id); fn(); }, Math.max(0, ms));
@@ -482,6 +529,8 @@ export function playBassLoop(bass: LoopNote[], pads: LoopNote[], length: number,
   };
   unlockAudio().then(() => {
     if (stopped) return;
+    holding = true;
+    _held++;
     const ctx = getSharedContext();
     const out = bus = ctx.createGain();
     out.connect(getOutputNode());
@@ -508,6 +557,7 @@ export function playBassLoop(bass: LoopNote[], pads: LoopNote[], length: number,
   });
   return () => {
     stopped = true;
+    if (holding) { holding = false; _held--; }
     timers.forEach(clearTimeout);
     if (bus) { const b = bus; b.gain.setTargetAtTime(0, getSharedContext().currentTime, 0.02); setTimeout(() => b.disconnect(), 200); }
     suppressNowPlaying(300);
