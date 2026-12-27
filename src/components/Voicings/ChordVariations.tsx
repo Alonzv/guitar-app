@@ -53,18 +53,10 @@ export function ChordVariations({ sub }: { sub: string }) {
   return sub === 'key' ? <ByKey /> : <InSong />;
 }
 
-/** Chords one after another, `gap` ms apart; a new call or leaving stops it. */
-function useSequence() {
+/** The sound of a choice: the chord that was tapped, and only it. */
+function useHear() {
   const { tuning, capo } = useSetup();
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const stop = useCallback(() => { timers.current.forEach(clearTimeout); timers.current = []; }, []);
-  useEffect(() => stop, [stop]);
-  const hear = (steps: { shape: FretPosition[]; at: number }[]) => {
-    stop();
-    if (!soundEnabled()) return;
-    unlockAudio().then(() => steps.forEach(s => timers.current.push(setTimeout(() => playChord(s.shape, tuning.openFreqs, capo), s.at))));
-  };
-  return { hear, stop };
+  return (shape: FretPosition[]) => { if (soundEnabled()) unlockAudio().then(() => playChord(shape, tuning.openFreqs, capo)); };
 }
 
 /** The song's last change with a way back, for as long as the song stays as that change left it. */
@@ -114,7 +106,7 @@ function InSong() {
   const he = lang === 'he';
   const { bpm, tuning, guitarTuning } = useSetup();
   const list = useChordList(swappedChords);
-  const { hear, stop: quiet } = useSequence();
+  const hear = useHear();
   const [side, setSide] = useState<'before' | 'after'>('after');
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -138,11 +130,10 @@ function InSong() {
   const live = useRef({ showNew, after, before });
   useEffect(() => { live.current = { showNew, after, before }; }, [showNew, after, before]);
   const { tuning: { openFreqs }, capo } = useSetup();
-  const stop = useCallback(() => { if (timer.current) clearTimeout(timer.current); timer.current = null; setPlaying(null); quiet(); }, [quiet]);
+  const stop = useCallback(() => { if (timer.current) clearTimeout(timer.current); timer.current = null; setPlaying(null); }, []);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const play = () => {
     if (playing != null) { stop(); return; }
-    quiet();
     const step = (i: number) => {
       const { showNew, after, before } = live.current;
       if (i >= before.length) { timer.current = null; setPlaying(null); return; }
@@ -160,24 +151,20 @@ function InSong() {
   const prev = at > 0 ? list[at - 1] : null, next = at >= 0 ? list[at + 1] : undefined;
   const nearShape = at > 0 ? after[at - 1] : null;
   const options = here ? colorsFor(list.map(nowOf), at, { key, tuning: tuning.notes, name: here.chord.name, near: nearShape }) : [];
-  /** Puts a colour in (or the original back) and plays it between its neighbours. */
+  /** Puts a colour in (or the original back) and plays it, alone: a chord nobody
+   *  tapped only confuses. Play is there to hear it in the song. */
   const put = (swap: string | undefined, shape: FretPosition[]) => {
     if (!here) return;
     setSide('after');
     swappedChords.set(list.map(c => (c.id === here.id ? { ...c, swap } : c)));
-    const beat = Math.min(1400, (120 / bpm) * 1000), from = nearShape ? beat : 0;
-    hear([
-      ...(nearShape ? [{ shape: nearShape, at: 0 }] : []),
-      { shape, at: from },
-      ...(next ? [{ shape: closestShape(nowOf(next), shape, tuning.notes), at: from + beat }] : []),
-    ]);
+    hear(shape);
   };
   const back = () => { if (here) put(undefined, closestShape(here.chord.name, nearShape, tuning.notes)); };
   const chordText = (c: ChordInProgression) => <bdi dir="ltr" className="gc-notation">{formatChordName(nowOf(c))}</bdi>;
   const hint = prev && next ? (he ? <>לפי {chordText(prev)} שלפניו ו־{chordText(next)} שאחריו</> : <>Between {chordText(prev)} and {chordText(next)}</>)
     : next ? (he ? <>לפי {chordText(next)} שאחריו</> : <>Before {chordText(next)}</>)
     : prev ? (he ? <>לפי {chordText(prev)} שלפניו</> : <>After {chordText(prev)}</>) : null;
-  const openAt = (i: number) => { stop(); setSide('after'); setOpen(list[i].id); hear([{ shape: after[i], at: 0 }]); };
+  const openAt = (i: number) => { stop(); setSide('after'); setOpen(list[i].id); hear(after[i]); };
   const close = useCallback(() => setOpen(null), []);
 
   // ── The list itself ────────────────────────────────────────────────────
@@ -274,7 +261,7 @@ function ByKey() {
   const { lang } = useLang();
   const he = lang === 'he';
   const { tuning, guitarTuning } = useSetup();
-  const { hear } = useSequence();
+  const hear = useHear();
   const [key, setKey] = useState<Key>(() => {
     const asked = getPick().vary;   // searched for: that chord's own key, not kept as the player's
     if (asked) return asked;
@@ -301,7 +288,7 @@ function ByKey() {
   const toSong = (name: string, shape: FretPosition[]) => {
     const [chord] = fromNames([name], guitarTuning.notes);
     swappedChords.set([...swappedChords.get(), { ...chord, from: key }]);
-    hear([{ shape, at: 0 }]);
+    hear(shape);
     const shown = <bdi dir="ltr" className="gc-notation">{formatChordName(name)}</bdi>;
     say(he ? <>{shown} נוסף לשיר</> : <>{shown} added to your song</>);
   };
@@ -325,7 +312,7 @@ function ByKey() {
           return (
           <section key={c.name} aria-label={formatChordName(c.name)} {...handlers} style={{ borderRadius: 22, padding: 6, background: carrying === i ? T.bgInput : T.bgCard, display: 'flex', flexDirection: 'column', gap: 0, minWidth: 0, ...moved }}>
             <ChordCard name={c.name} shape={c.shape} openLabel={he ? `לגוון את ${formatChordName(c.name)}` : `Vary ${formatChordName(c.name)}`}
-              onOpen={() => { setHeard(null); setOpen(c.name); hear([{ shape: c.shape, at: 0 }]); }} />
+              onOpen={() => { setHeard(null); setOpen(c.name); hear(c.shape); }} />
           </section>
           );
         })}
@@ -333,7 +320,7 @@ function ByKey() {
       {keyOpen && <KeySheet title={he ? 'סולם' : 'Key'} value={key} onChange={change} onClose={closeKey} />}
       {here && (
         <SwapSheet name={here.name} options={options} chosen={heard} onClose={close}
-          onPick={s => { setHeard(s.name); hear([{ shape: s.shape, at: 0 }]); }}
+          onPick={s => { setHeard(s.name); hear(s.shape); }}
           onAdd={() => { const s = options.find(o => o.name === heard) ?? here; toSong(s.name, s.shape); }} />
       )}
       {note}
