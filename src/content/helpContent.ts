@@ -156,21 +156,21 @@ export const HELP: Record<string, HelpEntry> = {
   'voicings:swaps': {
     en: {
       title: 'In my song',
-      body: 'Write the chords of your song and tap the name of one. You get the same chord in other colours. The frame shows how each one sits with the rest of the song: green fits well, yellow partly, red does not. Every choice you make updates the others. The number beside a shape is the lowest fret you play. A tap puts one in and plays it between its neighbours, another tap takes it out. Original and New let you compare.',
+      body: 'Write the chords of your song and tap the name of one. You get the same chord in other colours. The frame shows how each one sits with the rest of the song: green fits well, yellow partly, red does not. Every choice you make updates the others. The number beside a shape is the lowest fret you play. A tap puts one in and plays it between its neighbours, another tap takes it out. Original and New let you compare. Clear empties the song.',
     },
     he: {
       title: 'בשיר שלי',
-      body: 'כותבים את האקורדים של השיר ולוחצים על שם של אחד מהם. מקבלים את אותו אקורד בגוונים נוספים. המסגרת מראה כמה כל אחד משתלב בשאר השיר: ירוק מצוין, צהוב חלקית, אדום לא משתלב. כל בחירה שלכם מעדכנת את השאר. המספר ליד הציור הוא השריג הנמוך ביותר שלוחצים עליו. לחיצה מכניסה גוון ומשמיעה אותו בין השכנים שלו, ולחיצה נוספת מוציאה. עם מקור וחדש אפשר להשוות.',
+      body: 'כותבים את האקורדים של השיר ולוחצים על שם של אחד מהם. מקבלים את אותו אקורד בגוונים נוספים. המסגרת מראה כמה כל אחד משתלב בשאר השיר: ירוק מצוין, צהוב חלקית, אדום לא משתלב. כל בחירה שלכם מעדכנת את השאר. המספר ליד הציור הוא השריג הנמוך ביותר שלוחצים עליו. לחיצה מכניסה גוון ומשמיעה אותו בין השכנים שלו, ולחיצה נוספת מוציאה. עם מקור וחדש אפשר להשוות. ניקוי מרוקן את השיר.',
     },
   },
   'voicings:swapskey': {
     en: {
       title: 'By key',
-      body: 'No song yet? Pick a key and see its seven chords. Tap the name of one to hear it in other colours, all with notes of the key.',
+      body: 'No song yet? Pick a key and see its seven chords. Tap the name of one to hear it in other colours, all with notes of the key. Add to my song, in that window, puts the one you chose at the end of your song.',
     },
     he: {
       title: 'לפי סולם',
-      body: 'עוד אין שיר? בוחרים סולם ורואים את שבעת האקורדים שלו. לוחצים על שם של אקורד ושומעים אותו בגוונים נוספים, כולם עם תווים מהסולם.',
+      body: 'עוד אין שיר? בוחרים סולם ורואים את שבעת האקורדים שלו. לוחצים על שם של אקורד ושומעים אותו בגוונים נוספים, כולם עם תווים מהסולם. הכפתור הוספה לשיר שלי בחלון מכניס את מה שבחרתם לסוף השיר.',
     },
   },
 

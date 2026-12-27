@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Note } from '@tonaljs/tonal';
 import { T } from '../../theme';
 import { useLang } from '../../contexts/LanguageContext';
 import { getPick } from '../../services/pick';
 import { useSetup } from '../../utils/setup';
 import { useIsDesktop } from '../../hooks/useIsDesktop';
-import { blurIn, useOnChange } from '../../utils/motion';
+import { anim, blurIn, useOnChange } from '../../utils/motion';
 import { prettyNote } from '../../utils/dotLabels';
 import { scaleLabel } from '../../utils/scaleNames';
 import type { ChordInProgression, FretPosition } from '../../types/music';
-import { swappedChords, useChordList } from '../../utils/chordLists';
-import { chordsOfKey, closestShape, colorsFor, fitAt, keyOfChords, shapesThrough } from '../../utils/chordSwaps';
+import { fromNames, swappedChords, useChordList } from '../../utils/chordLists';
+import { chordsOfKey, closestShape, colorsFor, fitAt, keyOfSong, shapesThrough } from '../../utils/chordSwaps';
 import type { Key } from '../../utils/melodyChords';
 import { fretToNote } from '../../utils/musicTheory';
 import { formatChordName } from '../../utils/chordIdentifier';
@@ -18,6 +18,7 @@ import { withoutBass } from '../../utils/chordVoicings';
 import { playChord, unlockAudio } from '../../utils/audioPlayback';
 import { soundEnabled } from '../../utils/previewSound';
 import { useDragOrder } from '../../motion/useDragOrder';
+import { useDragToTab } from '../../motion/useDragToTab';
 import { ChordBox, type BoxDot } from '../Fretboard/ChordBox';
 import { ScaleTitle, icon } from '../ChordBuilder/Stage';
 import { buildChromaColorMap } from '../ChordBuilder/chordColors';
@@ -29,14 +30,17 @@ import { ChordActions } from './ChordActions';
 import { KeySheet } from './KeySheet';
 import { fitFrame, fitText } from './fitFrame';
 import { SwapSheet } from './SwapSheet';
+import { UndoNote } from './UndoNote';
 
 // ── Chord variations ─────────────────────────────────────────────────────────
 // Tap a chord and hear it in other colours. "In my song" starts from the
 // player's own chords, measures each colour against the song as it now stands
 // (green to red), and compares with the original; "By key" starts from the seven chords of a key.
-// Both open the same window. The chord always stays itself.
+// Both open the same window. The chord always stays itself. From "By key" a chord goes to
+// the end of the song: its card is dragged onto the tab, or added from its window.
 //
-// Left out on purpose: other chords in its place, styles, levels, explanations,
+// Left out on purpose: jumping to the song after a drop, choosing the place while
+// dragging, dragging back out, adding all seven at once, other chords in its place, styles, levels, explanations,
 // numerals, playing options, a button that changes everything.
 
 const dotsOf = (shape: FretPosition[], name: string, tuning: string[]): BoxDot[] => {
@@ -61,6 +65,21 @@ function useSequence() {
     unlockAudio().then(() => steps.forEach(s => timers.current.push(setTimeout(() => playChord(s.shape, tuning.openFreqs, capo), s.at))));
   };
   return { hear, stop };
+}
+
+/** The song's last change with a way back, for as long as the song stays as that change left it. */
+function useUndoNote() {
+  const list = useSyncExternalStore(swappedChords.subscribe, swappedChords.get);
+  const [note, setNote] = useState<{ text: ReactNode; list: ChordInProgression[] } | null>(null);
+  const over = useRef<HTMLDivElement>(null);
+  const gone = useCallback(() => setNote(null), []);
+  const undo = useCallback(() => { swappedChords.undo(); setNote(null); }, []);
+  return {
+    over,
+    say: (text: ReactNode) => setNote({ text, list: swappedChords.get() }),
+    // A new change starts the time again.
+    note: note && note.list === list ? <UndoNote key={list[list.length - 1]?.id ?? 'none'} over={over} onUndo={undo} onGone={gone}>{note.text}</UndoNote> : null,
+  };
 }
 
 /** A chord's card: its name opens the window, its shape flips numbers and notes. */
@@ -107,7 +126,7 @@ function InSong() {
     before: shapesThrough(list.map(c => c.chord.name), tuning.notes),
     after: shapesThrough(list.map(nowOf), tuning.notes),
   }), [list, tuning.notes]);
-  const key = useMemo(() => keyOfChords(list.map(c => c.chord.name)), [list]);
+  const key = useMemo(() => keyOfSong(list.map(c => ({ name: c.chord.name, from: c.from }))), [list]);
   // Each chosen colour is measured again whenever anything around it changes.
   const fits = useMemo(() => list.map((c, i) => (c.swap ? fitAt(list.map(nowOf), i, key, c.chord.name) : null)), [list, key]);
 
@@ -169,13 +188,16 @@ function InSong() {
     moved.splice(to, 0, ...moved.splice(from, 1));
     swappedChords.set(moved);
   });
+  const { over, say, note } = useUndoNote();
+  const clear = () => { stop(); setAdding(false); swappedChords.set([]); say(he ? 'השיר נוקה' : 'Song cleared'); };
   const add = (name: string) => { stop(); swappedChords.setNames([...names, name], guitarTuning.notes); };
 
   if (!list.length) {
     return (
-      <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 22, width: '100%', maxWidth: 640, margin: '0 auto' }}>
+      <div ref={over} className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 22, width: '100%', maxWidth: 640, margin: '0 auto' }}>
         <span className="su-sub">{he ? 'הוסיפו את האקורדים של השיר.' : 'Add the chords of your song.'}</span>
         <AddChord onAdd={add} />
+        {note}
       </div>
     );
   }
@@ -186,7 +208,7 @@ function InSong() {
   );
 
   return (
-    <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 22, width: '100%', maxWidth: Math.max(560, Math.min(1000, list.length * 170)), margin: '0 auto' }}>
+    <div ref={over} className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 22, width: '100%', maxWidth: Math.max(560, Math.min(1000, list.length * 170)), margin: '0 auto' }}>
       <StopActions>
         {changed && (
           <SaveToLibraryButton size="sm" label={he ? 'שמירה' : 'Save'} style={{ height: 44, borderRadius: 22, padding: '0 18px', fontSize: 14, fontWeight: 600 }}
@@ -195,6 +217,8 @@ function InSong() {
               result: { chords: list.map(nowOf), analysis: '', theory: '' },
             })} />
         )}
+        <button onClick={clear} className="lg gc-no-bar" aria-label={he ? 'ניקוי השיר' : 'Clear the song'}
+          style={{ height: 44, borderRadius: 22, padding: '0 18px', fontSize: 14, fontWeight: 600, color: T.text }}>{he ? 'ניקוי' : 'Clear'}</button>
       </StopActions>
 
       <ChordActions playing={playing != null} onPlay={play} open={adding} onToggle={() => setAdding(a => !a)} />
@@ -249,7 +273,7 @@ const KEY_LS = 'scaleup_variations_key';
 function ByKey() {
   const { lang } = useLang();
   const he = lang === 'he';
-  const { tuning } = useSetup();
+  const { tuning, guitarTuning } = useSetup();
   const { hear } = useSequence();
   const [key, setKey] = useState<Key>(() => {
     const asked = getPick().vary;   // searched for: that chord's own key, not kept as the player's
@@ -272,27 +296,47 @@ function ByKey() {
   const here = chords.find(c => c.name === open);
   const options = here ? colorsFor([here.name], 0, { key, tuning: tuning.notes }) : [];
 
+  // ── To the song ────────────────────────────────────────────────────────
+  const { over, say, note } = useUndoNote();
+  const toSong = (name: string, shape: FretPosition[]) => {
+    const [chord] = fromNames([name], guitarTuning.notes);
+    swappedChords.set([...swappedChords.get(), { ...chord, from: key }]);
+    hear([{ shape, at: 0 }]);
+    const shown = <bdi dir="ltr" className="gc-notation">{formatChordName(name)}</bdi>;
+    say(he ? <>{shown} נוסף לשיר</> : <>{shown} added to your song</>);
+  };
+  const grid = useRef<HTMLDivElement>(null);
+  const { card, carrying } = useDragToTab('song', i => {
+    toSong(chords[i].name, chords[i].shape);
+    anim(grid.current?.children[i], [{ opacity: 0 }, { opacity: 1 }], { duration: 320 });
+  });
+
   return (
-    <div className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 22, width: '100%', maxWidth: 900, margin: '0 auto' }}>
+    <div ref={over} className="su-in" style={{ display: 'flex', flexDirection: 'column', gap: 22, width: '100%', maxWidth: 900, margin: '0 auto' }}>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, textAlign: 'center' }}>
         <div ref={titleRef} style={{ maxWidth: '100%' }}>
           <ScaleTitle root={prettyNote(key.root)} kind={scaleLabel(key.minor ? 'minor' : 'major')} label={he ? 'בחירת סולם' : 'Choose a key'} onClick={() => setKeyOpen(true)} desktop={desktop} />
         </div>
         <span className="su-sub">{he ? 'שבעת האקורדים של הסולם. הקישו על שם של אקורד כדי לשמוע אותו בגוונים נוספים.' : 'The seven chords of the key. Tap a name to hear it in other colours.'}</span>
       </div>
-      <div dir="ltr" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(84px, 1fr))', gap: 6 }}>
-        {chords.map(c => (
-          <section key={c.name} aria-label={formatChordName(c.name)} style={{ borderRadius: 22, padding: 6, background: T.bgCard, display: 'flex', flexDirection: 'column', gap: 0, minWidth: 0 }}>
+      <div ref={grid} dir="ltr" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(84px, 1fr))', gap: 6 }}>
+        {chords.map((c, i) => {
+          const { style: moved, ...handlers } = card(i);
+          return (
+          <section key={c.name} aria-label={formatChordName(c.name)} {...handlers} style={{ borderRadius: 22, padding: 6, background: carrying === i ? T.bgInput : T.bgCard, display: 'flex', flexDirection: 'column', gap: 0, minWidth: 0, ...moved }}>
             <ChordCard name={c.name} shape={c.shape} openLabel={he ? `לגוון את ${formatChordName(c.name)}` : `Vary ${formatChordName(c.name)}`}
               onOpen={() => { setHeard(null); setOpen(c.name); hear([{ shape: c.shape, at: 0 }]); }} />
           </section>
-        ))}
+          );
+        })}
       </div>
       {keyOpen && <KeySheet title={he ? 'סולם' : 'Key'} value={key} onChange={change} onClose={closeKey} />}
       {here && (
         <SwapSheet name={here.name} options={options} chosen={heard} onClose={close}
-          onPick={s => { setHeard(s.name); hear([{ shape: s.shape, at: 0 }]); }} />
+          onPick={s => { setHeard(s.name); hear([{ shape: s.shape, at: 0 }]); }}
+          onAdd={() => { const s = options.find(o => o.name === heard) ?? here; toSong(s.name, s.shape); }} />
       )}
+      {note}
     </div>
   );
 }

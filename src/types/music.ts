@@ -24,6 +24,8 @@ export interface ChordInProgression {
   fretPositions: FretPosition[];
   /** Chord Variations: the colour that stands in its place. */
   swap?: string;
+  /** Chord Variations: the key it was taken from, when it came from "By key". */
+  from?: { root: string; minor: boolean };
 }
 
 export interface ScaleMatch {

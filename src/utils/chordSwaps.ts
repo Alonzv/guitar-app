@@ -68,6 +68,20 @@ export function keyOfChords(names: string[]): Key {
   return best;
 }
 
+/** The key of a song some of whose chords were taken from "By key": the one they
+ *  came from, for as long as most of the song belongs there. */
+export function keyOfSong(song: { name: string; from?: Key }[]): Key {
+  const names = song.map(c => c.name);
+  let best: Key | null = null, most = song.length / 2;
+  for (const { from } of song) {
+    if (!from) continue;
+    const scale = new Set(scaleOf(from).map(chroma)), five = pc(chroma(from.root) + 7);
+    const held = names.map(parse).filter(c => c && (c.tones.slice(0, 3).every(t => scale.has(t)) || (c.root === five && !c.minor && !c.dim))).length;
+    if (held > most) { best = from; most = held; }
+  }
+  return best ?? keyOfChords(names);
+}
+
 const height = (v: FretPosition[]) => { const f = v.map(p => p.fret).filter(x => x > 0); return f.length ? f.reduce((a, b) => a + b, 0) / f.length : 1; };
 
 /** A familiar shape for the chord that keeps the hand near `near`. */

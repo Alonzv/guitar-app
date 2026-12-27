@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from 'react';
 import { drawnAt } from '../components/Transit/useFit';
+import { pickUp } from './pickUp';
 
 // ── Drag to reorder ──────────────────────────────────────────────────────────
-// A row of equal cards (it may wrap to more rows), moved by dragging. A mouse picks a card up as soon as
-// it moves; a finger has to rest on it for a moment first, so swiping the row
-// still scrolls it. Near an edge the row scrolls along. Alt + arrow moves the
-// focused card for the keyboard. A tap or click stays a tap.
+// A row of equal cards (it may wrap to more rows), moved by dragging (see pickUp).
+// Near an edge the row scrolls along. Alt + arrow moves the focused card for
+// the keyboard.
 
-const HOLD_MS = 260;    // finger rests this long to pick up
-const SLACK = 6;        // px of movement before it counts
 const EDGE = 44;        // px from the edge where the row starts to scroll
 
 interface Place { x: number; y: number }
@@ -24,12 +22,11 @@ export function useDragOrder(row: RefObject<HTMLElement | null>, count: number, 
     const el = row.current;
     if (!el || count < 2 || e.button !== 0 || !e.isPrimary || finish.current) return;
     swallowClick.current = false;
-    const touch = e.pointerType !== 'mouse';
-    const id = e.pointerId, x0 = e.clientX, y0 = e.clientY, scroll0 = el.scrollLeft, drawn = drawnAt(el);
+    const x0 = e.clientX, y0 = e.clientY, scroll0 = el.scrollLeft, drawn = drawnAt(el);
     const places = [...el.children].slice(0, count).map(c => ({ x: (c as HTMLElement).offsetLeft, y: (c as HTMLElement).offsetTop }));
     const xs = places.map(p => p.x), ys = places.map(p => p.y), home = places[from];
     const within = (v: number, of: number[], at: number) => Math.max(Math.min(...of) - at, Math.min(Math.max(...of) - at, v));
-    let x = x0, y = y0, live = false, frame = 0;
+    let x = x0, y = y0, frame = 0;
     let now: Drag = { from, to: from, dx: 0, dy: 0, places };
 
     const update = () => {
@@ -45,39 +42,18 @@ export function useDragOrder(row: RefObject<HTMLElement | null>, count: number, 
       if (push) { const was = el.scrollLeft; el.scrollLeft += push; if (el.scrollLeft !== was) update(); }
       frame = requestAnimationFrame(follow);
     };
-    const pickUp = () => { live = true; swallowClick.current = true; navigator.vibrate?.(8); update(); frame = requestAnimationFrame(follow); };
-    const hold = touch ? window.setTimeout(pickUp, HOLD_MS) : 0;
 
-    const end = () => {
-      clearTimeout(hold); cancelAnimationFrame(frame);
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', end);
-      window.removeEventListener('touchmove', still);
-      finish.current = null;
-      window.setTimeout(() => { swallowClick.current = false; }, 60);   // the drop's own click has passed
-      setDrag(null);
-    };
-    const move = (ev: globalThis.PointerEvent) => {
-      if (ev.pointerId !== id) return;
-      x = ev.clientX; y = ev.clientY;
-      if (live) { update(); return; }
-      if (Math.hypot(x - x0, ev.clientY - y0) < SLACK) return;
-      if (touch) end(); else pickUp();   // a finger that moves early is scrolling
-    };
-    const up = (ev: globalThis.PointerEvent) => {
-      if (ev.pointerId !== id) return;
-      end();
-      if (live && now.to !== from) onMove(from, now.to);
-    };
-    // Once a card is up, the page must not scroll under the finger.
-    const still = (ev: TouchEvent) => { if (live) ev.preventDefault(); };
-
-    finish.current = end;
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', end);
-    window.addEventListener('touchmove', still, { passive: false });
+    finish.current = pickUp(e, {
+      lift: () => { swallowClick.current = true; frame = requestAnimationFrame(follow); },
+      move: (px, py) => { x = px; y = py; update(); },
+      end: dropped => {
+        cancelAnimationFrame(frame);
+        finish.current = null;
+        window.setTimeout(() => { swallowClick.current = false; }, 60);   // the drop's own click has passed
+        setDrag(null);
+        if (dropped && now.to !== from) onMove(from, now.to);
+      },
+    });
   };
 
   const card = (i: number) => {

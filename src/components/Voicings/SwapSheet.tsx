@@ -11,13 +11,14 @@ import { TextBtn } from '../ChordBuilder/Stage';
 import { buildChromaColorMap } from '../ChordBuilder/chordColors';
 import { MiniFretboard } from '../Fretboard/MiniFretboard';
 import { Sheet } from '../Workspace/Sheet';
+import { TopButton } from './ChordActions';
 import { fitFrame, fitText } from './fitFrame';
 
 // The window over one chord: the same chord in other colours. A tap plays one;
 // `chosen` is what stands there now. The frame says how a colour sits with the
 // rest of the song, from green to red.
 
-export function SwapSheet({ name, hint, options, chosen, onPick, onBack, onClose }: {
+export function SwapSheet({ name, hint, options, chosen, onPick, onBack, onAdd, onClose }: {
   name: string;
   hint?: ReactNode;
   options: Swap[];
@@ -25,6 +26,8 @@ export function SwapSheet({ name, hint, options, chosen, onPick, onBack, onClose
   onPick: (s: Swap) => void;
   /** null: nothing to go back to yet; the button keeps its place, dimmed. */
   onBack?: (() => void) | null;
+  /** By key: takes the colour chosen here, or the chord as it is, to the song. */
+  onAdd?: () => void;
   onClose: () => void;
 }) {
   const he = useLang().lang === 'he';
@@ -52,6 +55,11 @@ export function SwapSheet({ name, hint, options, chosen, onPick, onBack, onClose
       {onBack !== undefined && (
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: -10 }}>
           <TextBtn disabled={!onBack} onClick={() => onBack?.()}><span>{he ? 'חזרה למקור' : 'Back to the original'}</span></TextBtn>
+        </div>
+      )}
+      {onAdd && (
+        <div style={{ display: 'flex', justifyContent: 'center' }}>
+          <TopButton onClick={onAdd} glyph={<path d="M12 5v14M5 12h14" />}>{he ? 'הוספה לשיר שלי' : 'Add to my song'}</TopButton>
         </div>
       )}
     </Sheet>

@@ -783,6 +783,12 @@ input, textarea { color: var(--gc-text); }
 }
 .su-seg > button { transition: color 240ms ease; }
 .su-seg > button[aria-selected="true"] { color: #fff; font-weight: 600; }
+.su-seg > button[data-counts] { position: relative; padding: 0 26px; }
+.su-seg-count { position: absolute; inset-inline-end: 7px; top: 50%; translate: 0 -50%; min-width: 14px; text-align: center; font-size: 12px; font-weight: 600; opacity: 0.75; }
+/* A card is being carried to one of the tabs: they stay in sight, over it. */
+.su-seg[data-drag] { position: sticky; top: calc(10px + env(safe-area-inset-top)); z-index: 50; overflow: visible; background: rgb(44,44,48); }
+.su-seg > button[data-drop] { background: rgba(94,92,230,0.55); color: #fff; scale: 1.06; transition: scale 200ms ease, background 200ms ease; }
+.su-seg > button[data-drop="over"] { background: #fff; color: #000; scale: 1.1; }
 
 /* Type */
 .su-title { margin: 0; font-family: var(--su-display); font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -0.03em; color: var(--gc-text); }

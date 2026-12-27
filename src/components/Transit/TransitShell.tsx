@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { T } from '../../theme';
 import { useLang } from '../../contexts/LanguageContext';
 import { DEFAULT_STOP, stopById, searchStops, type Stop } from '../../data/tools';
@@ -15,6 +15,7 @@ import { SoundToggle } from '../SoundToggle';
 import { LangToggle } from '../LangToggle';
 import { InstrumentToggle } from '../InstrumentToggle';
 import { useSetup } from '../../utils/setup';
+import { swappedChords } from '../../utils/chordLists';
 import type { Pick } from '../../services/pick';
 
 // ── Shell (Liquid Glass) ─────────────────────────────────────────────────────
@@ -49,8 +50,13 @@ export function TransitShell(p: Props) {
 
 
 
+const songSize = () => swappedChords.get().length;
+
 function SubPills({ stop, sub, onSub }: { stop: Stop; sub?: string; onSub: (s: string) => void }) {
   const { lang } = useLang();
+  // Chord Variations: how many chords are in the song, seen from both tabs. The number has its own room.
+  const inSong = useSyncExternalStore(swappedChords.subscribe, songSize);
+  const counts = (id: string) => stop.id === 'chord-variations' && id === 'song';
   // A glass bubble slides under the chosen tab and stretches as it travels.
   const barRef = useRef<HTMLDivElement>(null);
   const [thumb, setThumb] = useState<{ x: number; w: number } | null>(null);
@@ -74,8 +80,9 @@ function SubPills({ stop, sub, onSub }: { stop: Stop; sub?: string; onSub: (s: s
       {thumb && <span aria-hidden className="su-seg-thumb" data-moving={moving || undefined}
         style={{ width: thumb.w, transform: `translateX(${thumb.x}px)` }} />}
       {stop.subs.map(s => (
-        <button key={s.id} role="tab" aria-selected={s.id === sub} data-active={s.id === sub} onClick={() => onSub(s.id)} className="gc-no-bar">
+        <button key={s.id} role="tab" aria-selected={s.id === sub} data-active={s.id === sub} data-sub={s.id} data-counts={counts(s.id) || undefined} onClick={() => onSub(s.id)} className="gc-no-bar">
           {s.label[lang]}
+          {counts(s.id) && inSong > 0 && <span className="su-seg-count">{inSong}</span>}
         </button>
       ))}
     </div>
